@@ -704,6 +704,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.8.0',
+    date: '2026. 11. 29.',
+    changes: [
+      'Eredményre váró ZH-k és vizsgák követése a dashboard tetején: ha egy ZH-nak vagy vizsgának van megadva időpont (dátum), az adott napot követően is egészen addig szem előtt marad a „Ma esedékes” ablakban „Eredményre vár” jelzéssel, amíg be nem írod a pontszámát',
+      'Azonnali pontrögzítés közvetlenül a dashboardról: amint megérkezett a javítás eredménye, helyben beírhatod és elmentheted a pontszámot, ami után a tétel automatikusan kikerül a várakozó listából'
+    ]
+  },
+  {
     version: 'v3.7.0',
     date: '2026. 11. 29.',
     changes: [
@@ -10148,11 +10156,17 @@ export default function App() {
 
    if (!disablePointCalc) {
     toArraySafe(subj.assessments).forEach((a, aIdx) => {
-     if (!a || normalizeDateToIso(a.date) !== todayIso) return;
+     if (!a) return;
      if (isExamCourse && (aIdx > 0 || a.isRewrittenExamAttempt)) return;
+     const itemDateIso = normalizeDateToIso(a.date);
+     if (!itemDateIso) return;
      const eff = getEffectiveScore(a);
      const hasValue = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
      const isExamItem = isExamCourse;
+     const isZhOrExam = isExamItem || a.category === 'ZH';
+     const isAwaitingGrading = isZhOrExam && itemDateIso < todayIso && !hasValue;
+     if (itemDateIso !== todayIso && !isAwaitingGrading) return;
+
      const bucketTitle = a.category === 'Egyeb' && a.bucketId ? bucketTitleMap.get(a.bucketId) : '';
 
      let badgeLabel = 'Egyéb';
@@ -10180,12 +10194,14 @@ export default function App() {
      items.push({
       key: `assess_${subj.id}_${a.id}`,
       kind: 'assessment',
-      priority,
+      priority: isAwaitingGrading ? -1 : priority,
       subjectId: subj.id,
       subjectName: subj.name || 'Névtelen tárgy',
       assessmentId: a.id,
       category: a.category,
       title: a.title || (a.category === 'ZH' ? 'ZH' : 'Tétel'),
+      dateIso: itemDateIso,
+      isAwaitingGrading,
       time: a.time || '',
       badgeLabel,
       badgeTone,
@@ -10197,27 +10213,33 @@ export default function App() {
     });
 
     const stForToday = subjectStatsMap[subj.id];
-    if (!isExamCourse && stForToday?.needsAutoExam && normalizeDateToIso(subj.autoExamDate) === todayIso) {
+    const autoExamDateIso = normalizeDateToIso(subj.autoExamDate);
+    if (!isExamCourse && stForToday?.needsAutoExam && autoExamDateIso) {
      const autoExamId = `auto_exam_${subj.id}`;
      const effAuto = getEffectiveScore({ id: autoExamId, achieved: subj.autoExamScore });
      const hasAutoVal = effAuto !== null && effAuto !== undefined && effAuto !== '' && !isNaN(Number(effAuto));
-     items.push({
-      key: `autoexam_${subj.id}`,
-      kind: 'auto_exam',
-      priority: 0,
-      subjectId: subj.id,
-      subjectName: subj.name || 'Névtelen tárgy',
-      assessmentId: autoExamId,
-      category: 'ZH',
-      title: stForToday.autoExamAttemptCount > 1 ? `${stForToday.autoExamAttemptCount}. vizsga` : 'Vizsga',
-      time: subj.autoExamTime || '',
-      badgeLabel: 'Vizsga',
-      badgeTone: 'orange',
-      max: 100,
-      achieved: hasAutoVal ? Number(effAuto) : null,
-      hasValue: hasAutoVal,
-      isCompleted: hasAutoVal
-     });
+     const isAwaitingGrading = autoExamDateIso < todayIso && !hasAutoVal;
+     if (autoExamDateIso === todayIso || isAwaitingGrading) {
+      items.push({
+       key: `autoexam_${subj.id}`,
+       kind: 'auto_exam',
+       priority: isAwaitingGrading ? -1 : 0,
+       subjectId: subj.id,
+       subjectName: subj.name || 'Névtelen tárgy',
+       assessmentId: autoExamId,
+       category: 'ZH',
+       title: stForToday.autoExamAttemptCount > 1 ? `${stForToday.autoExamAttemptCount}. vizsga` : 'Vizsga',
+       dateIso: autoExamDateIso,
+       isAwaitingGrading,
+       time: subj.autoExamTime || '',
+       badgeLabel: 'Vizsga',
+       badgeTone: 'orange',
+       max: 100,
+       achieved: hasAutoVal ? Number(effAuto) : null,
+       hasValue: hasAutoVal,
+       isCompleted: hasAutoVal
+      });
+     }
     }
    }
 
@@ -10287,6 +10309,12 @@ export default function App() {
   });
 
   primaryItems.sort((a, b) => {
+   const aWait = Boolean(a.isAwaitingGrading);
+   const bWait = Boolean(b.isAwaitingGrading);
+   if (aWait !== bWait) return aWait ? -1 : 1;
+   if (aWait && bWait && a.dateIso && b.dateIso && a.dateIso !== b.dateIso) {
+    return a.dateIso.localeCompare(b.dateIso);
+   }
    const ta = parseTimeToMinutes(a.time);
    const tb = parseTimeToMinutes(b.time);
    if (ta !== null && tb !== null && ta !== tb) return ta - tb;
@@ -10383,7 +10411,9 @@ export default function App() {
   const untimedMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? (8 * 60);
   const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
-  const scheduledEntries = todayDueItems.map((it) => {
+  const scheduledEntries = todayDueItems
+   .filter((it) => !it.isAwaitingGrading)
+   .map((it) => {
    const eventStartMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
    const triggerMins = eventStartMins !== null
     ? Math.max(0, eventStartMins - leadMins)
@@ -10432,7 +10462,7 @@ export default function App() {
 
    // 1) Group untimed items for today at untimedReminderTime
    const untimedDueNow = todayDueItems.filter(it => {
-    if (it.isCompleted) return false;
+    if (it.isCompleted || it.isAwaitingGrading) return false;
     const startMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
     return startMins === null;
    });
@@ -10452,7 +10482,7 @@ export default function App() {
 
    // 2) Timed items: fire timedLeadMinutes before start time
    todayDueItems.forEach((it) => {
-    if (it.isCompleted || !it.time) return;
+    if (it.isCompleted || it.isAwaitingGrading || !it.time) return;
     const startMins = parseTimeHHMMToMinutes(it.time);
     if (startMins === null) return;
     const triggerMins = Math.max(0, startMins - leadMins);
@@ -13487,10 +13517,20 @@ export default function App() {
           : `${todayCompletedCount} / ${todayDueItems.length} rögzítve`}
         </span>
        )}
+       {todayDueItems.some(it => it.isAwaitingGrading) && (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 ${
+         darkMode
+          ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
+          : 'bg-orange-100 text-orange-900 border border-orange-300'
+        }`}>
+         <Clock className="w-3 h-3 shrink-0" />
+         <span>{todayDueItems.filter(it => it.isAwaitingGrading).length} eredményre vár</span>
+        </span>
+       )}
       </div>
       {todayDueItems.length === 0 && (
        <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
-        Mára nincs dátummal megadott előadás, gyakorlat, ZH vagy egyéb tétel.
+        Mára nincs dátummal megadott előadás, gyakorlat, ZH vagy egyéb tétel, és nincs eredményre váró ZH/vizsga sem.
        </p>
       )}
      </div>
@@ -13615,7 +13655,9 @@ export default function App() {
          } ${
           item.hasValue && !isDirty
            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/75 border-emerald-300'
-           : bgSubCard
+           : item.isAwaitingGrading
+            ? darkMode ? 'bg-orange-500/10 border-orange-500/40' : 'bg-orange-50/80 border-orange-300'
+            : bgSubCard
          }`}
         >
          <button
@@ -13636,11 +13678,29 @@ export default function App() {
            {item.badgeLabel}
           </span>
           <div className="min-w-0">
-           <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-amber-500 transition ${textStrong}`}>
-            {item.subjectName}
-           </p>
-           <p className={`text-[11px] truncate flex items-center gap-1.5 ${textMuted}`}>
+           <div className="flex items-center gap-1.5 flex-wrap">
+            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-amber-500 transition ${textStrong}`}>
+             {item.subjectName}
+            </p>
+            {item.isAwaitingGrading && (
+             <span className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide shrink-0 ${
+              darkMode
+               ? 'bg-orange-500/25 text-orange-300 border border-orange-400/40'
+               : 'bg-orange-100 text-orange-900 border border-orange-300'
+             }`}>
+              Eredményre vár
+             </span>
+            )}
+           </div>
+           <p className={`text-[11px] truncate flex items-center gap-1.5 flex-wrap ${textMuted}`}>
             <span>{item.title}{item.max !== null ? ` • max ${formatHu(item.max)} p` : ''}</span>
+            {item.isAwaitingGrading && item.dateIso && (
+             <span className={`inline-flex items-center gap-0.5 font-bold ${
+              darkMode ? 'text-orange-300' : 'text-orange-700'
+             }`}>
+              • <Calendar className="w-3 h-3 shrink-0" /> {item.dateIso.replace(/-/g, '.')}.
+             </span>
+            )}
             {item.time && (
              <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
               • <Clock className="w-3 h-3 shrink-0" /> {item.time}

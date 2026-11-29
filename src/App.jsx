@@ -704,6 +704,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.7.0',
+    date: '2026. 11. 29.',
+    changes: [
+      'Gyakorlati jelenléti mérföldkő pipák a dashboardon: a féléves dashboard tetején lévő lenyíló „Jelenlét és ZH statisztika” panel „Gyakorlatok jelenléte” dobozában minden tantárgy neve mellett azonnal megjelenik a teljesített gyakorlati jelenléti küszöb jelzése',
+      'Kék pipa jelenik meg a tárgy neve mellett, ha a rögzített jelenlétek száma elérte az aláíráshoz szükséges gyakorlati minimumot; zöld pipa jelenik meg, ha a megajánlott jegyhez előírt gyakorlati jelenléti minimum is teljesült (ha mindkettő teljesül, a magasabb szintű zöld pipa látható)'
+    ]
+  },
+  {
     version: 'v3.6.0',
     date: '2026. 11. 27.',
     changes: [
@@ -9976,6 +9984,11 @@ export default function App() {
  totalPracticeAbsent += pAbs;
  totalPracticeClasses += pTot;
 
+ const minAttAlairasVal = Number(st.minAttAlairas) || 0;
+ const minAttMegajanlottVal = Number(st.minAttMegajanlott) || 0;
+ const hasReachedMegajanlottAttendance = pTot > 0 && minAttMegajanlottVal > 0 && pPres >= minAttMegajanlottVal;
+ const hasReachedAlairasAttendance = pTot > 0 && minAttAlairasVal > 0 && pPres >= minAttAlairasVal;
+
  practiceRows.push({
  id: subj.id,
  name: subj.name || 'Névtelen tárgy',
@@ -9985,7 +9998,10 @@ export default function App() {
  practiceTotal: pTot,
  practicePresentPct: pTot > 0 ? Math.min(100, Math.max(0, Math.round((pPres / pTot) * 100))) : null,
  practiceAbsentPct: pTot > 0 ? Math.min(100, Math.max(0, Math.round((pAbs / pTot) * 100))) : 0,
- minAttAlairas: Number(st.minAttAlairas) || 0,
+ minAttAlairas: minAttAlairasVal,
+ minAttMegajanlott: minAttMegajanlottVal,
+ hasReachedAlairasAttendance,
+ hasReachedMegajanlottAttendance,
  attendanceAlairasPossible: Boolean(st.attendanceAlairasPossible)
  });
 
@@ -13818,7 +13834,32 @@ export default function App() {
  }`}
  >
  <div className="flex items-center justify-between gap-2 text-[11px]">
+ <span className="flex items-center gap-1.5 min-w-0">
  <span className={`font-semibold truncate ${textStrong}`}>{row.name}</span>
+ {row.hasReachedMegajanlottAttendance ? (
+ <span
+ title={`Megajánlott jegy gyakorlati jelenléti minimuma elérve (${row.practicePresent}/${row.minAttMegajanlott} alkalom)`}
+ className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 ${
+ darkMode
+ ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-400/40'
+ : 'bg-emerald-100 text-emerald-600 ring-1 ring-emerald-500/35'
+ }`}
+ >
+ <Check className="w-2.5 h-2.5 stroke-[3]" />
+ </span>
+ ) : row.hasReachedAlairasAttendance ? (
+ <span
+ title={`Aláírás gyakorlati jelenléti minimuma elérve (${row.practicePresent}/${row.minAttAlairas} alkalom)`}
+ className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 ${
+ darkMode
+ ? 'bg-sky-500/20 text-sky-400 ring-1 ring-sky-400/40'
+ : 'bg-sky-100 text-sky-600 ring-1 ring-sky-500/35'
+ }`}
+ >
+ <Check className="w-2.5 h-2.5 stroke-[3]" />
+ </span>
+ ) : null}
+ </span>
  <span className="flex items-center gap-1.5 shrink-0 font-bold">
  {row.practiceTotal > 0 ? (
  <>

@@ -11800,7 +11800,7 @@ export default function App() {
  <div className={`rounded-2xl border p-1.5 mb-4 sm:mb-5 grid grid-cols-2 gap-1.5 ${bgCard}`}>
  <button
  type="button"
- data-no-glass="true"
+ data-no-glass="ghost"
  onClick={() => {
  setDetailTab('points');
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -11809,15 +11809,15 @@ export default function App() {
  detailTab === 'points'
  ? 'bg-amber-400 text-slate-950 shadow-sm'
  : darkMode
- ? 'bg-transparent text-slate-300 hover:bg-slate-800/60'
- : 'bg-transparent text-slate-700 hover:bg-white/60'
+ ? 'bg-slate-800/45 text-slate-100 hover:bg-slate-800/75 border border-white/10'
+ : 'bg-white/65 text-slate-800 hover:bg-white border border-slate-200/80'
  }`}
  >
- Pontszámok és ZH-k
+ <span>Pontszámok és ZH-k</span>
  </button>
  <button
  type="button"
- data-no-glass="true"
+ data-no-glass="ghost"
  onClick={() => {
  setDetailTab('attendance');
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -11826,8 +11826,8 @@ export default function App() {
  detailTab === 'attendance'
  ? 'bg-amber-400 text-slate-950 shadow-sm'
  : darkMode
- ? 'bg-transparent text-slate-300 hover:bg-slate-800/60'
- : 'bg-transparent text-slate-700 hover:bg-white/60'
+ ? 'bg-slate-800/45 text-slate-100 hover:bg-slate-800/75 border border-white/10'
+ : 'bg-white/65 text-slate-800 hover:bg-white border border-slate-200/80'
  }`}
  >
  <span>Jelenlét</span>

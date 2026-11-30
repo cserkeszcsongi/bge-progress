@@ -15325,7 +15325,7 @@ export default function App() {
  <nav
  data-bottom-nav-root="true"
  aria-label="Alsó navigációs sáv"
- className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 pointer-events-none"
+ className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-xl z-40 pointer-events-none"
  >
  {(() => {
  const activeNavIndex =
@@ -15335,7 +15335,7 @@ export default function App() {
   : 0;
  return (
  <div
- className={`bge-bottom-nav-capsule pointer-events-auto relative w-full rounded-full border p-1.5 shadow-2xl grid grid-cols-4 items-stretch gap-1 ${
+ className={`bge-bottom-nav-capsule pointer-events-auto relative w-full rounded-full border p-1.5 shadow-2xl grid grid-cols-4 items-center gap-1 ${
  darkMode
  ? 'bg-slate-900/54 border-white/16 ring-1 ring-white/10 shadow-black/70'
  : 'bg-white/50 border-white/85 ring-1 ring-slate-900/10 shadow-slate-900/12'
@@ -15343,12 +15343,13 @@ export default function App() {
  >
  <div
  aria-hidden="true"
- className="pointer-events-none absolute inset-1.5 grid grid-cols-4 gap-1 z-0"
+ className="pointer-events-none absolute inset-1.5 z-0"
  >
  <div
- className="bge-nav-sliding-pill h-full w-full rounded-full bg-amber-400 shadow-md shadow-amber-400/35"
+ className="bge-nav-sliding-pill h-full rounded-full bg-amber-400 shadow-md shadow-amber-400/35"
  style={{
- transform: `translate3d(calc(${activeNavIndex * 100}% + ${activeNavIndex * 0.25}rem), 0, 0)`
+ width: 'calc((100% - 0.75rem) / 4)',
+ transform: `translate3d(calc(${activeNavIndex} * ((100% + 0.25rem))), 0, 0)`
  }}
  />
  </div>
@@ -15359,7 +15360,7 @@ export default function App() {
  onClick={() => navigateWithSlide('home')}
  data-nav-pill="true"
  aria-current={activeView === 'home' ? 'page' : undefined}
- className={`relative z-10 min-w-0 py-2 px-1.5 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
+ className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
  activeNavIndex === 0
  ? 'text-slate-950'
  : darkMode
@@ -15368,7 +15369,7 @@ export default function App() {
  }`}
  >
  <Home className="w-4 h-4 shrink-0" />
- <span className="truncate max-w-full">Főoldal</span>
+ <span className="truncate">Főoldal</span>
  </button>
 
  <button
@@ -15378,7 +15379,7 @@ export default function App() {
  data-nav-pill="true"
  aria-current={activeView === 'semester' ? 'page' : undefined}
  title={`Jelenlegi félév megnyitása (${formatSemesterLabel(currentTargetSemester)})`}
- className={`relative z-10 min-w-0 py-2 px-1.5 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
+ className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
  activeNavIndex === 1
  ? 'text-slate-950'
  : darkMode
@@ -15387,7 +15388,7 @@ export default function App() {
  }`}
  >
  <Calendar className="w-4 h-4 shrink-0" />
- <span className="truncate max-w-full">Jelenlegi félév</span>
+ <span className="truncate">Jelenlegi félév</span>
  </button>
 
  <button
@@ -15397,7 +15398,7 @@ export default function App() {
  data-nav-pill="true"
  aria-current={activeView === 'calendar' ? 'page' : undefined}
  title="Heti naptár nézet megnyitása"
- className={`relative z-10 min-w-0 py-2 px-1.5 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
+ className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
  activeNavIndex === 2
  ? 'text-slate-950'
  : darkMode
@@ -15406,7 +15407,7 @@ export default function App() {
  }`}
  >
  <CalendarDays className="w-4 h-4 shrink-0" />
- <span className="truncate max-w-full">Naptár</span>
+ <span className="truncate">Naptár</span>
  </button>
 
  <button
@@ -15415,7 +15416,7 @@ export default function App() {
  onClick={() => navigateWithSlide('menu')}
  data-nav-pill="true"
  aria-current={activeView === 'menu' ? 'page' : undefined}
- className={`relative z-10 min-w-0 py-2 px-1.5 rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
+ className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
  activeNavIndex === 3
  ? 'text-slate-950'
  : darkMode
@@ -15424,10 +15425,7 @@ export default function App() {
  }`}
  >
  <Menu className="w-4 h-4 shrink-0" />
- <span className="truncate max-w-full">Menü</span>
- {(isSim || canShowMobileInstall) && activeView !== 'menu' && (
- <span className="absolute top-1.5 right-3 sm:static w-2 h-2 rounded-full bg-amber-400 shrink-0" />
- )}
+ <span className="truncate">Menü</span>
  </button>
  </div>
  );

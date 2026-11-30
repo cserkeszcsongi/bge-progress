@@ -708,7 +708,7 @@ const APP_RELEASES = [
     date: '2026. 11. 30.',
     changes: [
       'Új „Naptár” oldal az alsó navigációs sávban: heti naptár nézetben (hétfőtől vasárnapig) átláthatóan megjeleníti az összes dátummal rögzített teendőt, órát és számonkérést',
-      'Típusonkénti színkódolás a heti naptárban: külön szín jelöli a Gyakorlatokat (sárga), az Előadásokat (égkék), a ZH-kat (piros), a Joker ZH-kat (lila), a Vizsgákat (barna), a Pluszpontokat (smaragdzöld) és az Egyéb gyűjtő tételeket (szürke) — élő típus-szűrővel és heti összesítővel',
+      'Típusonkénti színkódolás a heti naptárban: külön szín jelöli a Gyakorlatokat (borostyán), az Előadásokat (égkék), a ZH-kat (sárga/arany), a Joker ZH-kat (lila), a Vizsgákat (narancs), a Pluszpontokat (smaragdzöld) és az Egyéb gyűjtő tételeket (rózsaszín/indigó) — élő típus-szűrővel és heti összesítővel',
       'Kattintható eseménykártyák és heti léptetés: válthatsz az előző/következő hetek között, visszaugorhatsz az aktuális hétre, és bármelyik eseményre kattintva azonnal megnyithatod az adott tantárgy megfelelő fülét'
     ]
   },
@@ -6651,6 +6651,15 @@ export default function App() {
  return `${canonical} (${ord}. félév)`;
  }
  return canonical || semName;
+ };
+
+ const getShortSemesterNavLabel = (semName) => {
+ if (!semName) return 'Jelenlegi félév';
+ const ord = semesterOrdinalMap[semName] ?? parseExplicitSemesterOrdinal(semName);
+ if (ord) {
+ return `${ord}. félév`;
+ }
+ return getCanonicalSemesterCode(semName) || semName;
  };
 
  useEffect(() => {
@@ -15381,13 +15390,20 @@ export default function App() {
  <span className="truncate">Főoldal</span>
  </button>
 
+ {(() => {
+ const displayedSem =
+  (activeView === 'semester' || activeView === 'subject')
+   ? (selectedSemester || currentTargetSemester)
+   : currentTargetSemester;
+ const navSemLabel = getShortSemesterNavLabel(displayedSem);
+ return (
  <button
  type="button"
  data-no-glass="true"
  onClick={() => navigateWithSlide('semester', currentTargetSemester)}
  data-nav-pill="true"
  aria-current={activeView === 'semester' ? 'page' : undefined}
- title={`Jelenlegi félév megnyitása (${formatSemesterLabel(currentTargetSemester)})`}
+ title={`${formatSemesterLabel(displayedSem)} megnyitása`}
  className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
  activeCapsuleIndex === 1
  ? 'text-slate-950'
@@ -15397,8 +15413,10 @@ export default function App() {
  }`}
  >
  <Calendar className="w-4 h-4 shrink-0" />
- <span className="truncate">Jelenlegi félév</span>
+ <span className="truncate">{navSemLabel}</span>
  </button>
+ );
+ })()}
 
  <button
  type="button"

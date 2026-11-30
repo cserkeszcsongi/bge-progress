@@ -10902,6 +10902,752 @@ export default function App() {
  ? 'bg-slate-900/45 border-white/15 text-white placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm'
  : 'bg-white/62 border-slate-300/75 text-slate-900 placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm';
 
+ const shiftCalendarWeek = (deltaWeeks) => {
+  const iso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
+  const [y, m, d] = iso.split('-').map(Number);
+  const next = new Date(y, m - 1, d + deltaWeeks * 7);
+  setCalendarWeekStartIso(
+   `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
+  );
+ };
+
+ const jumpCalendarToCurrentWeek = () => {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+  setCalendarWeekStartIso(
+   `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`
+  );
+ };
+
+ const weeklyCalendarData = useMemo(() => {
+  const baseIso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
+  const [by, bm, bd] = baseIso.split('-').map(Number);
+  const startDate = new Date(by, bm - 1, bd);
+  const dayOfWeek = startDate.getDay();
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + diffToMon);
+
+  const dayNamesShort = ['Hét', 'Kedd', 'Sze', 'Csüt', 'Pén', 'Szo', 'Vas'];
+  const dayNamesFull = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'];
+  const monthNamesShort = ['jan.', 'feb.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+
+  const days = Array.from({ length: 7 }, (_, idx) => {
+   const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+   const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+   return {
+    idx,
+    iso,
+    dayNum: dt.getDate(),
+    monthShort: monthNamesShort[dt.getMonth()],
+    shortName: dayNamesShort[idx],
+    fullName: dayNamesFull[idx],
+    isToday: iso === todayIso,
+    isWeekend: idx >= 5,
+    events: []
+   };
+  });
+
+  const dayByIso = new Map(days.map(d => [d.iso, d]));
+  const startIso = days[0].iso;
+  const endIso = days[6].iso;
+
+  const parseTimeToMinutes = (timeStr) => {
+   if (!timeStr) return null;
+   const m = String(timeStr).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+   if (!m) return null;
+   const hh = parseInt(m[1], 10);
+   const mm = parseInt(m[2], 10);
+   if (isNaN(hh) || isNaN(mm)) return null;
+   return hh * 60 + mm;
+  };
+
+  const targetSubjects = semesterSubjects.length > 0 ? semesterSubjects : subjects;
+  const pendingEntry =
+   (selectedSemester && jokerPendingBySem[selectedSemester]) ||
+   (getCanonicalSemesterCode(selectedSemester) && jokerPendingBySem[getCanonicalSemesterCode(selectedSemester)]) ||
+   null;
+
+  targetSubjects.forEach((subj) => {
+   if (!subj) return;
+   const isExamCourse = subj.courseKind === 'exam';
+   const disablePointCalc = Boolean(subj.disablePointCalc);
+   const customBuckets = toArraySafe(subj.customBuckets);
+   const bucketTitleMap = new Map(customBuckets.map(b => [b.id, b.title]));
+   const st = subjectStatsMap[subj.id];
+
+   if (!disablePointCalc) {
+    toArraySafe(subj.assessments).forEach((a, aIdx) => {
+     if (!a) return;
+     if (isExamCourse && (aIdx > 0 || a.isRewrittenExamAttempt)) return;
+
+     // Regular assessment date
+     const itemDateIso = normalizeDateToIso(a.date);
+     if (itemDateIso && dayByIso.has(itemDateIso)) {
+      const eff = getEffectiveScore(a);
+      const hasValue = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+      const bucketTitle = a.category === 'Egyeb' && a.bucketId ? bucketTitleMap.get(a.bucketId) : '';
+
+      let typeKey = 'other';
+      let typeLabel = bucketTitle || 'Egyéb';
+      if (isExamCourse) {
+       typeKey = 'exam';
+       typeLabel = 'Vizsga';
+      } else if (a.category === 'ZH') {
+       typeKey = 'zh';
+       typeLabel = 'ZH';
+      } else if (a.category === 'Pluszpont') {
+       typeKey = 'bonus';
+       typeLabel = 'Pluszpont';
+      }
+
+      dayByIso.get(itemDateIso).events.push({
+       id: `cal_assess_${subj.id}_${a.id}`,
+       dateIso: itemDateIso,
+       time: a.time || '',
+       typeKey,
+       typeLabel,
+       subjectId: subj.id,
+       subjectName: subj.name || 'Névtelen tárgy',
+       title: a.title || typeLabel,
+       targetTab: 'points',
+       targetSubTab: null,
+       isCompleted: hasValue,
+       scoreText: hasValue
+        ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p`
+        : (a.max ? `Max: ${formatHu(a.max)} p` : '')
+      });
+     }
+
+     // Joker ZH date (either pending or already rewritten)
+     if (!isExamCourse && a.category === 'ZH') {
+      const isPendingThis = Boolean(pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
+      const rawJokerDate = isPendingThis ? (pendingEntry.date || a.jokerDate) : (a.isJokerRewritten ? a.jokerDate : '');
+      const rawJokerTime = isPendingThis ? (pendingEntry.time || a.jokerTime) : (a.isJokerRewritten ? a.jokerTime : '');
+      const jDateIso = normalizeDateToIso(rawJokerDate);
+      if (jDateIso && dayByIso.has(jDateIso)) {
+       const eff = getEffectiveScore(a);
+       const hasValue = !isPendingThis && eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+       dayByIso.get(jDateIso).events.push({
+        id: `cal_joker_${subj.id}_${a.id}`,
+        dateIso: jDateIso,
+        time: rawJokerTime || '',
+        typeKey: 'joker',
+        typeLabel: 'Joker ZH',
+        subjectId: subj.id,
+        subjectName: subj.name || 'Névtelen tárgy',
+        title: `${a.title || 'ZH'} (Joker újraírás)`,
+        targetTab: 'joker',
+        targetSubTab: null,
+        isCompleted: hasValue,
+        scoreText: hasValue ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p` : 'Várakozik'
+       });
+      }
+     }
+    });
+
+    // Automatic exam date on regular courses
+    const autoExamDateIso = normalizeDateToIso(subj.autoExamDate);
+    if (!isExamCourse && st?.needsAutoExam && autoExamDateIso && dayByIso.has(autoExamDateIso)) {
+     const effAuto = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
+     const hasAutoVal = effAuto !== null && effAuto !== undefined && effAuto !== '' && !isNaN(Number(effAuto));
+     dayByIso.get(autoExamDateIso).events.push({
+      id: `cal_autoexam_${subj.id}`,
+      dateIso: autoExamDateIso,
+      time: subj.autoExamTime || '',
+      typeKey: 'exam',
+      typeLabel: 'Vizsga',
+      subjectId: subj.id,
+      subjectName: subj.name || 'Névtelen tárgy',
+      title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
+      targetTab: 'points',
+      targetSubTab: null,
+      isCompleted: hasAutoVal,
+      scoreText: hasAutoVal ? `${formatHu(Number(effAuto))} / 100 p` : 'Max: 100 p'
+     });
+    }
+
+    // Practice & Lecture attendance sessions
+    if (!isExamCourse) {
+     toArraySafe(subj.attendanceSessions).forEach((sess, idx) => {
+      const sIso = normalizeDateToIso(sess?.date);
+      if (!sIso || !dayByIso.has(sIso)) return;
+      dayByIso.get(sIso).events.push({
+       id: `cal_prac_${subj.id}_${idx}`,
+       dateIso: sIso,
+       time: sess.time || '',
+       typeKey: 'practice',
+       typeLabel: 'Gyakorlat',
+       subjectId: subj.id,
+       subjectName: subj.name || 'Névtelen tárgy',
+       title: `${sess.index || idx + 1}. gyakorlat`,
+       targetTab: 'attendance',
+       targetSubTab: 'practice',
+       attendanceStatus: sess.status || null,
+       isCompleted: sess.status === 'present' || sess.status === 'absent',
+       scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
+      });
+     });
+
+     if (subj.hasLectures !== false) {
+      toArraySafe(subj.lectureAttendanceSessions).forEach((sess, idx) => {
+       const sIso = normalizeDateToIso(sess?.date);
+       if (!sIso || !dayByIso.has(sIso)) return;
+       dayByIso.get(sIso).events.push({
+        id: `cal_lec_${subj.id}_${idx}`,
+        dateIso: sIso,
+        time: sess.time || '',
+        typeKey: 'lecture',
+        typeLabel: 'Előadás',
+        subjectId: subj.id,
+        subjectName: subj.name || 'Névtelen tárgy',
+        title: `${sess.index || idx + 1}. előadás`,
+        targetTab: 'attendance',
+        targetSubTab: 'lecture',
+        attendanceStatus: sess.status || null,
+        isCompleted: sess.status === 'present' || sess.status === 'absent',
+        scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
+       });
+      });
+     }
+    }
+   }
+  });
+
+  const typePriority = {
+   exam: 0,
+   zh: 1,
+   joker: 2,
+   bonus: 3,
+   other: 4,
+   practice: 5,
+   lecture: 6
+  };
+
+  days.forEach((d) => {
+   d.events.sort((a, b) => {
+    const ta = parseTimeToMinutes(a.time);
+    const tb = parseTimeToMinutes(b.time);
+    if (ta !== null && tb !== null && ta !== tb) return ta - tb;
+    if (ta !== null && tb === null) return -1;
+    if (ta === null && tb !== null) return 1;
+    const pa = typePriority[a.typeKey] ?? 9;
+    const pb = typePriority[b.typeKey] ?? 9;
+    if (pa !== pb) return pa - pb;
+    return (a.subjectName || '').localeCompare(b.subjectName || '', 'hu');
+   });
+  });
+
+  const allWeekEvents = days.flatMap(d => d.events);
+  const countsByType = {
+   all: allWeekEvents.length,
+   practice: allWeekEvents.filter(e => e.typeKey === 'practice').length,
+   lecture: allWeekEvents.filter(e => e.typeKey === 'lecture').length,
+   zh: allWeekEvents.filter(e => e.typeKey === 'zh').length,
+   joker: allWeekEvents.filter(e => e.typeKey === 'joker').length,
+   exam: allWeekEvents.filter(e => e.typeKey === 'exam').length,
+   bonus: allWeekEvents.filter(e => e.typeKey === 'bonus').length,
+   other: allWeekEvents.filter(e => e.typeKey === 'other').length
+  };
+
+  const endDate = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  const rangeLabel = monday.getMonth() === endDate.getMonth()
+   ? `${monday.getFullYear()}. ${monthNamesShort[monday.getMonth()]} ${monday.getDate()}–${endDate.getDate()}.`
+   : `${monday.getFullYear()}. ${monthNamesShort[monday.getMonth()]} ${monday.getDate()}. – ${monthNamesShort[endDate.getMonth()]} ${endDate.getDate()}.`;
+
+  const isCurrentWeek = days.some(d => d.isToday);
+
+  return {
+   days,
+   startIso,
+   endIso,
+   rangeLabel,
+   isCurrentWeek,
+   totalEvents: allWeekEvents.length,
+   countsByType
+  };
+ }, [
+  calendarWeekStartIso,
+  todayIso,
+  semesterSubjects,
+  subjects,
+  selectedSemester,
+  jokerPendingBySem,
+  subjectStatsMap,
+  isSim,
+  simScores
+ ]);
+
+ const CALENDAR_TYPE_META = {
+  practice: {
+   label: 'Gyakorlat',
+   dot: 'bg-amber-400',
+   pillDark: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
+   pillLight: 'bg-amber-100 text-amber-900 border-amber-300',
+   cardDark: 'bg-amber-400/12 border-amber-400/35 hover:bg-amber-400/20',
+   cardLight: 'bg-amber-50/90 border-amber-300/90 hover:bg-amber-100/80',
+   accentBar: 'bg-amber-400'
+  },
+  lecture: {
+   label: 'Előadás',
+   dot: 'bg-sky-400',
+   pillDark: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+   pillLight: 'bg-sky-100 text-sky-900 border-sky-300',
+   cardDark: 'bg-sky-500/12 border-sky-500/35 hover:bg-sky-500/20',
+   cardLight: 'bg-sky-50/90 border-sky-300/90 hover:bg-sky-100/80',
+   accentBar: 'bg-sky-400'
+  },
+  zh: {
+   label: 'ZH',
+   dot: 'bg-yellow-400',
+   pillDark: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
+   pillLight: 'bg-yellow-100 text-yellow-900 border-yellow-400',
+   cardDark: 'bg-yellow-500/14 border-yellow-400/40 hover:bg-yellow-500/22',
+   cardLight: 'bg-yellow-50/95 border-yellow-400/90 hover:bg-yellow-100/85',
+   accentBar: 'bg-yellow-400'
+  },
+  joker: {
+   label: 'Joker ZH',
+   dot: 'bg-violet-500',
+   pillDark: 'bg-violet-500/20 text-violet-300 border-violet-500/45',
+   pillLight: 'bg-violet-100 text-violet-900 border-violet-300',
+   cardDark: 'bg-violet-500/14 border-violet-500/40 hover:bg-violet-500/22',
+   cardLight: 'bg-violet-50/95 border-violet-300/90 hover:bg-violet-100/85',
+   accentBar: 'bg-violet-500'
+  },
+  exam: {
+   label: 'Vizsga',
+   dot: 'bg-orange-500',
+   pillDark: 'bg-orange-500/20 text-orange-300 border-orange-500/45',
+   pillLight: 'bg-orange-100 text-orange-900 border-orange-300',
+   cardDark: 'bg-orange-500/14 border-orange-500/40 hover:bg-orange-500/22',
+   cardLight: 'bg-orange-50/95 border-orange-300/90 hover:bg-orange-100/85',
+   accentBar: 'bg-orange-500'
+  },
+  bonus: {
+   label: 'Pluszpont',
+   dot: 'bg-emerald-500',
+   pillDark: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+   pillLight: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+   cardDark: 'bg-emerald-500/12 border-emerald-500/35 hover:bg-emerald-500/20',
+   cardLight: 'bg-emerald-50/90 border-emerald-300/90 hover:bg-emerald-100/80',
+   accentBar: 'bg-emerald-500'
+  },
+  other: {
+   label: 'Egyéb',
+   dot: 'bg-pink-500',
+   pillDark: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
+   pillLight: 'bg-pink-100 text-pink-900 border-pink-300',
+   cardDark: 'bg-pink-500/12 border-pink-500/35 hover:bg-pink-500/20',
+   cardLight: 'bg-pink-50/90 border-pink-300/90 hover:bg-pink-100/80',
+   accentBar: 'bg-pink-500'
+  }
+ };
+
+ const renderCalendarPage = () => {
+  const filterTypes = ['practice', 'lecture', 'zh', 'joker', 'exam', 'bonus', 'other'];
+  const filteredTotalCount = calendarTypeFilter === 'all'
+   ? weeklyCalendarData.totalEvents
+   : (weeklyCalendarData.countsByType[calendarTypeFilter] || 0);
+
+  return (
+   <div
+    key="view-calendar"
+    className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+   >
+    <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
+     darkMode
+      ? 'bg-slate-900/48 text-white border-white/15'
+      : 'bg-white/44 text-slate-900 border-white/75'
+    }`}>
+     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <button
+       type="button"
+       data-no-glass="true"
+       onClick={() => navigateWithSlide('home')}
+       className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer group min-w-0 bg-transparent border-0 shadow-none"
+      >
+       <img
+        src="/logo.png"
+        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png'; }}
+        alt="BGE Logó"
+        className="h-9 sm:h-11 w-auto object-contain shrink-0"
+       />
+       <div className="min-w-0">
+        <h1 className={`font-bold text-sm sm:text-lg leading-tight transition truncate ${
+         darkMode ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-600'
+        }`}>
+         Heti naptár
+        </h1>
+        <p className={`text-[11px] sm:text-xs font-semibold truncate max-w-[200px] sm:max-w-xs ${
+         darkMode ? 'text-slate-300' : 'text-slate-600'
+        }`}>
+         {formatSemesterLabel(selectedSemester || currentTargetSemester)}
+        </p>
+       </div>
+      </button>
+
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+       {renderTopFeedbackButton(darkMode)}
+       {renderNoticeboardBellButton(darkMode)}
+      </div>
+     </div>
+
+     {isAdmin && isMaintenanceMode && (
+      <div className="bg-amber-400 text-slate-950 text-xs font-bold px-3 sm:px-4 py-2 text-center flex flex-wrap items-center justify-center gap-2 shadow-sm">
+       <Wrench className="w-4 h-4 shrink-0" />
+       <span>
+        <strong>Maintenance mód AKTÍV:</strong> Jelenleg csak te (admin) éred el az alkalmazást.
+       </span>
+       <button
+        type="button"
+        disabled={isTogglingMaintenance}
+        onClick={handleToggleMaintenanceMode}
+        className="px-2.5 py-1 rounded-lg bg-slate-950 text-amber-400 hover:bg-slate-800 text-[11px] font-extrabold transition cursor-pointer"
+       >
+        Kikapcsolás most
+       </button>
+      </div>
+     )}
+    </header>
+
+    {isSim && (
+     <div className="mt-3 bg-amber-400 text-slate-950 text-xs font-medium px-3 sm:px-4 py-1.5 text-center">
+      <strong>„Mi lenne, ha?” szimulációs mód aktív:</strong> A naptár a szimulált eredményekkel számol.
+      <button data-no-glass="true" onClick={handleResetAndExitSimulator} className="underline ml-2 font-bold cursor-pointer">
+       Visszaállítás
+      </button>
+     </div>
+    )}
+
+    <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+     {/* HETI VEZÉRLŐSÁV + TÍPUS SZŰRŐK */}
+     <section className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${bgCard}`}>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+       <div className="flex items-center gap-3 min-w-0">
+        <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-500 border border-amber-400/35 flex items-center justify-center shrink-0">
+         <CalendarDays className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+         <div className="flex items-center gap-2 flex-wrap">
+          <h2 className={`text-base sm:text-xl font-extrabold tracking-tight ${textStrong}`}>
+           {weeklyCalendarData.rangeLabel}
+          </h2>
+          {weeklyCalendarData.isCurrentWeek && (
+           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 shadow-xs">
+            Aktuális hét
+           </span>
+          )}
+          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+           darkMode
+            ? 'bg-slate-800/80 text-slate-300 border-white/10'
+            : 'bg-slate-100 text-slate-700 border-slate-200'
+          }`}>
+           {filteredTotalCount} esemény ezen a héten
+          </span>
+         </div>
+         <p className={`text-xs mt-0.5 ${textMuted}`}>
+          Kattints bármelyik eseményre a tantárgy részleteinek vagy jelenlétének megnyitásához.
+         </p>
+        </div>
+       </div>
+
+       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
+        {semesters.length > 1 && (
+         <select
+          value={selectedSemester}
+          onChange={(e) => setSelectedSemester(e.target.value)}
+          aria-label="Félév kiválasztása"
+          className={`px-2.5 py-2 rounded-xl border text-xs font-bold focus:outline-none cursor-pointer ${inputStyle}`}
+         >
+          {semesters.map(sem => (
+           <option key={sem} value={sem} className={darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}>
+            {formatSemesterLabel(sem)}
+           </option>
+          ))}
+         </select>
+        )}
+
+        <div className="inline-flex items-center gap-1">
+         <button
+          type="button"
+          onClick={() => shiftCalendarWeek(-1)}
+          title="Előző hét"
+          aria-label="Előző hét"
+          className={`p-2 rounded-xl border transition cursor-pointer ${
+           darkMode
+            ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/12'
+            : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-200'
+          }`}
+         >
+          <ChevronLeft className="w-4 h-4" />
+         </button>
+
+         <button
+          type="button"
+          onClick={jumpCalendarToCurrentWeek}
+          disabled={weeklyCalendarData.isCurrentWeek}
+          className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer disabled:opacity-50 disabled:cursor-default ${
+           weeklyCalendarData.isCurrentWeek
+            ? darkMode
+              ? 'bg-slate-800/50 text-slate-400 border-white/10'
+              : 'bg-slate-100 text-slate-500 border-slate-200'
+            : 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-500 shadow-xs'
+          }`}
+         >
+          Ma / Aktuális hét
+         </button>
+
+         <button
+          type="button"
+          onClick={() => shiftCalendarWeek(1)}
+          title="Következő hét"
+          aria-label="Következő hét"
+          className={`p-2 rounded-xl border transition cursor-pointer ${
+           darkMode
+            ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/12'
+            : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-200'
+          }`}
+         >
+          <ChevronRight className="w-4 h-4" />
+         </button>
+        </div>
+       </div>
+      </div>
+
+      {/* SZÍNKÓDOLT TÍPUS SZŰRŐK / JELMAGYARÁZAT */}
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
+       <button
+        type="button"
+        onClick={() => setCalendarTypeFilter('all')}
+        className={`px-3 py-1.5 rounded-full text-xs font-extrabold border inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+         calendarTypeFilter === 'all'
+          ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs'
+          : darkMode
+           ? 'bg-slate-800/70 text-slate-300 border-white/12 hover:bg-slate-800'
+           : 'bg-white/75 text-slate-700 border-slate-200 hover:bg-slate-100'
+        }`}
+       >
+        <span>Összes</span>
+        <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+         calendarTypeFilter === 'all'
+          ? 'bg-slate-950/15 text-slate-950'
+          : darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-200/80 text-slate-700'
+        }`}>
+         {weeklyCalendarData.countsByType.all}
+        </span>
+       </button>
+
+       {filterTypes.map((tKey) => {
+        const meta = CALENDAR_TYPE_META[tKey];
+        const count = weeklyCalendarData.countsByType[tKey] || 0;
+        const isActive = calendarTypeFilter === tKey;
+        return (
+         <button
+          key={tKey}
+          type="button"
+          onClick={() => setCalendarTypeFilter(prev => (prev === tKey ? 'all' : tKey))}
+          className={`px-3 py-1.5 rounded-full text-xs font-extrabold border inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+           isActive
+            ? (darkMode ? meta.pillDark : meta.pillLight) + ' ring-2 ring-amber-400/60'
+            : darkMode
+             ? 'bg-slate-800/60 text-slate-300 border-white/10 hover:bg-slate-800'
+             : 'bg-white/70 text-slate-700 border-slate-200/90 hover:bg-slate-100'
+          }`}
+         >
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${meta.dot}`} />
+          <span>{meta.label}</span>
+          {count > 0 && (
+           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+            darkMode ? 'bg-white/10 text-white' : 'bg-slate-900/10 text-slate-900'
+           }`}>
+            {count}
+           </span>
+          )}
+         </button>
+        );
+       })}
+      </div>
+     </section>
+
+     {/* HETI NAPTÁR RÁCS (HÉTFŐ - VASÁRNAP) */}
+     <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+      {weeklyCalendarData.days.map((day) => {
+       const dayEvents = calendarTypeFilter === 'all'
+        ? day.events
+        : day.events.filter(ev => ev.typeKey === calendarTypeFilter);
+
+       return (
+        <div
+         key={day.iso}
+         className={`rounded-2xl border flex flex-col min-h-[150px] lg:min-h-[380px] overflow-hidden transition-all ${
+          day.isToday
+           ? darkMode
+            ? 'bg-slate-900/72 border-amber-400/75 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/10 backdrop-blur-xl'
+            : 'bg-white/82 border-amber-400 ring-2 ring-amber-400/35 shadow-lg shadow-amber-500/10 backdrop-blur-xl'
+           : day.isWeekend
+            ? darkMode
+             ? 'bg-slate-900/32 border-white/10 backdrop-blur-xl'
+             : 'bg-white/34 border-white/65 backdrop-blur-xl'
+            : bgCard
+         }`}
+        >
+         {/* Nap fejléc */}
+         <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${
+          day.isToday
+           ? darkMode
+            ? 'bg-amber-400/18 border-amber-400/35'
+            : 'bg-amber-400/20 border-amber-300'
+           : darkMode
+            ? 'bg-slate-800/35 border-white/10'
+            : 'bg-slate-50/60 border-slate-200/70'
+         }`}>
+          <div className="flex items-center gap-2 min-w-0">
+           <span className={`text-xs font-extrabold uppercase tracking-wide ${
+            day.isToday
+             ? 'text-amber-500'
+             : day.isWeekend
+              ? textMuted
+              : textStrong
+           }`}>
+            <span className="lg:hidden">{day.fullName}</span>
+            <span className="hidden lg:inline">{day.shortName}</span>
+           </span>
+           <span className={`text-[11px] font-semibold ${textMuted}`}>
+            {day.monthShort} {day.dayNum}.
+           </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+           {day.isToday && (
+            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-400 text-slate-950">
+             Ma
+            </span>
+           )}
+           {dayEvents.length > 0 && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+             darkMode ? 'bg-white/12 text-slate-200' : 'bg-slate-900/10 text-slate-800'
+            }`}>
+             {dayEvents.length}
+            </span>
+           )}
+          </div>
+         </div>
+
+         {/* Napi események listája */}
+         <div className="p-2.5 flex-1 flex flex-col gap-2">
+          {dayEvents.length === 0 ? (
+           <div className="flex-1 flex items-center justify-center py-4 lg:py-8 text-center">
+            <span className={`text-[11px] font-medium ${darkMode ? 'text-slate-600' : 'text-slate-400'}`}>
+             Nincs teendő
+            </span>
+           </div>
+          ) : (
+           dayEvents.map((ev) => {
+            const meta = CALENDAR_TYPE_META[ev.typeKey] || CALENDAR_TYPE_META.other;
+            return (
+             <button
+              key={ev.id}
+              type="button"
+              data-no-glass="true"
+              onClick={() => {
+               if (ev.targetTab === 'joker') {
+                handleOpenJokerModal();
+               } else {
+                openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab);
+               }
+              }}
+              className={`relative w-full text-left rounded-xl border p-2.5 pl-3 transition cursor-pointer group overflow-hidden ${
+               darkMode ? meta.cardDark : meta.cardLight
+              }`}
+             >
+              <span
+               aria-hidden="true"
+               className={`absolute left-0 top-0 bottom-0 w-1 ${meta.accentBar}`}
+              />
+
+              <div className="flex items-center justify-between gap-1.5 mb-1">
+               <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border truncate ${
+                darkMode ? meta.pillDark : meta.pillLight
+               }`}>
+                {ev.typeLabel}
+               </span>
+
+               {ev.time && (
+                <span className={`text-[10px] font-mono font-extrabold inline-flex items-center gap-0.5 shrink-0 ${
+                 darkMode ? 'text-slate-200' : 'text-slate-800'
+                }`}>
+                 <Clock className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                 {ev.time}
+                </span>
+               )}
+              </div>
+
+              <p className={`text-xs font-extrabold leading-snug line-clamp-2 group-hover:text-amber-500 transition ${textStrong}`}>
+               {ev.subjectName}
+              </p>
+
+              <p className={`text-[11px] font-semibold mt-0.5 truncate ${
+               darkMode ? 'text-slate-300' : 'text-slate-700'
+              }`}>
+               {ev.title}
+              </p>
+
+              {(ev.scoreText || ev.isCompleted) && (
+               <div className="mt-1.5 flex items-center justify-between gap-1">
+                {ev.scoreText ? (
+                 <span className={`text-[10px] font-bold truncate ${
+                  ev.attendanceStatus === 'absent'
+                   ? 'text-rose-500'
+                   : ev.isCompleted
+                    ? 'text-emerald-500'
+                    : textMuted
+                 }`}>
+                  {ev.scoreText}
+                 </span>
+                ) : <span />}
+
+                {ev.isCompleted && (
+                 <span className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                  ev.attendanceStatus === 'absent'
+                   ? 'bg-rose-500/20 text-rose-500'
+                   : 'bg-emerald-500/20 text-emerald-500'
+                 }`}>
+                  {ev.attendanceStatus === 'absent'
+                   ? <X className="w-2.5 h-2.5" />
+                   : <Check className="w-2.5 h-2.5" />}
+                 </span>
+                )}
+               </div>
+              )}
+             </button>
+            );
+           })
+          )}
+         </div>
+        </div>
+       );
+      })}
+     </section>
+
+     {filteredTotalCount === 0 && (
+      <div className={`rounded-2xl border p-5 text-center space-y-2 ${bgCard}`}>
+       <p className={`text-xs sm:text-sm font-bold ${textStrong}`}>
+        Ezen a héten nincs megjeleníthető tétel{calendarTypeFilter !== 'all' ? ' a kiválasztott szűrővel' : ''}.
+       </p>
+       <p className={`text-xs ${textMuted}`}>
+        A dátummal ellátott gyakorlatok, előadások, ZH-k, vizsgák, pluszpontok és egyéb tételek automatikusan megjelennek itt.
+       </p>
+      </div>
+     )}
+
+     {appFooter}
+    </main>
+   </div>
+  );
+ };
+
  if (!splashHidden) {
  return (
  <WavyLogoSplashScreen
@@ -13283,752 +14029,6 @@ export default function App() {
  );
  };
 
-
- const shiftCalendarWeek = (deltaWeeks) => {
-  const iso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
-  const [y, m, d] = iso.split('-').map(Number);
-  const next = new Date(y, m - 1, d + deltaWeeks * 7);
-  setCalendarWeekStartIso(
-   `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
-  );
- };
-
- const jumpCalendarToCurrentWeek = () => {
-  const now = new Date();
-  const day = now.getDay();
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
-  setCalendarWeekStartIso(
-   `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`
-  );
- };
-
- const weeklyCalendarData = useMemo(() => {
-  const baseIso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
-  const [by, bm, bd] = baseIso.split('-').map(Number);
-  const startDate = new Date(by, bm - 1, bd);
-  const dayOfWeek = startDate.getDay();
-  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + diffToMon);
-
-  const dayNamesShort = ['Hét', 'Kedd', 'Sze', 'Csüt', 'Pén', 'Szo', 'Vas'];
-  const dayNamesFull = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'];
-  const monthNamesShort = ['jan.', 'feb.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
-
-  const days = Array.from({ length: 7 }, (_, idx) => {
-   const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
-   const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-   return {
-    idx,
-    iso,
-    dayNum: dt.getDate(),
-    monthShort: monthNamesShort[dt.getMonth()],
-    shortName: dayNamesShort[idx],
-    fullName: dayNamesFull[idx],
-    isToday: iso === todayIso,
-    isWeekend: idx >= 5,
-    events: []
-   };
-  });
-
-  const dayByIso = new Map(days.map(d => [d.iso, d]));
-  const startIso = days[0].iso;
-  const endIso = days[6].iso;
-
-  const parseTimeToMinutes = (timeStr) => {
-   if (!timeStr) return null;
-   const m = String(timeStr).trim().match(/^(\d{1,2})[:.](\d{2})$/);
-   if (!m) return null;
-   const hh = parseInt(m[1], 10);
-   const mm = parseInt(m[2], 10);
-   if (isNaN(hh) || isNaN(mm)) return null;
-   return hh * 60 + mm;
-  };
-
-  const targetSubjects = semesterSubjects.length > 0 ? semesterSubjects : subjects;
-  const pendingEntry =
-   (selectedSemester && jokerPendingBySem[selectedSemester]) ||
-   (getCanonicalSemesterCode(selectedSemester) && jokerPendingBySem[getCanonicalSemesterCode(selectedSemester)]) ||
-   null;
-
-  targetSubjects.forEach((subj) => {
-   if (!subj) return;
-   const isExamCourse = subj.courseKind === 'exam';
-   const disablePointCalc = Boolean(subj.disablePointCalc);
-   const customBuckets = toArraySafe(subj.customBuckets);
-   const bucketTitleMap = new Map(customBuckets.map(b => [b.id, b.title]));
-   const st = subjectStatsMap[subj.id];
-
-   if (!disablePointCalc) {
-    toArraySafe(subj.assessments).forEach((a, aIdx) => {
-     if (!a) return;
-     if (isExamCourse && (aIdx > 0 || a.isRewrittenExamAttempt)) return;
-
-     // Regular assessment date
-     const itemDateIso = normalizeDateToIso(a.date);
-     if (itemDateIso && dayByIso.has(itemDateIso)) {
-      const eff = getEffectiveScore(a);
-      const hasValue = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
-      const bucketTitle = a.category === 'Egyeb' && a.bucketId ? bucketTitleMap.get(a.bucketId) : '';
-
-      let typeKey = 'other';
-      let typeLabel = bucketTitle || 'Egyéb';
-      if (isExamCourse) {
-       typeKey = 'exam';
-       typeLabel = 'Vizsga';
-      } else if (a.category === 'ZH') {
-       typeKey = 'zh';
-       typeLabel = 'ZH';
-      } else if (a.category === 'Pluszpont') {
-       typeKey = 'bonus';
-       typeLabel = 'Pluszpont';
-      }
-
-      dayByIso.get(itemDateIso).events.push({
-       id: `cal_assess_${subj.id}_${a.id}`,
-       dateIso: itemDateIso,
-       time: a.time || '',
-       typeKey,
-       typeLabel,
-       subjectId: subj.id,
-       subjectName: subj.name || 'Névtelen tárgy',
-       title: a.title || typeLabel,
-       targetTab: 'points',
-       targetSubTab: null,
-       isCompleted: hasValue,
-       scoreText: hasValue
-        ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p`
-        : (a.max ? `Max: ${formatHu(a.max)} p` : '')
-      });
-     }
-
-     // Joker ZH date (either pending or already rewritten)
-     if (!isExamCourse && a.category === 'ZH') {
-      const isPendingThis = Boolean(pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
-      const rawJokerDate = isPendingThis ? (pendingEntry.date || a.jokerDate) : (a.isJokerRewritten ? a.jokerDate : '');
-      const rawJokerTime = isPendingThis ? (pendingEntry.time || a.jokerTime) : (a.isJokerRewritten ? a.jokerTime : '');
-      const jDateIso = normalizeDateToIso(rawJokerDate);
-      if (jDateIso && dayByIso.has(jDateIso)) {
-       const eff = getEffectiveScore(a);
-       const hasValue = !isPendingThis && eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
-       dayByIso.get(jDateIso).events.push({
-        id: `cal_joker_${subj.id}_${a.id}`,
-        dateIso: jDateIso,
-        time: rawJokerTime || '',
-        typeKey: 'joker',
-        typeLabel: 'Joker ZH',
-        subjectId: subj.id,
-        subjectName: subj.name || 'Névtelen tárgy',
-        title: `${a.title || 'ZH'} (Joker újraírás)`,
-        targetTab: 'joker',
-        targetSubTab: null,
-        isCompleted: hasValue,
-        scoreText: hasValue ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p` : 'Várakozik'
-       });
-      }
-     }
-    });
-
-    // Automatic exam date on regular courses
-    const autoExamDateIso = normalizeDateToIso(subj.autoExamDate);
-    if (!isExamCourse && st?.needsAutoExam && autoExamDateIso && dayByIso.has(autoExamDateIso)) {
-     const effAuto = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
-     const hasAutoVal = effAuto !== null && effAuto !== undefined && effAuto !== '' && !isNaN(Number(effAuto));
-     dayByIso.get(autoExamDateIso).events.push({
-      id: `cal_autoexam_${subj.id}`,
-      dateIso: autoExamDateIso,
-      time: subj.autoExamTime || '',
-      typeKey: 'exam',
-      typeLabel: 'Vizsga',
-      subjectId: subj.id,
-      subjectName: subj.name || 'Névtelen tárgy',
-      title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
-      targetTab: 'points',
-      targetSubTab: null,
-      isCompleted: hasAutoVal,
-      scoreText: hasAutoVal ? `${formatHu(Number(effAuto))} / 100 p` : 'Max: 100 p'
-     });
-    }
-
-    // Practice & Lecture attendance sessions
-    if (!isExamCourse) {
-     toArraySafe(subj.attendanceSessions).forEach((sess, idx) => {
-      const sIso = normalizeDateToIso(sess?.date);
-      if (!sIso || !dayByIso.has(sIso)) return;
-      dayByIso.get(sIso).events.push({
-       id: `cal_prac_${subj.id}_${idx}`,
-       dateIso: sIso,
-       time: sess.time || '',
-       typeKey: 'practice',
-       typeLabel: 'Gyakorlat',
-       subjectId: subj.id,
-       subjectName: subj.name || 'Névtelen tárgy',
-       title: `${sess.index || idx + 1}. gyakorlat`,
-       targetTab: 'attendance',
-       targetSubTab: 'practice',
-       attendanceStatus: sess.status || null,
-       isCompleted: sess.status === 'present' || sess.status === 'absent',
-       scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
-      });
-     });
-
-     if (subj.hasLectures !== false) {
-      toArraySafe(subj.lectureAttendanceSessions).forEach((sess, idx) => {
-       const sIso = normalizeDateToIso(sess?.date);
-       if (!sIso || !dayByIso.has(sIso)) return;
-       dayByIso.get(sIso).events.push({
-        id: `cal_lec_${subj.id}_${idx}`,
-        dateIso: sIso,
-        time: sess.time || '',
-        typeKey: 'lecture',
-        typeLabel: 'Előadás',
-        subjectId: subj.id,
-        subjectName: subj.name || 'Névtelen tárgy',
-        title: `${sess.index || idx + 1}. előadás`,
-        targetTab: 'attendance',
-        targetSubTab: 'lecture',
-        attendanceStatus: sess.status || null,
-        isCompleted: sess.status === 'present' || sess.status === 'absent',
-        scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
-       });
-      });
-     }
-    }
-   }
-  });
-
-  const typePriority = {
-   exam: 0,
-   zh: 1,
-   joker: 2,
-   bonus: 3,
-   other: 4,
-   practice: 5,
-   lecture: 6
-  };
-
-  days.forEach((d) => {
-   d.events.sort((a, b) => {
-    const ta = parseTimeToMinutes(a.time);
-    const tb = parseTimeToMinutes(b.time);
-    if (ta !== null && tb !== null && ta !== tb) return ta - tb;
-    if (ta !== null && tb === null) return -1;
-    if (ta === null && tb !== null) return 1;
-    const pa = typePriority[a.typeKey] ?? 9;
-    const pb = typePriority[b.typeKey] ?? 9;
-    if (pa !== pb) return pa - pb;
-    return (a.subjectName || '').localeCompare(b.subjectName || '', 'hu');
-   });
-  });
-
-  const allWeekEvents = days.flatMap(d => d.events);
-  const countsByType = {
-   all: allWeekEvents.length,
-   practice: allWeekEvents.filter(e => e.typeKey === 'practice').length,
-   lecture: allWeekEvents.filter(e => e.typeKey === 'lecture').length,
-   zh: allWeekEvents.filter(e => e.typeKey === 'zh').length,
-   joker: allWeekEvents.filter(e => e.typeKey === 'joker').length,
-   exam: allWeekEvents.filter(e => e.typeKey === 'exam').length,
-   bonus: allWeekEvents.filter(e => e.typeKey === 'bonus').length,
-   other: allWeekEvents.filter(e => e.typeKey === 'other').length
-  };
-
-  const endDate = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  const rangeLabel = monday.getMonth() === endDate.getMonth()
-   ? `${monday.getFullYear()}. ${monthNamesShort[monday.getMonth()]} ${monday.getDate()}–${endDate.getDate()}.`
-   : `${monday.getFullYear()}. ${monthNamesShort[monday.getMonth()]} ${monday.getDate()}. – ${monthNamesShort[endDate.getMonth()]} ${endDate.getDate()}.`;
-
-  const isCurrentWeek = days.some(d => d.isToday);
-
-  return {
-   days,
-   startIso,
-   endIso,
-   rangeLabel,
-   isCurrentWeek,
-   totalEvents: allWeekEvents.length,
-   countsByType
-  };
- }, [
-  calendarWeekStartIso,
-  todayIso,
-  semesterSubjects,
-  subjects,
-  selectedSemester,
-  jokerPendingBySem,
-  subjectStatsMap,
-  isSim,
-  simScores
- ]);
-
- const CALENDAR_TYPE_META = {
-  practice: {
-   label: 'Gyakorlat',
-   dot: 'bg-amber-400',
-   pillDark: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
-   pillLight: 'bg-amber-100 text-amber-900 border-amber-300',
-   cardDark: 'bg-amber-400/12 border-amber-400/35 hover:bg-amber-400/20',
-   cardLight: 'bg-amber-50/90 border-amber-300/90 hover:bg-amber-100/80',
-   accentBar: 'bg-amber-400'
-  },
-  lecture: {
-   label: 'Előadás',
-   dot: 'bg-sky-400',
-   pillDark: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
-   pillLight: 'bg-sky-100 text-sky-900 border-sky-300',
-   cardDark: 'bg-sky-500/12 border-sky-500/35 hover:bg-sky-500/20',
-   cardLight: 'bg-sky-50/90 border-sky-300/90 hover:bg-sky-100/80',
-   accentBar: 'bg-sky-400'
-  },
-  zh: {
-   label: 'ZH',
-   dot: 'bg-yellow-400',
-   pillDark: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
-   pillLight: 'bg-yellow-100 text-yellow-900 border-yellow-400',
-   cardDark: 'bg-yellow-500/14 border-yellow-400/40 hover:bg-yellow-500/22',
-   cardLight: 'bg-yellow-50/95 border-yellow-400/90 hover:bg-yellow-100/85',
-   accentBar: 'bg-yellow-400'
-  },
-  joker: {
-   label: 'Joker ZH',
-   dot: 'bg-violet-500',
-   pillDark: 'bg-violet-500/20 text-violet-300 border-violet-500/45',
-   pillLight: 'bg-violet-100 text-violet-900 border-violet-300',
-   cardDark: 'bg-violet-500/14 border-violet-500/40 hover:bg-violet-500/22',
-   cardLight: 'bg-violet-50/95 border-violet-300/90 hover:bg-violet-100/85',
-   accentBar: 'bg-violet-500'
-  },
-  exam: {
-   label: 'Vizsga',
-   dot: 'bg-orange-500',
-   pillDark: 'bg-orange-500/20 text-orange-300 border-orange-500/45',
-   pillLight: 'bg-orange-100 text-orange-900 border-orange-300',
-   cardDark: 'bg-orange-500/14 border-orange-500/40 hover:bg-orange-500/22',
-   cardLight: 'bg-orange-50/95 border-orange-300/90 hover:bg-orange-100/85',
-   accentBar: 'bg-orange-500'
-  },
-  bonus: {
-   label: 'Pluszpont',
-   dot: 'bg-emerald-500',
-   pillDark: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-   pillLight: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-   cardDark: 'bg-emerald-500/12 border-emerald-500/35 hover:bg-emerald-500/20',
-   cardLight: 'bg-emerald-50/90 border-emerald-300/90 hover:bg-emerald-100/80',
-   accentBar: 'bg-emerald-500'
-  },
-  other: {
-   label: 'Egyéb',
-   dot: 'bg-pink-500',
-   pillDark: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
-   pillLight: 'bg-pink-100 text-pink-900 border-pink-300',
-   cardDark: 'bg-pink-500/12 border-pink-500/35 hover:bg-pink-500/20',
-   cardLight: 'bg-pink-50/90 border-pink-300/90 hover:bg-pink-100/80',
-   accentBar: 'bg-pink-500'
-  }
- };
-
- const renderCalendarPage = () => {
-  const filterTypes = ['practice', 'lecture', 'zh', 'joker', 'exam', 'bonus', 'other'];
-  const filteredTotalCount = calendarTypeFilter === 'all'
-   ? weeklyCalendarData.totalEvents
-   : (weeklyCalendarData.countsByType[calendarTypeFilter] || 0);
-
-  return (
-   <div
-    key="view-calendar"
-    className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
-   >
-    <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
-     darkMode
-      ? 'bg-slate-900/48 text-white border-white/15'
-      : 'bg-white/44 text-slate-900 border-white/75'
-    }`}>
-     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
-      <button
-       type="button"
-       data-no-glass="true"
-       onClick={() => navigateWithSlide('home')}
-       className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer group min-w-0 bg-transparent border-0 shadow-none"
-      >
-       <img
-        src="/logo.png"
-        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png'; }}
-        alt="BGE Logó"
-        className="h-9 sm:h-11 w-auto object-contain shrink-0"
-       />
-       <div className="min-w-0">
-        <h1 className={`font-bold text-sm sm:text-lg leading-tight transition truncate ${
-         darkMode ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-600'
-        }`}>
-         Heti naptár
-        </h1>
-        <p className={`text-[11px] sm:text-xs font-semibold truncate max-w-[200px] sm:max-w-xs ${
-         darkMode ? 'text-slate-300' : 'text-slate-600'
-        }`}>
-         {formatSemesterLabel(selectedSemester || currentTargetSemester)}
-        </p>
-       </div>
-      </button>
-
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-       {renderTopFeedbackButton(darkMode)}
-       {renderNoticeboardBellButton(darkMode)}
-      </div>
-     </div>
-
-     {isAdmin && isMaintenanceMode && (
-      <div className="bg-amber-400 text-slate-950 text-xs font-bold px-3 sm:px-4 py-2 text-center flex flex-wrap items-center justify-center gap-2 shadow-sm">
-       <Wrench className="w-4 h-4 shrink-0" />
-       <span>
-        <strong>Maintenance mód AKTÍV:</strong> Jelenleg csak te (admin) éred el az alkalmazást.
-       </span>
-       <button
-        type="button"
-        disabled={isTogglingMaintenance}
-        onClick={handleToggleMaintenanceMode}
-        className="px-2.5 py-1 rounded-lg bg-slate-950 text-amber-400 hover:bg-slate-800 text-[11px] font-extrabold transition cursor-pointer"
-       >
-        Kikapcsolás most
-       </button>
-      </div>
-     )}
-    </header>
-
-    {isSim && (
-     <div className="mt-3 bg-amber-400 text-slate-950 text-xs font-medium px-3 sm:px-4 py-1.5 text-center">
-      <strong>„Mi lenne, ha?” szimulációs mód aktív:</strong> A naptár a szimulált eredményekkel számol.
-      <button data-no-glass="true" onClick={handleResetAndExitSimulator} className="underline ml-2 font-bold cursor-pointer">
-       Visszaállítás
-      </button>
-     </div>
-    )}
-
-    <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
-     {/* HETI VEZÉRLŐSÁV + TÍPUS SZŰRŐK */}
-     <section className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${bgCard}`}>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-500 border border-amber-400/35 flex items-center justify-center shrink-0">
-         <CalendarDays className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-         <div className="flex items-center gap-2 flex-wrap">
-          <h2 className={`text-base sm:text-xl font-extrabold tracking-tight ${textStrong}`}>
-           {weeklyCalendarData.rangeLabel}
-          </h2>
-          {weeklyCalendarData.isCurrentWeek && (
-           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 shadow-xs">
-            Aktuális hét
-           </span>
-          )}
-          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-           darkMode
-            ? 'bg-slate-800/80 text-slate-300 border-white/10'
-            : 'bg-slate-100 text-slate-700 border-slate-200'
-          }`}>
-           {filteredTotalCount} esemény ezen a héten
-          </span>
-         </div>
-         <p className={`text-xs mt-0.5 ${textMuted}`}>
-          Kattints bármelyik eseményre a tantárgy részleteinek vagy jelenlétének megnyitásához.
-         </p>
-        </div>
-       </div>
-
-       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
-        {semesters.length > 1 && (
-         <select
-          value={selectedSemester}
-          onChange={(e) => setSelectedSemester(e.target.value)}
-          aria-label="Félév kiválasztása"
-          className={`px-2.5 py-2 rounded-xl border text-xs font-bold focus:outline-none cursor-pointer ${inputStyle}`}
-         >
-          {semesters.map(sem => (
-           <option key={sem} value={sem} className={darkMode ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}>
-            {formatSemesterLabel(sem)}
-           </option>
-          ))}
-         </select>
-        )}
-
-        <div className="inline-flex items-center gap-1">
-         <button
-          type="button"
-          onClick={() => shiftCalendarWeek(-1)}
-          title="Előző hét"
-          aria-label="Előző hét"
-          className={`p-2 rounded-xl border transition cursor-pointer ${
-           darkMode
-            ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/12'
-            : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-200'
-          }`}
-         >
-          <ChevronLeft className="w-4 h-4" />
-         </button>
-
-         <button
-          type="button"
-          onClick={jumpCalendarToCurrentWeek}
-          disabled={weeklyCalendarData.isCurrentWeek}
-          className={`px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer disabled:opacity-50 disabled:cursor-default ${
-           weeklyCalendarData.isCurrentWeek
-            ? darkMode
-              ? 'bg-slate-800/50 text-slate-400 border-white/10'
-              : 'bg-slate-100 text-slate-500 border-slate-200'
-            : 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-500 shadow-xs'
-          }`}
-         >
-          Ma / Aktuális hét
-         </button>
-
-         <button
-          type="button"
-          onClick={() => shiftCalendarWeek(1)}
-          title="Következő hét"
-          aria-label="Következő hét"
-          className={`p-2 rounded-xl border transition cursor-pointer ${
-           darkMode
-            ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/12'
-            : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-200'
-          }`}
-         >
-          <ChevronRight className="w-4 h-4" />
-         </button>
-        </div>
-       </div>
-      </div>
-
-      {/* SZÍNKÓDOLT TÍPUS SZŰRŐK / JELMAGYARÁZAT */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
-       <button
-        type="button"
-        onClick={() => setCalendarTypeFilter('all')}
-        className={`px-3 py-1.5 rounded-full text-xs font-extrabold border inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-         calendarTypeFilter === 'all'
-          ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs'
-          : darkMode
-           ? 'bg-slate-800/70 text-slate-300 border-white/12 hover:bg-slate-800'
-           : 'bg-white/75 text-slate-700 border-slate-200 hover:bg-slate-100'
-        }`}
-       >
-        <span>Összes</span>
-        <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-         calendarTypeFilter === 'all'
-          ? 'bg-slate-950/15 text-slate-950'
-          : darkMode ? 'bg-white/10 text-slate-300' : 'bg-slate-200/80 text-slate-700'
-        }`}>
-         {weeklyCalendarData.countsByType.all}
-        </span>
-       </button>
-
-       {filterTypes.map((tKey) => {
-        const meta = CALENDAR_TYPE_META[tKey];
-        const count = weeklyCalendarData.countsByType[tKey] || 0;
-        const isActive = calendarTypeFilter === tKey;
-        return (
-         <button
-          key={tKey}
-          type="button"
-          onClick={() => setCalendarTypeFilter(prev => (prev === tKey ? 'all' : tKey))}
-          className={`px-3 py-1.5 rounded-full text-xs font-extrabold border inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-           isActive
-            ? (darkMode ? meta.pillDark : meta.pillLight) + ' ring-2 ring-amber-400/60'
-            : darkMode
-             ? 'bg-slate-800/60 text-slate-300 border-white/10 hover:bg-slate-800'
-             : 'bg-white/70 text-slate-700 border-slate-200/90 hover:bg-slate-100'
-          }`}
-         >
-          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${meta.dot}`} />
-          <span>{meta.label}</span>
-          {count > 0 && (
-           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-            darkMode ? 'bg-white/10 text-white' : 'bg-slate-900/10 text-slate-900'
-           }`}>
-            {count}
-           </span>
-          )}
-         </button>
-        );
-       })}
-      </div>
-     </section>
-
-     {/* HETI NAPTÁR RÁCS (HÉTFŐ - VASÁRNAP) */}
-     <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
-      {weeklyCalendarData.days.map((day) => {
-       const dayEvents = calendarTypeFilter === 'all'
-        ? day.events
-        : day.events.filter(ev => ev.typeKey === calendarTypeFilter);
-
-       return (
-        <div
-         key={day.iso}
-         className={`rounded-2xl border flex flex-col min-h-[150px] lg:min-h-[380px] overflow-hidden transition-all ${
-          day.isToday
-           ? darkMode
-            ? 'bg-slate-900/72 border-amber-400/75 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/10 backdrop-blur-xl'
-            : 'bg-white/82 border-amber-400 ring-2 ring-amber-400/35 shadow-lg shadow-amber-500/10 backdrop-blur-xl'
-           : day.isWeekend
-            ? darkMode
-             ? 'bg-slate-900/32 border-white/10 backdrop-blur-xl'
-             : 'bg-white/34 border-white/65 backdrop-blur-xl'
-            : bgCard
-         }`}
-        >
-         {/* Nap fejléc */}
-         <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${
-          day.isToday
-           ? darkMode
-            ? 'bg-amber-400/18 border-amber-400/35'
-            : 'bg-amber-400/20 border-amber-300'
-           : darkMode
-            ? 'bg-slate-800/35 border-white/10'
-            : 'bg-slate-50/60 border-slate-200/70'
-         }`}>
-          <div className="flex items-center gap-2 min-w-0">
-           <span className={`text-xs font-extrabold uppercase tracking-wide ${
-            day.isToday
-             ? 'text-amber-500'
-             : day.isWeekend
-              ? textMuted
-              : textStrong
-           }`}>
-            <span className="lg:hidden">{day.fullName}</span>
-            <span className="hidden lg:inline">{day.shortName}</span>
-           </span>
-           <span className={`text-[11px] font-semibold ${textMuted}`}>
-            {day.monthShort} {day.dayNum}.
-           </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-           {day.isToday && (
-            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-400 text-slate-950">
-             Ma
-            </span>
-           )}
-           {dayEvents.length > 0 && (
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-             darkMode ? 'bg-white/12 text-slate-200' : 'bg-slate-900/10 text-slate-800'
-            }`}>
-             {dayEvents.length}
-            </span>
-           )}
-          </div>
-         </div>
-
-         {/* Napi események listája */}
-         <div className="p-2.5 flex-1 flex flex-col gap-2">
-          {dayEvents.length === 0 ? (
-           <div className="flex-1 flex items-center justify-center py-4 lg:py-8 text-center">
-            <span className={`text-[11px] font-medium ${darkMode ? 'text-slate-600' : 'text-slate-400'}`}>
-             Nincs teendő
-            </span>
-           </div>
-          ) : (
-           dayEvents.map((ev) => {
-            const meta = CALENDAR_TYPE_META[ev.typeKey] || CALENDAR_TYPE_META.other;
-            return (
-             <button
-              key={ev.id}
-              type="button"
-              data-no-glass="true"
-              onClick={() => {
-               if (ev.targetTab === 'joker') {
-                handleOpenJokerModal();
-               } else {
-                openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab);
-               }
-              }}
-              className={`relative w-full text-left rounded-xl border p-2.5 pl-3 transition cursor-pointer group overflow-hidden ${
-               darkMode ? meta.cardDark : meta.cardLight
-              }`}
-             >
-              <span
-               aria-hidden="true"
-               className={`absolute left-0 top-0 bottom-0 w-1 ${meta.accentBar}`}
-              />
-
-              <div className="flex items-center justify-between gap-1.5 mb-1">
-               <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border truncate ${
-                darkMode ? meta.pillDark : meta.pillLight
-               }`}>
-                {ev.typeLabel}
-               </span>
-
-               {ev.time && (
-                <span className={`text-[10px] font-mono font-extrabold inline-flex items-center gap-0.5 shrink-0 ${
-                 darkMode ? 'text-slate-200' : 'text-slate-800'
-                }`}>
-                 <Clock className="w-2.5 h-2.5 text-amber-500 shrink-0" />
-                 {ev.time}
-                </span>
-               )}
-              </div>
-
-              <p className={`text-xs font-extrabold leading-snug line-clamp-2 group-hover:text-amber-500 transition ${textStrong}`}>
-               {ev.subjectName}
-              </p>
-
-              <p className={`text-[11px] font-semibold mt-0.5 truncate ${
-               darkMode ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-               {ev.title}
-              </p>
-
-              {(ev.scoreText || ev.isCompleted) && (
-               <div className="mt-1.5 flex items-center justify-between gap-1">
-                {ev.scoreText ? (
-                 <span className={`text-[10px] font-bold truncate ${
-                  ev.attendanceStatus === 'absent'
-                   ? 'text-rose-500'
-                   : ev.isCompleted
-                    ? 'text-emerald-500'
-                    : textMuted
-                 }`}>
-                  {ev.scoreText}
-                 </span>
-                ) : <span />}
-
-                {ev.isCompleted && (
-                 <span className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                  ev.attendanceStatus === 'absent'
-                   ? 'bg-rose-500/20 text-rose-500'
-                   : 'bg-emerald-500/20 text-emerald-500'
-                 }`}>
-                  {ev.attendanceStatus === 'absent'
-                   ? <X className="w-2.5 h-2.5" />
-                   : <Check className="w-2.5 h-2.5" />}
-                 </span>
-                )}
-               </div>
-              )}
-             </button>
-            );
-           })
-          )}
-         </div>
-        </div>
-       );
-      })}
-     </section>
-
-     {filteredTotalCount === 0 && (
-      <div className={`rounded-2xl border p-5 text-center space-y-2 ${bgCard}`}>
-       <p className={`text-xs sm:text-sm font-bold ${textStrong}`}>
-        Ezen a héten nincs megjeleníthető tétel{calendarTypeFilter !== 'all' ? ' a kiválasztott szűrővel' : ''}.
-       </p>
-       <p className={`text-xs ${textMuted}`}>
-        A dátummal ellátott gyakorlatok, előadások, ZH-k, vizsgák, pluszpontok és egyéb tételek automatikusan megjelennek itt.
-       </p>
-      </div>
-     )}
-
-     {appFooter}
-    </main>
-   </div>
-  );
- };
 
  const renderMenuPage = () => (
  <div

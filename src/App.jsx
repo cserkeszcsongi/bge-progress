@@ -11805,7 +11805,7 @@ export default function App() {
  setDetailTab('points');
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  }}
- className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-2 ${
+ className={`py-2.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer flex flex-col items-center justify-center text-center leading-tight ${
  detailTab === 'points'
  ? 'bg-amber-400 text-slate-950 shadow-sm'
  : darkMode
@@ -11822,7 +11822,7 @@ export default function App() {
  setDetailTab('attendance');
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  }}
- className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
+ className={`py-2.5 px-3 sm:px-4 rounded-xl text-sm sm:text-base font-extrabold transition cursor-pointer flex flex-col items-center justify-center gap-1 text-center leading-tight ${
  detailTab === 'attendance'
  ? 'bg-amber-400 text-slate-950 shadow-sm'
  : darkMode
@@ -11831,8 +11831,10 @@ export default function App() {
  }`}
  >
  <span>Jelenlét</span>
+ {(st.totalClasses > 0 || st.totalLectures > 0) && (
+ <div className="flex items-center justify-center gap-1 flex-wrap">
  {st.totalClasses > 0 && (
- <span title="Gyakorlati jelenlét" className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+ <span title="Gyakorlati jelenlét" className={`text-[10px] leading-none px-1.5 py-0.5 rounded-full font-bold ${
  detailTab === 'attendance'
  ? 'bg-slate-950/15 text-slate-950'
  : !st.attendanceAlairasPossible
@@ -11843,13 +11845,15 @@ export default function App() {
  </span>
  )}
  {st.totalLectures > 0 && (
- <span title="Előadás jelenlét" className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+ <span title="Előadás jelenlét" className={`text-[10px] leading-none px-1.5 py-0.5 rounded-full font-bold ${
  detailTab === 'attendance'
  ? 'bg-slate-950/15 text-slate-950'
  : 'bg-sky-500/20 text-sky-400'
  }`}>
  Ea: {st.lecturePresentCount}/{st.totalLectures}
  </span>
+ )}
+ </div>
  )}
  </button>
  </div>

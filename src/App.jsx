@@ -15349,7 +15349,7 @@ export default function App() {
  className="bge-nav-sliding-pill h-full rounded-full bg-amber-400 shadow-md shadow-amber-400/35"
  style={{
  width: 'calc((100% - 0.75rem) / 4)',
- transform: `translate3d(calc(${activeNavIndex} * ((100% + 0.25rem))), 0, 0)`
+ transform: `translate3d(calc(${activeNavIndex * 100}% + ${activeNavIndex * 0.25}rem), 0, 0)`
  }}
  />
  </div>

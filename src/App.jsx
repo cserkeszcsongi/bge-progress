@@ -15325,27 +15325,30 @@ export default function App() {
  )}
  </AnimatedPresence>
 
- {/* ALSÓ FROSTED GLASS NAVIGÁCIÓS KAPSZULA (FŐOLDAL • JELENLEGI FÉLÉV • NAPTÁR • MENÜ) */}
+ {/* ALSÓ FROSTED GLASS NAVIGÁCIÓS KAPSZULA + KÜLÖNÁLLÓ KÖR alakú MENÜ GOMB */}
  {!isAnyModalOpen && (
  <nav
  data-bottom-nav-root="true"
  aria-label="Alsó navigációs sáv"
- className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-xl z-40 pointer-events-none"
+ className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 pointer-events-none"
  >
  {(() => {
- const activeNavIndex =
-  activeView === 'menu' ? 3
-  : activeView === 'calendar' ? 2
+ const isMenuActive = activeView === 'menu';
+ const activeCapsuleIndex =
+  activeView === 'calendar' ? 2
   : (activeView === 'semester' || activeView === 'subject') ? 1
-  : 0;
+  : activeView === 'home' ? 0
+  : -1;
+ const glassSurface = darkMode
+  ? 'bg-slate-900/54 border-white/16 ring-1 ring-white/10 shadow-black/70'
+  : 'bg-white/50 border-white/85 ring-1 ring-slate-900/10 shadow-slate-900/12';
+
  return (
+ <div className="w-full flex items-center gap-2.5">
  <div
- className={`bge-bottom-nav-capsule pointer-events-auto relative w-full rounded-full border p-1.5 shadow-2xl grid grid-cols-4 items-center gap-1 ${
- darkMode
- ? 'bg-slate-900/54 border-white/16 ring-1 ring-white/10 shadow-black/70'
- : 'bg-white/50 border-white/85 ring-1 ring-slate-900/10 shadow-slate-900/12'
- }`}
+ className={`bge-bottom-nav-capsule pointer-events-auto relative flex-1 min-w-0 rounded-full border p-1.5 shadow-2xl grid grid-cols-3 items-center gap-1 ${glassSurface}`}
  >
+ {activeCapsuleIndex >= 0 && (
  <div
  aria-hidden="true"
  className="pointer-events-none absolute inset-1.5 z-0"
@@ -15353,11 +15356,12 @@ export default function App() {
  <div
  className="bge-nav-sliding-pill h-full rounded-full bg-amber-400 shadow-md shadow-amber-400/35"
  style={{
- width: 'calc((100% - 0.75rem) / 4)',
- transform: `translate3d(calc(${activeNavIndex * 100}% + ${activeNavIndex * 0.25}rem), 0, 0)`
+ width: 'calc((100% - 0.5rem) / 3)',
+ transform: `translate3d(calc(${activeCapsuleIndex * 100}% + ${activeCapsuleIndex * 0.25}rem), 0, 0)`
  }}
  />
  </div>
+ )}
 
  <button
  type="button"
@@ -15366,7 +15370,7 @@ export default function App() {
  data-nav-pill="true"
  aria-current={activeView === 'home' ? 'page' : undefined}
  className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeNavIndex === 0
+ activeCapsuleIndex === 0
  ? 'text-slate-950'
  : darkMode
  ? 'text-slate-300 hover:text-white'
@@ -15385,7 +15389,7 @@ export default function App() {
  aria-current={activeView === 'semester' ? 'page' : undefined}
  title={`Jelenlegi félév megnyitása (${formatSemesterLabel(currentTargetSemester)})`}
  className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeNavIndex === 1
+ activeCapsuleIndex === 1
  ? 'text-slate-950'
  : darkMode
  ? 'text-slate-300 hover:text-white'
@@ -15404,7 +15408,7 @@ export default function App() {
  aria-current={activeView === 'calendar' ? 'page' : undefined}
  title="Heti naptár nézet megnyitása"
  className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeNavIndex === 2
+ activeCapsuleIndex === 2
  ? 'text-slate-950'
  : darkMode
  ? 'text-slate-300 hover:text-white'
@@ -15414,23 +15418,21 @@ export default function App() {
  <CalendarDays className="w-4 h-4 shrink-0" />
  <span className="truncate">Naptár</span>
  </button>
+ </div>
 
  <button
  type="button"
- data-no-glass="true"
  onClick={() => navigateWithSlide('menu')}
- data-nav-pill="true"
- aria-current={activeView === 'menu' ? 'page' : undefined}
- className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeNavIndex === 3
- ? 'text-slate-950'
- : darkMode
- ? 'text-slate-300 hover:text-white'
- : 'text-slate-700 hover:text-slate-950'
+ aria-label="Menü"
+ title="Menü és beállítások"
+ aria-current={isMenuActive ? 'page' : undefined}
+ className={`bge-bottom-nav-capsule pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
+ isMenuActive
+ ? 'bg-amber-400 border-amber-300 text-slate-950 ring-2 ring-amber-300/60 shadow-lg shadow-amber-400/40 scale-105'
+ : `${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
  }`}
  >
- <Menu className="w-4 h-4 shrink-0" />
- <span className="truncate">Menü</span>
+ <Menu className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isMenuActive ? 'rotate-90 scale-105' : ''}`} />
  </button>
  </div>
  );

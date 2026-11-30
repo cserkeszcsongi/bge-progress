@@ -11200,12 +11200,12 @@ export default function App() {
   },
   zh: {
    label: 'ZH',
-   dot: 'bg-yellow-400',
-   pillDark: 'bg-yellow-500/20 text-yellow-200 border-yellow-400/45',
-   pillLight: 'bg-yellow-100 text-yellow-900 border-yellow-400',
-   cardDark: 'bg-yellow-500/14 border-yellow-400/40 hover:bg-yellow-500/22',
-   cardLight: 'bg-yellow-50/95 border-yellow-400/90 hover:bg-yellow-100/85',
-   accentBar: 'bg-yellow-400'
+   dot: 'bg-rose-500',
+   pillDark: 'bg-rose-500/20 text-rose-300 border-rose-500/45',
+   pillLight: 'bg-rose-100 text-rose-900 border-rose-300',
+   cardDark: 'bg-rose-500/14 border-rose-500/40 hover:bg-rose-500/22',
+   cardLight: 'bg-rose-50/95 border-rose-300/90 hover:bg-rose-100/85',
+   accentBar: 'bg-rose-500'
   },
   joker: {
    label: 'Joker ZH',
@@ -11218,12 +11218,12 @@ export default function App() {
   },
   exam: {
    label: 'Vizsga',
-   dot: 'bg-orange-500',
-   pillDark: 'bg-orange-500/20 text-orange-300 border-orange-500/45',
-   pillLight: 'bg-orange-100 text-orange-900 border-orange-300',
-   cardDark: 'bg-orange-500/14 border-orange-500/40 hover:bg-orange-500/22',
-   cardLight: 'bg-orange-50/95 border-orange-300/90 hover:bg-orange-100/85',
-   accentBar: 'bg-orange-500'
+   dot: 'bg-amber-700',
+   pillDark: 'bg-amber-900/55 text-amber-200 border-amber-700/75',
+   pillLight: 'bg-amber-200/85 text-amber-950 border-amber-700/70',
+   cardDark: 'bg-amber-950/50 border-amber-700/75 hover:bg-amber-900/60',
+   cardLight: 'bg-amber-100/85 border-amber-700/75 hover:bg-amber-200/75',
+   accentBar: 'bg-amber-700'
   },
   bonus: {
    label: 'Pluszpont',
@@ -11236,12 +11236,12 @@ export default function App() {
   },
   other: {
    label: 'Egyéb',
-   dot: 'bg-pink-500',
-   pillDark: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
-   pillLight: 'bg-pink-100 text-pink-900 border-pink-300',
-   cardDark: 'bg-pink-500/12 border-pink-500/35 hover:bg-pink-500/20',
-   cardLight: 'bg-pink-50/90 border-pink-300/90 hover:bg-pink-100/80',
-   accentBar: 'bg-pink-500'
+   dot: 'bg-slate-400',
+   pillDark: 'bg-slate-700/55 text-slate-200 border-slate-500/50',
+   pillLight: 'bg-slate-200/90 text-slate-800 border-slate-400/70',
+   cardDark: 'bg-slate-800/45 border-slate-600/45 hover:bg-slate-800/65',
+   cardLight: 'bg-slate-100/90 border-slate-300/90 hover:bg-slate-200/75',
+   accentBar: 'bg-slate-400'
   }
  };
 

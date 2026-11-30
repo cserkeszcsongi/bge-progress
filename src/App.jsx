@@ -10243,8 +10243,7 @@ export default function App() {
      const eff = getEffectiveScore(a);
      const hasValue = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
      const isExamItem = isExamCourse;
-     const isZhOrExam = isExamItem || a.category === 'ZH';
-     const isAwaitingGrading = isZhOrExam && itemDateIso < todayIso && !hasValue;
+     const isAwaitingGrading = itemDateIso < todayIso && !hasValue;
      if (itemDateIso !== todayIso && !isAwaitingGrading) return;
 
      const bucketTitle = a.category === 'Egyeb' && a.bucketId ? bucketTitleMap.get(a.bucketId) : '';
@@ -10626,11 +10625,17 @@ export default function App() {
       const dateStrHu = it.dateIso ? `${it.dateIso.replace(/-/g, '.')}.` : 'korábbi';
       const isJoker = it.kind === 'joker_zh';
       const isExam = it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga';
+      const isBonus = it.kind === 'assessment' && it.category === 'Pluszpont';
+      const isZh = it.kind === 'assessment' && it.category === 'ZH';
       const notifTitle = isJoker
        ? `👑 Joker ZH eredményre vár: ${it.subjectName}`
        : isExam
         ? `🎓 Vizsga eredményre vár: ${it.subjectName}`
-        : `📝 ZH eredményre vár: ${it.subjectName}`;
+        : isZh
+         ? `📝 ZH eredményre vár: ${it.subjectName}`
+         : isBonus
+          ? `⭐ Pluszpont eredményre vár: ${it.subjectName}`
+          : `📌 ${it.badgeLabel || 'Tétel'} eredményre vár: ${it.subjectName}`;
       dispatchSystemNotification({
        tag: isJoker
         ? `bge_joker_awaiting_${currentIso}_${it.key}`

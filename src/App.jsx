@@ -11055,6 +11055,102 @@ export default function App() {
  );
  };
 
+ const appFooter = (
+ <footer className={`mt-12 sm:mt-14 pt-6 border-t space-y-4 bg-transparent ${
+ darkMode ? 'border-slate-800/80 text-slate-500' : 'border-slate-200/80 text-slate-400'
+ }`}>
+ <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+ <a
+ href={INSTAGRAM_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ title="Instagram: @cserkeszcsongi"
+ className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold transition ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-pink-400 border-slate-800'
+ : 'bg-white hover:bg-pink-50 text-slate-600 hover:text-pink-600 border-slate-200 shadow-2xs'
+ }`}
+ >
+ <InstagramIcon className="w-4 h-4 text-pink-500" />
+ <span>@cserkeszcsongi</span>
+ </a>
+
+ <a
+ href={FACEBOOK_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ title="Facebook: @cserkeszcsongi"
+ className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold transition ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-blue-400 border-slate-800'
+ : 'bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 border-slate-200 shadow-2xs'
+ }`}
+ >
+ <FacebookIcon className="w-4 h-4 text-blue-500" />
+ <span>@cserkeszcsongi</span>
+ </a>
+
+ <a
+ href={REVOLUT_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ title={`Támogasd munkásságom Revoluton: ${REVOLUT_TAG}`}
+ className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800 text-sky-400 border-slate-800 hover:border-sky-400/50'
+ : 'bg-white hover:bg-sky-50 text-sky-700 border-slate-200 hover:border-sky-400 shadow-2xs'
+ }`}
+ >
+ <RevolutIcon className="w-4 h-4 text-sky-500" />
+ <span>Támogasd munkásságom ({REVOLUT_TAG})</span>
+ </a>
+
+ <button
+ type="button"
+ onClick={() => {
+ setFeedbackMailTriggered(false);
+ setIsFeedbackOpen(true);
+ }}
+ className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800 text-amber-400 border-slate-800 hover:border-amber-400/50'
+ : 'bg-white hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-400 shadow-2xs'
+ }`}
+ >
+ <MessageSquare className="w-3.5 h-3.5 text-amber-500" />
+ <span>Visszajelzés</span>
+ </button>
+
+ <button
+ type="button"
+ onClick={() => setIsGdprModalOpen(true)}
+ className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800 text-emerald-400 border-slate-800 hover:border-emerald-400/50'
+ : 'bg-white hover:bg-emerald-50 text-emerald-700 border-slate-200 hover:border-emerald-400 shadow-2xs'
+ }`}
+ >
+ <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+ <span>Adatvédelem (GDPR)</span>
+ </button>
+ </div>
+
+ <p className="text-center text-xs leading-relaxed px-2">
+ Az alkalmazás koncepcióját megalkotta:{' '}
+ <button
+ type="button"
+ data-no-glass="true"
+ onClick={() => setIsWelcomeOpen(true)}
+ className="font-medium underline decoration-dotted underline-offset-2 hover:text-amber-500 transition cursor-pointer bg-transparent"
+ >
+ Cserkész Csongor
+ </button>{' '}
+ • A kivitelezésben segítségül hívva: <span className="font-medium">Gemini 4 Hydrogen modell</span>
+ </p>
+ </footer>
+ );
+
+
  const renderSubjectPage = () => {
  if (!activeSubject) return null;
  const st = subjectStatsMap[activeSubject.id] || calcStats(activeSubject);
@@ -13837,101 +13933,6 @@ export default function App() {
  {appFooter}
  </main>
  </div>
- );
-
- const appFooter = (
- <footer className={`mt-12 sm:mt-14 pt-6 border-t space-y-4 bg-transparent ${
- darkMode ? 'border-slate-800/80 text-slate-500' : 'border-slate-200/80 text-slate-400'
- }`}>
- <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
- <a
- href={INSTAGRAM_URL}
- target="_blank"
- rel="noopener noreferrer"
- title="Instagram: @cserkeszcsongi"
- className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold transition ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-pink-400 border-slate-800'
- : 'bg-white hover:bg-pink-50 text-slate-600 hover:text-pink-600 border-slate-200 shadow-2xs'
- }`}
- >
- <InstagramIcon className="w-4 h-4 text-pink-500" />
- <span>@cserkeszcsongi</span>
- </a>
-
- <a
- href={FACEBOOK_URL}
- target="_blank"
- rel="noopener noreferrer"
- title="Facebook: @cserkeszcsongi"
- className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-semibold transition ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-blue-400 border-slate-800'
- : 'bg-white hover:bg-blue-50 text-slate-600 hover:text-blue-600 border-slate-200 shadow-2xs'
- }`}
- >
- <FacebookIcon className="w-4 h-4 text-blue-500" />
- <span>@cserkeszcsongi</span>
- </a>
-
- <a
- href={REVOLUT_URL}
- target="_blank"
- rel="noopener noreferrer"
- title={`Támogasd munkásságom Revoluton: ${REVOLUT_TAG}`}
- className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-sky-400 border-slate-800 hover:border-sky-400/50'
- : 'bg-white hover:bg-sky-50 text-sky-700 border-slate-200 hover:border-sky-400 shadow-2xs'
- }`}
- >
- <RevolutIcon className="w-4 h-4 text-sky-500" />
- <span>Támogasd munkásságom ({REVOLUT_TAG})</span>
- </a>
-
- <button
- type="button"
- onClick={() => {
- setFeedbackMailTriggered(false);
- setIsFeedbackOpen(true);
- }}
- className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-amber-400 border-slate-800 hover:border-amber-400/50'
- : 'bg-white hover:bg-amber-50 text-slate-800 border-slate-200 hover:border-amber-400 shadow-2xs'
- }`}
- >
- <MessageSquare className="w-3.5 h-3.5 text-amber-500" />
- <span>Visszajelzés</span>
- </button>
-
- <button
- type="button"
- onClick={() => setIsGdprModalOpen(true)}
- className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-emerald-400 border-slate-800 hover:border-emerald-400/50'
- : 'bg-white hover:bg-emerald-50 text-emerald-700 border-slate-200 hover:border-emerald-400 shadow-2xs'
- }`}
- >
- <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
- <span>Adatvédelem (GDPR)</span>
- </button>
- </div>
-
- <p className="text-center text-xs leading-relaxed px-2">
- Az alkalmazás koncepcióját megalkotta:{' '}
- <button
- type="button"
- data-no-glass="true"
- onClick={() => setIsWelcomeOpen(true)}
- className="font-medium underline decoration-dotted underline-offset-2 hover:text-amber-500 transition cursor-pointer bg-transparent"
- >
- Cserkész Csongor
- </button>{' '}
- • A kivitelezésben segítségül hívva: <span className="font-medium">Gemini 4 Hydrogen modell</span>
- </p>
- </footer>
  );
 
  const totalCreditPct = degreeTotalCredits > 0

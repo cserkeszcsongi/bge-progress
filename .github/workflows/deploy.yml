@@ -1,4 +1,4 @@
-name: Deploy to Firebase Hosting
+name: Deploy to Firebase Hosting & Functions
 
 on:
   push:
@@ -19,6 +19,10 @@ jobs:
         env:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
         run: npm install && npm run build
+
+      - name: Install Functions dependencies
+        working-directory: functions
+        run: npm install
       
       - name: Deploy to Firebase
-        run: npx firebase-tools deploy --token "${{ secrets.FIREBASE_TOKEN }}" --non-interactive
+        run: npx firebase-tools deploy --only hosting,functions --token "${{ secrets.FIREBASE_TOKEN }}" --non-interactive --force

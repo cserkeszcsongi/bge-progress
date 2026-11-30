@@ -10201,9 +10201,17 @@ export default function App() {
    const bucketTitleMap = new Map(customBuckets.map(b => [b.id, b.title]));
 
    if (!disablePointCalc) {
+    const isPendingJokerSubj = Boolean(pendingJokerInfo && pendingJokerInfo.subject.id === subj.id);
+    const pendingJokerId = isPendingJokerSubj ? pendingJokerInfo.assessment.id : null;
+    const pendingJokerDateIso = isPendingJokerSubj
+     ? normalizeDateToIso(pendingJokerInfo.date || pendingJokerInfo.assessment?.jokerDate)
+     : '';
+    const pendingJokerActiveInToday = Boolean(isPendingJokerSubj && pendingJokerDateIso && pendingJokerDateIso <= todayIso);
+
     toArraySafe(subj.assessments).forEach((a, aIdx) => {
      if (!a) return;
      if (isExamCourse && (aIdx > 0 || a.isRewrittenExamAttempt)) return;
+     if (pendingJokerActiveInToday && a.id === pendingJokerId) return;
      const itemDateIso = normalizeDateToIso(a.date);
      if (!itemDateIso) return;
      const eff = getEffectiveScore(a);
@@ -10255,6 +10263,62 @@ export default function App() {
       achieved: hasValue ? Number(eff) : null,
       hasValue,
       isCompleted: hasValue
+     });
+    });
+
+    // Pending Joker ZH with date set (today or past day awaiting result)
+    if (pendingJokerActiveInToday && pendingJokerInfo?.assessment) {
+     const pZh = pendingJokerInfo.assessment;
+     const isAwaitingJoker = pendingJokerDateIso < todayIso;
+     const simVal = isSim && simScores[pZh.id] !== undefined && simScores[pZh.id] !== '' ? Number(simScores[pZh.id]) : null;
+     const hasSimVal = simVal !== null && !isNaN(simVal);
+     items.push({
+      key: `joker_${subj.id}_${pZh.id}`,
+      kind: 'joker_zh',
+      priority: isAwaitingJoker ? -1 : 0,
+      subjectId: subj.id,
+      subjectName: subj.name || 'Névtelen tárgy',
+      assessmentId: pZh.id,
+      category: 'ZH',
+      title: pZh.title || 'ZH',
+      dateIso: pendingJokerDateIso,
+      isAwaitingGrading: isAwaitingJoker,
+      time: pendingJokerInfo.time || pZh.jokerTime || '',
+      badgeLabel: 'Joker ZH',
+      badgeTone: 'violet',
+      max: (pZh.max !== null && pZh.max !== undefined && pZh.max !== '' && !isNaN(Number(pZh.max))) ? Number(pZh.max) : null,
+      achieved: hasSimVal ? simVal : null,
+      hasValue: hasSimVal,
+      isCompleted: hasSimVal
+     });
+    }
+
+    // Completed Joker ZH written today (stays visible as completed for the rest of today)
+    toArraySafe(subj.assessments).forEach((a) => {
+     if (!a || a.category !== 'ZH' || !a.isJokerRewritten) return;
+     if (pendingJokerActiveInToday && a.id === pendingJokerId) return;
+     const jDateIso = normalizeDateToIso(a.jokerDate);
+     if (!jDateIso || jDateIso !== todayIso) return;
+     const eff = getEffectiveScore(a);
+     const hasVal = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+     items.push({
+      key: `joker_${subj.id}_${a.id}`,
+      kind: 'joker_zh',
+      priority: 0,
+      subjectId: subj.id,
+      subjectName: subj.name || 'Névtelen tárgy',
+      assessmentId: a.id,
+      category: 'ZH',
+      title: a.title || 'ZH',
+      dateIso: jDateIso,
+      isAwaitingGrading: false,
+      time: a.jokerTime || '',
+      badgeLabel: 'Joker ZH',
+      badgeTone: 'violet',
+      max: (a.max !== null && a.max !== undefined && a.max !== '' && !isNaN(Number(a.max))) ? Number(a.max) : null,
+      achieved: hasVal ? Number(eff) : null,
+      hasValue: hasVal,
+      isCompleted: hasVal
      });
     });
 
@@ -10430,7 +10494,7 @@ export default function App() {
   }
 
   return orderedItems;
- }, [semesterSubjects, todayIso, isSim, simScores]);
+ }, [semesterSubjects, subjectStatsMap, pendingJokerInfo, jokerPendingBySem, todayIso, isSim, simScores]);
 
  const todayCompletedCount = useMemo(
   () => todayDueItems.filter(it => it.isCompleted).length,
@@ -10458,21 +10522,22 @@ export default function App() {
   const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
   const scheduledEntries = todayDueItems
-   .filter((it) => !it.isAwaitingGrading)
    .map((it) => {
-   const eventStartMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
+   const eventStartMins = (!it.isAwaitingGrading && it.time) ? parseTimeHHMMToMinutes(it.time) : null;
    const triggerMins = eventStartMins !== null
     ? Math.max(0, eventStartMins - leadMins)
     : untimedMins;
    return {
     key: it.key,
     date: todayIso,
+    eventDate: it.dateIso || todayIso,
     subjectName: it.subjectName,
     title: it.title,
     badgeLabel: it.badgeLabel,
-    eventTime: it.time || '',
+    eventTime: it.isAwaitingGrading ? '' : (it.time || ''),
     triggerTime: formatMinutesToHHMM(triggerMins),
     triggerMinutesOfDay: triggerMins,
+    isAwaitingGrading: Boolean(it.isAwaitingGrading),
     isCompleted: Boolean(it.isCompleted)
    };
   });
@@ -10506,9 +10571,9 @@ export default function App() {
    const untimedTargetMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? (8 * 60);
    const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
-   // 1) Group untimed items for today at untimedReminderTime
+   // 1) Group untimed items for today at untimedReminderTime (excluding Joker ZH which gets its own dedicated reminder)
    const untimedDueNow = todayDueItems.filter(it => {
-    if (it.isCompleted || it.isAwaitingGrading) return false;
+    if (it.isCompleted || it.isAwaitingGrading || it.kind === 'joker_zh') return false;
     const startMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
     return startMins === null;
    });
@@ -10525,6 +10590,43 @@ export default function App() {
      body: `${summaryLines}${extraCount}`
     });
    }
+
+   // 1b) Awaiting grading reminders for ALL past ZHs, exams, and Joker ZHs (+ untimed today Joker ZH)
+   todayDueItems.forEach((it) => {
+    if (it.isCompleted) return;
+
+    if (it.isAwaitingGrading) {
+     if (nowMins >= untimedTargetMins) {
+      const dateStrHu = it.dateIso ? `${it.dateIso.replace(/-/g, '.')}.` : 'korábbi';
+      const isJoker = it.kind === 'joker_zh';
+      const isExam = it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga';
+      const notifTitle = isJoker
+       ? `👑 Joker ZH eredményre vár: ${it.subjectName}`
+       : isExam
+        ? `🎓 Vizsga eredményre vár: ${it.subjectName}`
+        : `📝 ZH eredményre vár: ${it.subjectName}`;
+      dispatchSystemNotification({
+       tag: isJoker
+        ? `bge_joker_awaiting_${currentIso}_${it.key}`
+        : `bge_awaiting_${currentIso}_${it.key}`,
+       title: notifTitle,
+       body: `A(z) ${it.title} (${dateStrHu}) eredményét még nem rögzítetted!`
+      });
+     }
+     return;
+    }
+
+    if (it.kind === 'joker_zh') {
+     const startMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
+     if (startMins === null && nowMins >= untimedTargetMins) {
+      dispatchSystemNotification({
+       tag: `bge_joker_untimed_${currentIso}_${it.key}`,
+       title: `👑 Ma esedékes Joker ZH: ${it.subjectName}`,
+       body: `${it.title} — ma esedékes, ne felejtsd el rögzíteni az eredményt!`
+      });
+     }
+    }
+   });
 
    // 2) Timed items: fire timedLeadMinutes before start time
    todayDueItems.forEach((it) => {
@@ -10591,7 +10693,7 @@ export default function App() {
   }
  };
 
- const handleTodayAssessmentScoreSave = async (subjectId, assessmentId, rawInput) => {
+ const handleTodayAssessmentScoreSave = async (subjectId, assessmentId, rawInput, itemKind = null, itemKeyOverride = null) => {
   if (!user) return;
   const subj = subjects.find(s => s.id === subjectId);
   if (!subj) return;
@@ -10604,7 +10706,7 @@ export default function App() {
   }
 
   const isAutoExamTarget = String(assessmentId || '').startsWith('auto_exam_');
-  const itemKey = isAutoExamTarget ? `autoexam_${subjectId}` : `assess_${subjectId}_${assessmentId}`;
+  const itemKey = itemKeyOverride || (isAutoExamTarget ? `autoexam_${subjectId}` : `assess_${subjectId}_${assessmentId}`);
 
   if (isSim) {
    setSimScores(prev => ({
@@ -10613,6 +10715,7 @@ export default function App() {
    }));
    setTodayScoreDrafts(prev => {
     const next = { ...prev };
+    delete next[itemKey];
     delete next[assessmentId];
     return next;
    });
@@ -10655,13 +10758,17 @@ export default function App() {
     (subjSem && jokerPendingBySem[subjSem]) ||
     (subjCanonSem && jokerPendingBySem[subjCanonSem]) ||
     null;
-   const isCompletingPendingJokerHere = Boolean(
+   const isPendingJokerMatch = Boolean(
     prevItem.category === 'ZH' &&
-    parsedVal !== null &&
     pendingForSubjSem &&
     pendingForSubjSem.subjectId === subj.id &&
     pendingForSubjSem.assessmentId === assessmentId
    );
+   if (itemKind === 'joker_zh' && isPendingJokerMatch && parsedVal === null) {
+    showToast('Add meg a Joker ZH elért pontszámát!');
+    return;
+   }
+   const isCompletingPendingJokerHere = Boolean(isPendingJokerMatch && parsedVal !== null);
 
    const updated = existing.map(a => {
     if (a.id !== assessmentId) return a;
@@ -10693,6 +10800,7 @@ export default function App() {
 
    setTodayScoreDrafts(prev => {
     const next = { ...prev };
+    delete next[itemKey];
     delete next[assessmentId];
     return next;
    });
@@ -15697,11 +15805,12 @@ export default function App() {
         );
        }
 
-       // Assessment row (ZH / Vizsga / Pluszpont / Egyéb)
-       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, item.assessmentId);
+       // Assessment row (ZH / Joker ZH / Vizsga / Pluszpont / Egyéb)
+       const draftKey = item.key;
+       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
        const savedStr = item.hasValue ? String(item.achieved) : '';
-       const inputVal = hasDraft ? todayScoreDrafts[item.assessmentId] : savedStr;
-       const isDirty = hasDraft && String(todayScoreDrafts[item.assessmentId]).trim() !== savedStr;
+       const inputVal = hasDraft ? todayScoreDrafts[draftKey] : savedStr;
+       const isDirty = hasDraft && String(todayScoreDrafts[draftKey]).trim() !== savedStr;
 
        return (
         <div
@@ -15713,7 +15822,9 @@ export default function App() {
            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/75 border-emerald-300'
            : item.isAwaitingGrading
             ? darkMode ? 'bg-orange-500/10 border-orange-500/40' : 'bg-orange-50/80 border-orange-300'
-            : bgSubCard
+            : item.kind === 'joker_zh'
+             ? darkMode ? 'bg-violet-500/10 border-violet-500/40' : 'bg-violet-50/80 border-violet-300'
+             : bgSubCard
          }`}
         >
          <button
@@ -15768,7 +15879,7 @@ export default function App() {
          <form
           onSubmit={(e) => {
            e.preventDefault();
-           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal);
+           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
           }}
           className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
          >
@@ -15776,12 +15887,12 @@ export default function App() {
            <input
             type="number"
             step="any"
-            placeholder="Elért pont"
+            placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
             value={inputVal}
             onChange={(e) =>
              setTodayScoreDrafts(prev => ({
               ...prev,
-              [item.assessmentId]: e.target.value
+              [draftKey]: e.target.value
              }))
             }
             className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}

@@ -704,6 +704,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.9.0',
+    date: '2026. 11. 30.',
+    changes: [
+      'Teljes képernyős tantárgy nézet: a féléves dashboardon egy tantárgyra kattintva a tantárgy adatlapja mostantól felugró modális ablak helyett különálló, teljes képernyős oldalként nyílik meg visszalépő gombbal és irányhelyes oldalszintű animációval',
+      'Jelentős sebesség- és teljesítményjavulás mobilon és asztali nézetben egyaránt: tantárgynézetben a háttérben lévő dashboard teljesen tehermentesítésre kerül, megszűnik az egymásra rétegzett dupla üveghatás (backdrop-blur) és a háttérgörgetés-zárolás okozta akadás'
+    ]
+  },
+  {
     version: 'v3.8.0',
     date: '2026. 11. 29.',
     changes: [
@@ -6635,17 +6643,55 @@ export default function App() {
  return getCurrentSemesterCode();
  }, [semesters, selectedSemester]);
 
+ const semesterScrollPosRef = useRef(0);
+
+ const openSubjectPage = (subjectId, targetTab = 'points', targetSubTab = null) => {
+ if (!subjectId) return;
+ if (activeView === 'semester') {
+ semesterScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+ }
+ closeHomePlusMenuAnimated();
+ closeCollectorMenuAnimated();
+ setOpenItemSortMenuKey(null);
+ setOpenItemSortMenuPos(null);
+ setDetailTab(targetTab);
+ if (targetSubTab) {
+ setAttendanceSubTab(targetSubTab);
+ }
+ setActiveSubjectId(subjectId);
+ window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+ setViewSlideDir('left');
+ setActiveView('subject');
+ };
+
+ const closeSubjectPage = () => {
+ setOpenItemSortMenuKey(null);
+ setOpenItemSortMenuPos(null);
+ setActiveSubjectId(null);
+ setViewSlideDir('right');
+ setActiveView('semester');
+ requestAnimationFrame(() => {
+ window.scrollTo({ top: semesterScrollPosRef.current || 0, left: 0, behavior: 'auto' });
+ });
+ };
+
  const navigateWithSlide = (targetView, targetSem = null, options = {}) => {
  if (!options.preserveNicknameEdit) {
  setIsEditingNickname(false);
  }
  closeHomePlusMenuAnimated();
  closeCollectorMenuAnimated();
+ setOpenItemSortMenuKey(null);
+ setOpenItemSortMenuPos(null);
 
- const viewOrder = { home: 0, semester: 1, menu: 2 };
+ const viewOrder = { home: 0, semester: 1, subject: 2, menu: 3 };
  const currentIdx = viewOrder[activeView] ?? 0;
  const targetIdx = viewOrder[targetView] ?? 0;
  const slideDirection = targetIdx >= currentIdx ? 'left' : 'right';
+
+ if (targetView !== 'subject' && activeSubjectId) {
+ setActiveSubjectId(null);
+ }
 
  if (targetView === 'home') {
  if (activeView !== 'home') {
@@ -7148,12 +7194,15 @@ export default function App() {
 
  if (activeSubjectId && subjects.some(s => s.id === activeSubjectId && s.semester === targetSem)) {
  setActiveSubjectId(null);
+ if (activeView === 'subject') {
+ setActiveView('semester');
+ }
  }
 
  if (selectedSemester === targetSem) {
  const remaining = semesters.filter(s => s !== targetSem);
  setSelectedSemester(remaining[0] || '');
- if (activeView === 'semester') {
+ if (activeView === 'semester' || activeView === 'subject') {
  setActiveView('home');
  }
  }
@@ -8859,6 +8908,10 @@ export default function App() {
  if (!confirm('Biztosan törlöd ezt a tantárgyat minden pontszámával együtt?')) return;
  await deleteDoc(doc(db, 'users', user.uid, 'subjects', subjId));
  setActiveSubjectId(null);
+ if (activeView === 'subject') {
+ setViewSlideDir('right');
+ setActiveView('semester');
+ }
  };
 
  const activeSubject = useMemo(
@@ -8866,13 +8919,19 @@ export default function App() {
  [subjects, activeSubjectId]
  );
 
+ useEffect(() => {
+ if (activeView === 'subject' && userDataLoaded && !activeSubject) {
+ setActiveSubjectId(null);
+ setActiveView('semester');
+ }
+ }, [activeView, userDataLoaded, activeSubject]);
+
  const unreadNoticesCount = useMemo(
  () => visibleNoticeboardItems.filter(n => n.id && !seenNoticeIds.includes(n.id)).length,
  [visibleNoticeboardItems, seenNoticeIds]
  );
 
  const isAnyModalOpen = Boolean(
- activeSubject ||
  bucketModal ||
  itemModal ||
  isSemesterModalOpen ||
@@ -8905,7 +8964,7 @@ export default function App() {
  );
 
  useEffect(() => {
- if (!isAnyModalOpen && !(activeView === 'menu' && isEditingNickname)) return;
+ if (!isAnyModalOpen && !(activeView === 'menu' && isEditingNickname) && !(activeView === 'subject' && activeSubject)) return;
 
  const handleModalKeyDown = (e) => {
  if (e.isComposing) return;
@@ -8957,7 +9016,7 @@ export default function App() {
  handleAnswerGazdinfoOnboarding(false);
  return;
  }
- if (activeSubject) { setActiveSubjectId(null); return; }
+ if (activeView === 'subject' && activeSubject) { closeSubjectPage(); return; }
  }
 
  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -9035,9 +9094,8 @@ export default function App() {
  setSelectedSubjectMajorId(null);
  return;
  }
- if (activeSubject && !itemModal && !bucketModal && !isSubjectModalOpen && !itemCustomSortModal) {
- e.preventDefault();
- setActiveSubjectId(null);
+ if (activeView === 'subject' && activeSubject && !isAnyModalOpen) {
+ return;
  }
  }
  };
@@ -10997,6 +11055,2012 @@ export default function App() {
  );
  };
 
+ const renderSubjectPage = () => {
+ if (!activeSubject) return null;
+ const st = subjectStatsMap[activeSubject.id] || calcStats(activeSubject);
+ const itemSortCfg = activeSubject.assessmentSortConfig || {};
+ const zhItems = sortCollectorItems(
+ (activeSubject.assessments || []).filter(a => a.category === 'ZH'),
+ itemSortCfg['ZH'],
+ getEffectiveScore
+ );
+
+ const renderCollectorSortMenu = (collectorKey, collectorTitle, currentItems) => {
+ if (!currentItems || currentItems.length === 0) return null;
+ const currentMode = itemSortCfg[collectorKey]?.mode || 'custom';
+ const isOpen = openItemSortMenuKey === collectorKey;
+ const compactModeLabels = {
+ az: 'A → Z',
+ za: 'Z → A',
+ points_desc: 'Pont ↓',
+ points_asc: 'Pont ↑',
+ custom: 'Egyéni'
+ };
+
+ const portalHost = typeof document !== 'undefined' ? document.querySelector('.bge-fluid-app') : null;
+
+ return (
+ <div data-item-sort-menu="true" className={`relative ${isOpen ? 'z-50' : 'z-20'}`}>
+ <button
+ type="button"
+ onClick={(e) => {
+ if (openItemSortMenuKey === collectorKey) {
+ setOpenItemSortMenuKey(null);
+ setOpenItemSortMenuPos(null);
+ return;
+ }
+ const btnRect = e.currentTarget.getBoundingClientRect();
+ const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+ const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+ const menuW = Math.min(240, vw - 32);
+ const estMenuH = 248;
+ let left = btnRect.left;
+ if (left + menuW > vw - 12) {
+ left = Math.max(12, btnRect.right - menuW);
+ }
+ left = Math.max(12, left);
+ const openUpward = btnRect.bottom + 6 + estMenuH > vh - 12 && btnRect.top - 6 - estMenuH >= 12;
+ setOpenItemSortMenuAlign(left + menuW >= btnRect.right - 2 ? 'right' : 'left');
+ setOpenItemSortMenuPos({
+ left,
+ top: openUpward ? undefined : btnRect.bottom + 6,
+ bottom: openUpward ? vh - btnRect.top + 6 : undefined
+ });
+ setOpenItemSortMenuKey(collectorKey);
+ }}
+ aria-expanded={isOpen}
+ title={`Tételek rendezése (${collectorTitle})`}
+ className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border flex items-center gap-1 transition cursor-pointer shrink-0 ${
+ darkMode
+ ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+ : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-2xs'
+ }`}
+ >
+ <ArrowUpDown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+ <span className="hidden sm:inline">Rendezés:</span>
+ <span className="text-amber-500">{compactModeLabels[currentMode] || 'Egyéni'}</span>
+ <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
+ </button>
+
+ {isOpen && openItemSortMenuPos && portalHost && createPortal(
+ <div
+ data-item-sort-menu="true"
+ onClick={(e) => e.stopPropagation()}
+ style={{
+ position: 'fixed',
+ left: `${openItemSortMenuPos.left}px`,
+ ...(openItemSortMenuPos.top !== undefined ? { top: `${openItemSortMenuPos.top}px` } : {}),
+ ...(openItemSortMenuPos.bottom !== undefined ? { bottom: `${openItemSortMenuPos.bottom}px` } : {}),
+ zIndex: 90
+ }}
+ className={`bge-frosted-dropdown bge-fluid-reveal w-60 max-w-[calc(100vw-2rem)] rounded-2xl border shadow-2xl p-2 space-y-1 ${
+ darkMode
+ ? 'bg-slate-900/82 border-white/15 text-slate-100 backdrop-blur-2xl'
+ : 'bg-white/84 border-white/80 text-slate-800 backdrop-blur-2xl'
+ }`}
+ >
+ {[
+ { id: 'az', label: 'A → Z (ABC sorrend)' },
+ { id: 'za', label: 'Z → A (fordított ABC)' },
+ { id: 'points_desc', label: 'Pontszám (csökkenő)' },
+ { id: 'points_asc', label: 'Pontszám (növekvő)' }
+ ].map(opt => {
+ const active = currentMode === opt.id;
+ return (
+ <button
+ data-no-glass="ghost"
+ key={opt.id}
+ type="button"
+ onClick={() => handleSelectItemSortMode(activeSubject, collectorKey, opt.id)}
+ className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+ active
+ ? 'bg-amber-400 text-slate-950'
+ : darkMode
+ ? 'hover:bg-slate-800 text-slate-200'
+ : 'hover:bg-slate-100 text-slate-700'
+ }`}
+ >
+ <span>{opt.label}</span>
+ {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+ </button>
+ );
+ })}
+
+ <div className={`my-1 border-t ${darkMode ? 'border-slate-800' : 'border-slate-200'}`} />
+
+ <button
+ data-no-glass="ghost"
+ type="button"
+ onClick={() => handleOpenItemCustomSortModal(activeSubject, collectorKey, collectorTitle, currentItems)}
+ className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+ currentMode === 'custom'
+ ? 'bg-amber-400 text-slate-950'
+ : darkMode
+ ? 'hover:bg-slate-800 text-amber-400'
+ : 'hover:bg-amber-50 text-slate-900'
+ }`}
+ >
+ <span className="flex items-center gap-1.5">
+ <GripVertical className="w-3.5 h-3.5" />
+ Egyéni sorrend beállítása...
+ </span>
+ {currentMode === 'custom' && <Check className="w-3.5 h-3.5 shrink-0" />}
+ </button>
+ </div>,
+ portalHost
+ )}
+ </div>
+ );
+ };
+ const customBuckets = activeSubject.customBuckets || [];
+ const sessions = createDefaultSessions(
+ activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
+ activeSubject.attendanceSessions || []
+ );
+ const lectureSessions = st.hasLectures
+ ? createDefaultSessions(
+ activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
+ activeSubject.lectureAttendanceSessions || []
+ )
+ : [];
+ const alreadyPublished = templates.some(t => t.id === activeSubject.id);
+ const isElective = (activeSubject.courseType || 'mandatory') === 'elective';
+
+ const zhSummaryPct = formatPct(st.zhElert, st.zhMax);
+ const pluszSummaryPct = formatPct(st.pluszElert, BONUS_POINTS_CAP);
+ const egyebSummaryPct = formatPct(st.egyebElert, st.egyebMax);
+ const osszSummaryPct = formatPct(st.osszElert, st.osszMax);
+
+ const renderAutoFillPromptBanner = ({ promptKey, signature, title, subtitle, sampleText, accent = 'amber', onAccept }) => {
+  if (!signature || dismissedAutoFillSigs[promptKey] === signature) return null;
+
+  const toneClasses = accent === 'sky'
+   ? darkMode
+    ? 'bg-sky-950/90 border-sky-400/70 text-sky-100 shadow-sky-950/50'
+    : 'bg-sky-50/95 border-sky-400 text-sky-950 shadow-sky-900/10'
+   : accent === 'emerald'
+   ? darkMode
+    ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100 shadow-emerald-950/50'
+    : 'bg-emerald-50/95 border-emerald-400 text-emerald-950 shadow-emerald-900/10'
+   : darkMode
+    ? 'bg-slate-900/95 border-amber-400/80 text-amber-100 shadow-black/50'
+    : 'bg-amber-50/95 border-amber-400 text-slate-900 shadow-amber-900/10';
+
+  const iconBg = accent === 'sky'
+   ? 'bg-sky-500 text-white'
+   : accent === 'emerald'
+   ? 'bg-emerald-500 text-white'
+   : 'bg-amber-400 text-slate-950';
+
+  const yesBtn = accent === 'sky'
+   ? 'bg-sky-500 hover:bg-sky-400 text-white'
+   : accent === 'emerald'
+   ? 'bg-emerald-500 hover:bg-emerald-400 text-white'
+   : 'bg-amber-400 hover:bg-amber-300 text-slate-950';
+
+  return (
+   <div
+    role="region"
+    aria-label="Automatikus kitöltés javaslat"
+    className={`bge-fluid-reveal rounded-2xl border-2 p-3 sm:p-3.5 shadow-lg backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${toneClasses}`}
+   >
+    <div className="flex items-start gap-2.5 min-w-0">
+     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${iconBg}`}>
+      <Sparkles className="w-4 h-4" />
+     </div>
+     <div className="min-w-0 space-y-0.5">
+      <p className="text-xs sm:text-sm font-extrabold leading-snug">
+       {title}
+      </p>
+      <p className={`text-[11px] leading-snug ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+       {subtitle}
+      </p>
+      {sampleText && (
+       <p className={`text-[10px] font-mono truncate pt-0.5 ${darkMode ? 'text-amber-300/90' : 'text-slate-700'}`}>
+        {sampleText}
+       </p>
+      )}
+     </div>
+    </div>
+
+    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+     <button
+      type="button"
+      onClick={() => {
+       setDismissedAutoFillSigs(prev => ({ ...prev, [promptKey]: signature }));
+       onAccept();
+      }}
+      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 shadow-sm transition cursor-pointer ${yesBtn}`}
+     >
+      <Check className="w-3.5 h-3.5" />
+      <span>Igen</span>
+     </button>
+     <button
+      type="button"
+      onClick={() => setDismissedAutoFillSigs(prev => ({ ...prev, [promptKey]: signature }))}
+      className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
+       darkMode
+        ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
+        : 'bg-white/90 hover:bg-slate-100 text-slate-700 border-slate-300'
+      }`}
+     >
+      <X className="w-3.5 h-3.5" />
+      <span>Nem</span>
+     </button>
+    </div>
+   </div>
+  );
+ };
+
+ const renderItemRow = (item, capMeta = null, rowIdx = 0) => {
+ const eff = getEffectiveScore(item);
+ const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+ const hasMax = item.max !== null && item.max !== undefined && item.max !== '' && Number(item.max) > 0;
+ const bonusVal = (!st.isExamCourse && item.category === 'ZH' && item.bonusPoints !== null && item.bonusPoints !== undefined && item.bonusPoints !== '' && !isNaN(item.bonusPoints))
+ ? Number(item.bonusPoints)
+ : 0;
+ const totalItemScore = hasScore ? Number(eff) + bonusVal : null;
+ const itemPct = hasMax ? formatPct(totalItemScore, item.max) : null;
+ const isRewrittenExamAttempt = Boolean(st.isExamCourse && (rowIdx > 0 || item.isRewrittenExamAttempt));
+ const isDimmed = Boolean(capMeta?.isExceedingCap || isRewrittenExamAttempt);
+ const isPartial = capMeta?.isPartialCap;
+ const showRewriteExamCourseBtn = Boolean(
+ st.isExamCourse &&
+ rowIdx === 0 &&
+ !isRewrittenExamAttempt &&
+ st.canRewriteExamCourse
+ );
+ const showUndoRewriteExamCourseBtn = Boolean(
+ st.isExamCourse &&
+ rowIdx === 0 &&
+ !isRewrittenExamAttempt &&
+ st.canUndoExamCourseRewrite
+ );
+
+ let rowBorderBg = '';
+ if (isDimmed) {
+ rowBorderBg = darkMode ? 'border-slate-800/80 bg-slate-900/40' : 'border-slate-200 bg-slate-100/80';
+ } else if (item.isJokerRewritten) {
+ rowBorderBg = darkMode ? 'border-violet-500/60 bg-violet-950/25' : 'border-violet-300 bg-violet-50/40';
+ } else if (!hasScore) {
+ rowBorderBg = darkMode ? 'border-dashed border-amber-500/40 bg-amber-500/5' : 'border-dashed border-amber-300 bg-amber-50/40';
+ } else {
+ rowBorderBg = darkMode ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200 bg-white';
+ }
+
+ return (
+ <div
+ key={item.id}
+ className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-3 rounded-xl border transition ${rowBorderBg}`}
+ >
+ <div className={`min-w-0 flex-1 transition-opacity ${
+ (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
+ }`}>
+ <div className="flex items-center gap-1.5 flex-wrap">
+ <p className={`text-sm font-semibold break-words ${isDimmed ? textMuted : textStrong}`}>
+ {item.title}
+ </p>
+ {bonusVal > 0 && (
+ <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+ darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
+ }`}>
+ +{formatHu(bonusVal)} p többletpont
+ </span>
+ )}
+ {isRewrittenExamAttempt ? (
+ <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+ darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
+ }`}>
+ Korábbi sikertelen vizsga (újraírva)
+ </span>
+ ) : isDimmed && capMeta ? (
+ <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+ darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
+ }`}>
+ Nem beszámítható ({formatHu(capMeta.cap)} p limit)
+ </span>
+ ) : null}
+ {isPartial && (
+ <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+ darkMode ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-amber-100 text-amber-800'
+ }`}>
+ Csak +{formatHu(capMeta.countedPts)} p beszámítható ({formatHu(capMeta.cap)} p limit)
+ </span>
+ )}
+ </div>
+ {(item.date || item.time) && (
+ <p className={`text-xs mt-1 flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+ {item.date && <span>{item.date}</span>}
+ {item.time && (
+ <span className="inline-flex items-center gap-1 font-semibold text-amber-500">
+ {item.date ? '• ' : ''}<Clock className="w-3 h-3 shrink-0" /> {item.time}
+ </span>
+ )}
+ </p>
+ )}
+
+ {item.isJokerRewritten && (
+ <div className={`mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
+ darkMode
+ ? 'bg-violet-600/25 text-violet-200 border-violet-500/50'
+ : 'bg-violet-100 text-violet-900 border-violet-300'
+ }`}>
+ <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-600 text-white text-[10px] font-extrabold">
+ <JokerIcon className="w-3 h-3" /> JOKER ZH
+ </span>
+ <span>
+ Ez a ZH Joker ZH-val újra lett írva • Eredeti eredmény:{' '}
+ <strong>
+ {item.jokerOriginalAchieved !== null && item.jokerOriginalAchieved !== undefined
+ ? `${formatHu(item.jokerOriginalAchieved)} p`
+ : 'nincs rögzítve'}
+ </strong>
+ </span>
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={(e) => {
+ e.stopPropagation();
+ handleRevertJokerZh(activeSubject, item.id);
+ }}
+ title="Joker ZH visszavonása"
+ className={`ml-1 underline font-bold hover:opacity-80 cursor-pointer ${
+ darkMode ? 'text-violet-300' : 'text-violet-700'
+ }`}
+ >
+ Visszavonás
+ </button>
+ </div>
+ )}
+ </div>
+
+ <div className={`flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-2 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 ${darkMode ? 'border-slate-700/60' : 'border-slate-200/80'}`}>
+ <div className={`flex items-center gap-2 transition-opacity ${
+ (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
+ }`}>
+ <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
+ darkMode
+ ? 'bg-slate-900/80 border-slate-700 text-white'
+ : 'bg-slate-50 border-slate-200 text-slate-900'
+ }`}>
+ {hasScore ? formatHu(eff) : '?'}
+ <span className={`font-medium text-xs ${textMuted}`}>
+ {hasMax ? ` / ${formatHu(item.max)} p` : ' p'}
+ </span>
+ </span>
+
+ <span
+ className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
+ isDimmed
+ ? darkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-500'
+ : itemPct !== null
+ ? itemPct >= 50
+ ? darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
+ : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-800'
+ : darkMode ? 'bg-slate-800/70 text-slate-500' : 'bg-slate-100 text-slate-400'
+ }`}
+ >
+ {itemPct !== null ? `${formatHu(itemPct)}%` : '—'}
+ </span>
+ </div>
+
+ <div className="flex items-center gap-2 ml-auto sm:ml-0">
+ {showRewriteExamCourseBtn && (
+ <button
+ type="button"
+ onClick={(e) => {
+ e.stopPropagation();
+ handleRewriteExam(activeSubject);
+ }}
+ title={`Vizsga újraírása (${st.examAttemptCount + 1}. / 3 alkalom)`}
+ className="px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+ >
+ <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+ <span>Újraírom</span>
+ </button>
+ )}
+ {showUndoRewriteExamCourseBtn && (
+ <button
+ type="button"
+ onClick={(e) => {
+ e.stopPropagation();
+ handleUndoRewriteExam(activeSubject);
+ }}
+ title="Vizsga újraírásának visszavonása"
+ className={`px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+ darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+ : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+ }`}
+ >
+ <X className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+ <span>Újraírás visszavonása</span>
+ </button>
+ )}
+ {!isRewrittenExamAttempt && (
+ <button
+ type="button"
+ onClick={() => setItemModal({
+ id: item.id,
+ category: item.category,
+ bucketId: item.bucketId || '',
+ title: item.title,
+ date: item.date || '',
+ time: item.time || '',
+ max: item.max ?? '',
+ achieved: eff ?? '',
+ bonusPoints: item.bonusPoints ?? '',
+ confirmDelete: false
+ })}
+ title={st.isExamCourse ? 'Vizsgapontszám és időpont szerkesztése' : 'Tétel szerkesztése / törlése'}
+ className={`px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-lg border transition cursor-pointer inline-flex items-center justify-center gap-1.5 min-w-[4.5rem] ${
+ darkMode
+ ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:border-amber-400/50'
+ : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-300'
+ }`}
+ >
+ <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
+ {!st.isExamCourse && (
+ <>
+ <span className={`text-xs font-extrabold select-none ${textMuted}`}>/</span>
+ <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-rose-500 shrink-0" />
+ </>
+ )}
+ </button>
+ )}
+ </div>
+ </div>
+ </div>
+ );
+ };
+
+
+
+ return (
+ <div
+ key={`view-subject-${activeSubject.id}`}
+ className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+ >
+ <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
+ darkMode
+ ? 'bg-slate-900/48 text-white border-white/15'
+ : 'bg-white/44 text-slate-900 border-white/75'
+ }`}>
+ <div className="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+ <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+ <button
+ type="button"
+ onClick={closeSubjectPage}
+ title="Vissza a féléves dashboardra"
+ aria-label="Vissza a féléves dashboardra"
+ className={`px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+ darkMode
+ ? 'bg-slate-800/75 hover:bg-slate-700 text-white border-white/15'
+ : 'bg-white/75 hover:bg-slate-100 text-slate-900 border-slate-300/80 shadow-2xs'
+ }`}
+ >
+ <ArrowLeft className="w-4 h-4 text-amber-500 shrink-0" />
+ <span>Vissza</span>
+ </button>
+ <div className="min-w-0">
+ <h1 className={`font-bold text-sm sm:text-lg leading-tight truncate ${textStrong}`}>
+ {activeSubject.name}
+ </h1>
+ <p className={`text-[11px] sm:text-xs font-semibold truncate ${
+ darkMode ? 'text-slate-300' : 'text-slate-600'
+ }`}>
+ {formatSemesterLabel(activeSubject.semester)} • {activeSubject.credits} kredit
+ </p>
+ </div>
+ </div>
+
+ <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+ {renderTopFeedbackButton(darkMode)}
+ {renderNoticeboardBellButton(darkMode)}
+ </div>
+ </div>
+
+ {isAdmin && isMaintenanceMode && (
+ <div className="bg-amber-400 text-slate-950 text-xs font-bold px-3 sm:px-4 py-2 text-center flex flex-wrap items-center justify-center gap-2 shadow-sm">
+ <Wrench className="w-4 h-4 shrink-0" />
+ <span>
+ <strong>Maintenance mód AKTÍV:</strong> Jelenleg csak te (admin) éred el az alkalmazást.
+ </span>
+ <button
+ type="button"
+ disabled={isTogglingMaintenance}
+ onClick={handleToggleMaintenanceMode}
+ className="px-2.5 py-1 rounded-lg bg-slate-950 text-amber-400 hover:bg-slate-800 text-[11px] font-extrabold transition cursor-pointer"
+ >
+ Kikapcsolás most
+ </button>
+ </div>
+ )}
+
+ {isSim && (
+ <div className="bg-amber-400 text-slate-950 text-xs font-medium px-3 sm:px-4 py-1.5 text-center">
+ <strong>„Mi lenne, ha?” szimulációs mód aktív:</strong> Módosítsd a pontszámokat vagy válassz előre meghatározott jegyet a tárgy Beállításaiban (nem ment az adatbázisba).
+ <button data-no-glass="true" onClick={handleResetAndExitSimulator} className="underline ml-2 font-bold cursor-pointer">
+ Visszaállítás
+ </button>
+ </div>
+ )}
+ </header>
+
+ <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-4 sm:pt-6 relative z-0 overflow-x-clip">
+ <div className={`rounded-2xl border p-4 sm:p-5 mb-4 sm:mb-5 space-y-3 ${bgCard}`}>
+ <div className="flex items-start justify-between gap-2">
+ <div className="min-w-0 flex-1">
+ <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+ <h2 className={`font-extrabold text-base sm:text-xl leading-snug ${textStrong}`}>{activeSubject.name}</h2>
+ {st.progressLabel && (
+ <span className={`px-2.5 py-0.5 text-[11px] sm:text-xs font-bold rounded-full whitespace-nowrap ${
+ st.isFailed
+ ? 'bg-rose-500 text-white'
+ : 'bg-amber-400 text-slate-950'
+ }`}>
+ {st.progressLabel}
+ </span>
+ )}
+ <button
+ type="button"
+ onClick={() => handleToggleCourseType(activeSubject)}
+ title="Kattints a besorolás váltásához (Kötelező / Szabadon választott)"
+ className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border transition cursor-pointer ${
+ isElective
+ ? darkMode
+ ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/30'
+ : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 hover:bg-emerald-500/25'
+ : darkMode
+ ? 'bg-sky-500/20 text-sky-300 border-sky-400/40 hover:bg-sky-500/30'
+ : 'bg-sky-500/15 text-sky-700 border-sky-500/35 hover:bg-sky-500/25'
+ }`}
+ >
+ {isElective ? 'Szabadon választott' : 'Kötelező'}
+ </button>
+ {st.isExamCourse && (
+ <span className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${
+ darkMode
+ ? 'bg-violet-500/25 text-violet-200 border-violet-400/40'
+ : 'bg-violet-500/15 text-violet-700 border-violet-400/40'
+ }`}>
+ Vizsgakurzus
+ </span>
+ )}
+ </div>
+ <p className={`text-xs mt-1.5 leading-snug ${textMuted}`}>
+ {st.disablePointCalc
+ ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Pontszámítás kikapcsolva`
+ : st.isExamCourse
+ ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Vizsgakurzus (2-es határ: 59,5 p)`
+ : `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Aláírás: ${formatHu(activeSubject.alairasMin)} p | ZH min: ${formatHu(activeSubject.megajanlottMinZH)} p | Megajánlott: ${formatHu(activeSubject.megajanlottMin)} p`}
+ </p>
+ </div>
+ </div>
+
+ <div className={`flex items-center gap-2 pt-2.5 border-t overflow-x-auto ${darkMode ? 'border-white/10' : 'border-slate-200/80'}`}>
+ {isAdmin && (
+ <button
+ onClick={() => handlePublishTemplate(activeSubject)}
+ title="Közzététel a többiek számára sablonként"
+ className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+ alreadyPublished
+ ? darkMode
+ ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+ : 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40 hover:bg-emerald-500/25'
+ : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+ }`}
+ >
+ <UploadCloud className="w-3.5 h-3.5" />
+ {alreadyPublished ? 'Sablon frissítése' : 'Közzététel sablonként'}
+ </button>
+ )}
+ <button
+ onClick={() => {
+ setEditingSubject({
+ ...activeSubject,
+ courseKind: activeSubject.courseKind || 'regular',
+ courseType: activeSubject.courseType || 'mandatory',
+ disablePointCalc: Boolean(activeSubject.disablePointCalc),
+ isFailed: Boolean(activeSubject.isFailed),
+ manualGrade: getEffectiveManualGrade(activeSubject),
+ customBuckets: activeSubject.customBuckets || [],
+ hasLectures: activeSubject.hasLectures !== false,
+ totalClasses: activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
+ minAttendanceAlairas: activeSubject.minAttendanceAlairas ?? 0,
+ minAttendanceAlairasPct: (activeSubject.minAttendanceAlairasPct !== undefined && activeSubject.minAttendanceAlairasPct !== null && activeSubject.minAttendanceAlairasPct !== '')
+ ? activeSubject.minAttendanceAlairasPct
+ : deriveAttendancePct(activeSubject.minAttendanceAlairas ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
+ minAttendanceMegajanlott: activeSubject.minAttendanceMegajanlott ?? 0,
+ minAttendanceMegajanlottPct: (activeSubject.minAttendanceMegajanlottPct !== undefined && activeSubject.minAttendanceMegajanlottPct !== null && activeSubject.minAttendanceMegajanlottPct !== '')
+ ? activeSubject.minAttendanceMegajanlottPct
+ : deriveAttendancePct(activeSubject.minAttendanceMegajanlott ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
+ totalLectures: activeSubject.totalLectures ?? (activeSubject.lectureAttendanceSessions || []).length
+ });
+ setIsSubjectModalOpen(true);
+ }}
+ className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0 border transition ${
+ darkMode
+ ? 'bg-slate-800/75 hover:bg-slate-700 text-white border-white/10'
+ : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-300/80'
+ }`}
+ >
+ <Settings className="w-3.5 h-3.5" /> Beállítások
+ </button>
+ <button
+ onClick={() => handleDeleteSubject(activeSubject.id)}
+ className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0 ml-auto border transition ${
+ darkMode
+ ? 'bg-rose-500/20 text-rose-300 border-rose-500/30 hover:bg-rose-500/30'
+ : 'bg-rose-500/12 text-rose-600 border-rose-300/70 hover:bg-rose-500/20'
+ }`}
+ >
+ <Trash2 className="w-3.5 h-3.5" /> Törlés
+ </button>
+ </div>
+ </div>
+
+ {!st.isExamCourse && !st.disablePointCalc && (
+ <div className={`rounded-2xl border p-1.5 mb-4 sm:mb-5 grid grid-cols-2 gap-1.5 ${bgCard}`}>
+ <button
+ type="button"
+ data-no-glass="true"
+ onClick={() => {
+ setDetailTab('points');
+ window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+ }}
+ className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-2 ${
+ detailTab === 'points'
+ ? 'bg-amber-400 text-slate-950 shadow-sm'
+ : darkMode
+ ? 'bg-transparent text-slate-300 hover:bg-slate-800/60'
+ : 'bg-transparent text-slate-700 hover:bg-white/60'
+ }`}
+ >
+ Pontszámok és ZH-k
+ </button>
+ <button
+ type="button"
+ data-no-glass="true"
+ onClick={() => {
+ setDetailTab('attendance');
+ window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+ }}
+ className={`py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 flex-wrap ${
+ detailTab === 'attendance'
+ ? 'bg-amber-400 text-slate-950 shadow-sm'
+ : darkMode
+ ? 'bg-transparent text-slate-300 hover:bg-slate-800/60'
+ : 'bg-transparent text-slate-700 hover:bg-white/60'
+ }`}
+ >
+ <span>Jelenlét</span>
+ {st.totalClasses > 0 && (
+ <span title="Gyakorlati jelenlét" className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+ detailTab === 'attendance'
+ ? 'bg-slate-950/15 text-slate-950'
+ : !st.attendanceAlairasPossible
+ ? 'bg-rose-500/20 text-rose-400'
+ : 'bg-emerald-500/20 text-emerald-500'
+ }`}>
+ Gyak: {st.presentCount}/{st.totalClasses}
+ </span>
+ )}
+ {st.totalLectures > 0 && (
+ <span title="Előadás jelenlét" className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
+ detailTab === 'attendance'
+ ? 'bg-slate-950/15 text-slate-950'
+ : 'bg-sky-500/20 text-sky-400'
+ }`}>
+ Ea: {st.lecturePresentCount}/{st.totalLectures}
+ </span>
+ )}
+ </button>
+ </div>
+ )}
+
+ <div style={{ overflowAnchor: 'none' }}>
+ <div
+ key={`detail-${activeSubject?.id || 'none'}-${detailTab}-${attendanceSubTab}`}
+ className="bge-step-enter space-y-5 sm:space-y-6"
+ >
+ {st.disablePointCalc ? (
+ <div className="space-y-4">
+ <div className={`p-5 rounded-2xl border-2 text-center space-y-3 ${
+ st.isFailed
+ ? darkMode
+ ? 'bg-rose-950/35 border-rose-500/60'
+ : 'bg-rose-50 border-rose-300'
+ : st.projectedGrade
+ ? darkMode
+ ? 'bg-emerald-950/25 border-emerald-500/50'
+ : 'bg-emerald-50/80 border-emerald-300'
+ : bgSubCard
+ }`}>
+ <p className={`text-xs font-bold uppercase tracking-wider ${textMuted}`}>
+ Pontszámítás kikapcsolva • Közvetlen jegy alapú tárgy
+ </p>
+
+ {st.isFailed ? (
+ <div>
+ <span className="text-4xl sm:text-5xl font-black text-rose-500">
+ 1
+ </span>
+ <p className="text-sm sm:text-base font-extrabold text-rose-500 mt-1">
+ Megbuktam☹️
+ </p>
+ </div>
+ ) : st.projectedGrade ? (
+ <div>
+ <span className="text-4xl sm:text-5xl font-black text-emerald-500">
+ {st.projectedGrade}
+ </span>
+ <p className={`text-xs mt-1 ${textMuted}`}>
+ {st.isSimulatedGrade ? 'Szimulált megajánlott / végleges jegy' : 'Beállított megajánlott / végleges jegy'}
+ </p>
+ </div>
+ ) : (
+ <p className={`text-base font-bold ${textMuted}`}>
+ Még nincs beállítva jegy
+ </p>
+ )}
+
+ <div className="pt-2">
+ <button
+ type="button"
+ onClick={() => {
+ setEditingSubject({
+ ...activeSubject,
+ courseKind: activeSubject.courseKind || 'regular',
+ courseType: activeSubject.courseType || 'mandatory',
+ disablePointCalc: Boolean(activeSubject.disablePointCalc),
+ isFailed: Boolean(activeSubject.isFailed),
+ manualGrade: getEffectiveManualGrade(activeSubject),
+ customBuckets: activeSubject.customBuckets || [],
+ hasLectures: activeSubject.hasLectures !== false,
+ totalClasses: activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
+ minAttendanceAlairas: activeSubject.minAttendanceAlairas ?? 0,
+ minAttendanceAlairasPct: (activeSubject.minAttendanceAlairasPct !== undefined && activeSubject.minAttendanceAlairasPct !== null && activeSubject.minAttendanceAlairasPct !== '')
+ ? activeSubject.minAttendanceAlairasPct
+ : deriveAttendancePct(activeSubject.minAttendanceAlairas ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
+ minAttendanceMegajanlott: activeSubject.minAttendanceMegajanlott ?? 0,
+ minAttendanceMegajanlottPct: (activeSubject.minAttendanceMegajanlottPct !== undefined && activeSubject.minAttendanceMegajanlottPct !== null && activeSubject.minAttendanceMegajanlottPct !== '')
+ ? activeSubject.minAttendanceMegajanlottPct
+ : deriveAttendancePct(activeSubject.minAttendanceMegajanlott ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
+ totalLectures: activeSubject.totalLectures ?? (activeSubject.lectureAttendanceSessions || []).length
+ });
+ setIsSubjectModalOpen(true);
+ }}
+ className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center gap-1.5 transition cursor-pointer"
+ >
+ <Pencil className="w-3.5 h-3.5" /> Jegy beállítása / módosítása
+ </button>
+ </div>
+ </div>
+ </div>
+ ) : st.isExamCourse ? (
+ <>
+ <div className="grid grid-cols-1 gap-3 text-center">
+ <div className={`p-4 rounded-xl border-2 ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
+ <div className="flex items-center justify-center gap-2 flex-wrap">
+ <p className={`text-xs font-semibold uppercase ${textMuted}`}>Vizsgakurzus összpontszám</p>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+ darkMode ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40' : 'bg-violet-100 text-violet-800 border border-violet-300'
+ }`}>
+ {Math.max(1, (activeSubject.assessments || []).filter(a => a.category === 'ZH').length)}. / 3 vizsgaalkalom
+ </span>
+ </div>
+ <p className={`text-2xl font-extrabold mt-1 ${textStrong}`}>
+ {st.hasExamScore ? formatHu(st.osszElert) : '?'}
+ <span className={`text-sm font-normal ${textMuted}`}> / 100 p</span>
+ </p>
+ {osszSummaryPct !== null && st.hasExamScore && (
+ <p className="text-xs font-bold text-amber-500 mt-1">{formatHu(osszSummaryPct)}%</p>
+ )}
+ </div>
+ </div>
+
+ <div>
+ <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+ <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Vizsgaeredmény</h3>
+ <span className={`text-xs ${textMuted}`}>2-es határ: 59,5 pont • Max: 100 pont • Max. 3 alkalom</span>
+ </div>
+
+ {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length === 0 ? (
+ <div className={`p-4 rounded-xl border text-center space-y-2 ${bgSubCard}`}>
+ <p className={`text-xs ${textMuted}`}>Még nincs rögzített vizsga tétel ehhez a kurzushoz.</p>
+ <button
+ type="button"
+ onClick={() => setItemModal({
+ id: `exam_${Date.now()}`,
+ category: 'ZH',
+ bucketId: '',
+ title: 'Vizsga',
+ date: '',
+ time: '',
+ max: 100,
+ achieved: '',
+ bonusPoints: ''
+ })}
+ className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center gap-1.5 cursor-pointer"
+ >
+ <Plus className="w-3.5 h-3.5" /> Vizsga tétel létrehozása
+ </button>
+ </div>
+ ) : (
+ <div className="space-y-2.5">
+ {(activeSubject.assessments || []).filter(a => a.category === 'ZH').map((item, idx) => renderItemRow(item, null, idx))}
+ {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length >= 3 && st.hasExamScore && st.osszElert < 59.5 && (
+ <p className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
+ darkMode ? 'bg-rose-950/35 border-rose-500/40 text-rose-300' : 'bg-rose-50 border-rose-300 text-rose-800'
+ }`}>
+ Elérted a BGE vizsgaszabályzat szerinti maximum 3 vizsgalehetőséget ebben a félévben, így ez a vizsga már nem írható újra.
+ </p>
+ )}
+ </div>
+ )}
+ </div>
+ </>
+ ) : detailTab === 'points' ? (
+ <>
+ <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>ZH összpont</p>
+ <p className={`text-base sm:text-lg font-bold ${textStrong}`}>
+ {formatHu(st.zhElert)}{st.zhMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
+ </p>
+ {zhSummaryPct !== null && (
+ <p className="text-[11px] font-semibold text-amber-500 mt-0.5">{formatHu(zhSummaryPct)}%</p>
+ )}
+ </div>
+
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>Pluszpont (max {BONUS_POINTS_CAP})</p>
+ <p className="text-base sm:text-lg font-bold text-emerald-500">
+ +{formatHu(st.pluszElert)} <span className={`text-xs font-normal ${textMuted}`}>/ {BONUS_POINTS_CAP}</span>
+ </p>
+ {st.rawPluszElert > BONUS_POINTS_CAP && (
+ <p className="text-[10px] font-semibold text-amber-500 mt-0.5">
+ (Nyers: +{formatHu(st.rawPluszElert)} p)
+ </p>
+ )}
+ {pluszSummaryPct !== null && (
+ <p className="text-[11px] font-semibold text-emerald-500 mt-0.5">{formatHu(pluszSummaryPct)}%</p>
+ )}
+ </div>
+
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>Egyéb gyűjtők</p>
+ <p className="text-base sm:text-lg font-bold text-sky-500">
+ +{formatHu(st.egyebElert)}{st.egyebMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.egyebMax)}</span>}
+ </p>
+ {egyebSummaryPct !== null && (
+ <p className="text-[11px] font-semibold text-sky-500 mt-0.5">{formatHu(egyebSummaryPct)}%</p>
+ )}
+ </div>
+
+ <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>
+ {st.needsAutoExam ? 'Vizsgapontszám' : 'Összesen'}
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold ${textStrong}`}>
+ {st.needsAutoExam && !st.hasAutoExamScore ? '?' : formatHu(st.osszElert)}
+ {st.osszMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.osszMax)}</span>}
+ </p>
+ {osszSummaryPct !== null && !(st.needsAutoExam && !st.hasAutoExamScore) && (
+ <p className="text-[11px] font-bold text-amber-500 mt-0.5">{formatHu(osszSummaryPct)}%</p>
+ )}
+ {!st.isFailed && !st.isGradeOnlyCard && st.megajanlottMin > 0 && !(st.needsAutoExam && !st.hasAutoExamScore) && (
+ <p className={`text-[10px] leading-tight mt-1 font-semibold ${
+ st.megajanlottTeljesul ? 'text-emerald-500' : textMuted
+ }`}>
+ {st.needsAutoExam
+ ? (st.megajanlottTeljesul
+ ? `Vizsgajegy (${st.projectedGrade}) megvan`
+ : `Vizsgajegyhez még ${formatHu(st.megajanlottHianyzik)} p kell`)
+ : (st.megajanlottTeljesul
+ ? `Megajánlott (${st.projectedGrade}) megvan`
+ : st.megajanlottEffectiveHianyzik > 0
+ ? `Megajánlotthoz még ${formatHu(st.megajanlottEffectiveHianyzik)} p kell`
+ : 'Megajánlott feltételek folyamatban')}
+ </p>
+ )}
+ </div>
+ </div>
+
+ {st.hasPendingJokerForSubject && (
+ <div className={`p-4 rounded-2xl border-2 space-y-2 ${
+ darkMode
+ ? 'bg-violet-950/40 border-violet-500/70 text-violet-100'
+ : 'bg-violet-50 border-violet-300 text-violet-950'
+ }`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="flex items-center gap-2">
+ <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-violet-600 text-white">
+ <JokerIcon className="w-3.5 h-3.5" /> JOKER ZH VÁRAKOZIK
+ </span>
+ <span className="text-xs sm:text-sm font-extrabold">
+ {st.pendingJokerZhTitle} eredményre vár
+ </span>
+ {(pendingJokerInfo?.date || pendingJokerInfo?.time) && (
+ <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-600/25 text-violet-300 border border-violet-500/40">
+ <Clock className="w-3 h-3 shrink-0" />
+ {pendingJokerInfo.date || ''}{pendingJokerInfo.date && pendingJokerInfo.time ? ' • ' : ''}{pendingJokerInfo.time || ''}
+ </span>
+ )}
+ </div>
+ <button
+ type="button"
+ onClick={() => {
+ setActiveSubjectId(null);
+ handleOpenJokerModal();
+ }}
+ className="px-3 py-1 rounded-lg text-xs font-extrabold bg-violet-600 hover:bg-violet-500 text-white transition cursor-pointer"
+ >
+ Joker ZH pontszám beírása
+ </button>
+ </div>
+ <p className={`text-xs leading-relaxed ${
+ darkMode ? 'text-violet-200/90' : 'text-violet-900'
+ }`}>
+ A(z) <strong>{st.pendingJokerZhTitle}</strong> ki van választva Joker ZH újraírásra, ezért a tárgy addig várakozó állapotban marad és nem kerül automatikusan bukott vagy vizsga módba, amíg a Joker ZH eredményét nem rögzíted (vagy nem törlöd a kijelölést).
+ </p>
+ </div>
+ )}
+
+ {st.autoFailedByNoSignature && (
+ <div className={`p-4 sm:p-5 rounded-2xl border-2 space-y-2.5 ${
+ darkMode
+ ? 'bg-rose-950/45 border-rose-500/80 text-rose-100'
+ : 'bg-rose-50 border-rose-400 text-rose-950'
+ }`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="flex items-center gap-2">
+ <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-rose-600 text-white">
+ NINCS ALÁÍRÁS
+ </span>
+ <span className="text-xs sm:text-sm font-extrabold">
+ Vizsgára nem bocsátható • Megbuktam☹️
+ </span>
+ </div>
+ {!st.attendanceAlairasPossible ? (
+ <span className="text-xs font-bold text-rose-500">
+ Jelenlét: {st.presentCount} / {st.totalClasses} (min. {st.minAttAlairas})
+ </span>
+ ) : (
+ <span className="text-xs font-bold text-rose-500">
+ Aláírás határ: {formatHu(activeSubject.alairasMin)} pont
+ </span>
+ )}
+ </div>
+
+ <p className={`text-xs sm:text-sm leading-relaxed font-semibold ${
+ darkMode ? 'text-rose-200' : 'text-rose-900'
+ }`}>
+ {!st.attendanceAlairasPossible ? (
+ <>
+ A gyakorlati hiányzásaid száma meghaladta a megengedettet, ezért <strong>nincs aláírásod</strong>, így <strong>vizsgázni sem mehetsz el</strong> — a tárgyat <strong>újra fel kell venned egy évvel később</strong>.
+ </>
+ ) : (
+ <>
+ Minden ZH eredményed rögzítve lett, de sem az 1. ZH-d nem érte el az 50%-ot, sem a félévközi összpontszámod (<strong>{formatHu(st.regularOsszElert)} p</strong>) nem érte el az aláíráshoz szükséges <strong>{formatHu(activeSubject.alairasMin)} pontot</strong>. Mivel <strong>nincs aláírásod</strong>, <strong>vizsgázni sem mehetsz el</strong>, szóval a tárgyat <strong>újra fel kell venned egy évvel később</strong>.
+ </>
+ )}
+ </p>
+ </div>
+ )}
+
+ {st.needsAutoExam && !st.autoFailedByNoSignature && (
+ <div className={`p-4 rounded-2xl border-2 space-y-3 ${
+ darkMode
+ ? 'bg-amber-950/45 border-amber-600/80 text-amber-100'
+ : 'bg-amber-100/85 border-amber-600/80 text-amber-950'
+ }`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="flex items-center gap-2 flex-wrap">
+ <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-amber-700 text-white">
+ VIZSGA
+ </span>
+ <span className="text-xs sm:text-sm font-extrabold">
+ Automatikus vizsga mód (Max: 100 p)
+ </span>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+ darkMode ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'bg-amber-200 text-amber-950 border border-amber-500/50'
+ }`}>
+ {st.autoExamAttemptCount}. / 3 alkalom
+ </span>
+ </div>
+ <span className="text-xs font-bold">
+ 2-es határ: 59,5 pont
+ </span>
+ </div>
+
+ <p className={`text-xs leading-relaxed ${
+ darkMode ? 'text-amber-200/90' : 'text-amber-950/90'
+ }`}>
+ Minden ZH eredményed rögzítve lett, de a ZH minimum vagy a megajánlott jegy ponthatára nem teljesült (félévközi összpont: <strong>{formatHu(st.regularOsszElert)} p</strong>). Írd be a vizsgán elért pontszámodat (és opcionálisan a dátumot/időpontot) a ceruza ikonra kattintva:
+ </p>
+
+ <div className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
+ darkMode
+ ? 'bg-slate-900/85 border-amber-600/60'
+ : 'bg-white/95 border-amber-600/60'
+ }`}>
+ <div>
+ <div className="flex items-center gap-2 flex-wrap">
+ <p className={`text-sm font-extrabold ${textStrong}`}>
+ {st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga (aktuális)` : 'Vizsgaeredmény'}
+ </p>
+ {(activeSubject.autoExamDate || activeSubject.autoExamTime) && (
+ <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+ <Clock className="w-3 h-3 shrink-0" />
+ {activeSubject.autoExamDate || ''}{activeSubject.autoExamDate && activeSubject.autoExamTime ? ' • ' : ''}{activeSubject.autoExamTime || ''}
+ </span>
+ )}
+ {st.hasAutoExamScore && st.osszElert >= 59.5 && st.projectedGrade && (
+ <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white">
+ Vizsgajegy: {st.projectedGrade}
+ </span>
+ )}
+ </div>
+ <p className={`text-[11px] ${textMuted}`}>
+ 59,5 ponttól 2-es, 69,5-től 3-as, 79,5-től 4-es, 89,5-től 5-ös • 59,5 pont alatt „Megbuktam☹️” (max. 3 vizsgaalkalom)
+ </p>
+ </div>
+
+ <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
+ <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
+ darkMode
+ ? 'bg-slate-800 border-amber-500/60 text-white'
+ : 'bg-amber-50 border-amber-500 text-slate-950'
+ }`}>
+ {st.hasAutoExamScore ? formatHu(st.osszElert) : '?'}
+ <span className={`font-medium text-xs ${textMuted}`}> / 100 p</span>
+ </span>
+
+ <span
+ className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
+ st.hasAutoExamScore
+ ? st.osszElert >= 59.5
+ ? 'bg-emerald-500 text-white'
+ : 'bg-rose-500 text-white'
+ : darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'
+ }`}
+ >
+ {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '—'}
+ </span>
+
+ {st.canRewriteAutoExam && (
+ <button
+ type="button"
+ onClick={() => handleRewriteExam(activeSubject)}
+ title={`Vizsga újraírása (${st.autoExamAttemptCount + 1}. / 3 alkalom)`}
+ className="px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+ >
+ <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+ <span>Újraírom</span>
+ </button>
+ )}
+
+ {st.canUndoAutoExamRewrite && (
+ <button
+ type="button"
+ onClick={() => handleUndoRewriteExam(activeSubject)}
+ title="Vizsga újraírásának visszavonása"
+ className={`px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+ : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+ }`}
+ >
+ <X className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+ <span>Újraírás visszavonása</span>
+ </button>
+ )}
+
+ <button
+ type="button"
+ onClick={() => setItemModal({
+ id: `auto_exam_${activeSubject.id}`,
+ isAutoExam: true,
+ category: 'ZH',
+ bucketId: '',
+ title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
+ date: activeSubject.autoExamDate || '',
+ time: activeSubject.autoExamTime || '',
+ max: 100,
+ achieved: st.hasAutoExamScore ? st.osszElert : '',
+ bonusPoints: ''
+ })}
+ title="Vizsgapontszám és időpont szerkesztése"
+ className={`p-2 sm:p-1.5 rounded-lg border transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-800 border-slate-700 text-amber-400 hover:bg-slate-700'
+ : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50 hover:text-amber-600'
+ }`}
+ >
+ <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+ </button>
+ </div>
+ </div>
+
+ {st.autoExamHistory.length > 0 && (
+ <div className="space-y-2 pt-1">
+ {st.autoExamHistory.map((prevAttempt, idx) => {
+ const attemptNum = prevAttempt.attemptNumber || (st.autoExamHistory.length - idx);
+ const prevPct = formatPct(prevAttempt.achieved, prevAttempt.max || 100);
+ return (
+ <div
+ key={prevAttempt.id || `prev_auto_exam_${idx}`}
+ className={`flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl border opacity-55 grayscale ${
+ darkMode
+ ? 'bg-slate-900/55 border-slate-700/70'
+ : 'bg-white/60 border-slate-300/80'
+ }`}
+ >
+ <div className="min-w-0">
+ <div className="flex items-center gap-2 flex-wrap">
+ <p className={`text-xs sm:text-sm font-semibold ${textMuted}`}>
+ {prevAttempt.title || `${attemptNum}. vizsga`}
+ </p>
+ <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+ darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
+ }`}>
+ Korábbi sikertelen vizsga (újraírva)
+ </span>
+ </div>
+ {(prevAttempt.date || prevAttempt.time) && (
+ <p className={`text-[11px] mt-0.5 flex items-center gap-1 ${textMuted}`}>
+ {prevAttempt.date || ''}{prevAttempt.date && prevAttempt.time ? ' • ' : ''}{prevAttempt.time || ''}
+ </p>
+ )}
+ </div>
+
+ <div className="flex items-center gap-2 ml-auto">
+ <span className={`min-w-[4.5rem] text-right border rounded-lg px-2 py-1 text-xs font-bold ${
+ darkMode ? 'bg-slate-900 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
+ }`}>
+ {formatHu(prevAttempt.achieved)} <span className="font-normal">/ {formatHu(prevAttempt.max || 100)} p</span>
+ </span>
+ <span className={`min-w-[3.25rem] px-2 text-center text-xs font-bold py-1 rounded-lg ${
+ darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600'
+ }`}>
+ {prevPct !== null ? `${formatHu(prevPct)}%` : '—'}
+ </span>
+ </div>
+ </div>
+ );
+ })}
+ </div>
+ )}
+
+ {st.autoExamAttemptCount >= 3 && st.hasAutoExamScore && st.osszElert < 59.5 && (
+ <p className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
+ darkMode ? 'bg-rose-950/40 border-rose-500/45 text-rose-300' : 'bg-rose-50 border-rose-300 text-rose-800'
+ }`}>
+ Elérted a BGE vizsgaszabályzat szerinti maximum 3 vizsgalehetőséget ebben a félévben, így ez a vizsga már nem írható újra.
+ </p>
+ )}
+ </div>
+ )}
+
+ <div>
+ <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+ <div className={`flex items-center gap-2 flex-wrap ${(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}`}>
+ <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>
+ ZH-k (Zárthelyi dolgozatok)
+ </h3>
+ <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
+ darkMode ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-amber-100 text-amber-900 border border-amber-300'
+ }`}>
+ {formatHu(st.zhElert)}{st.zhMax > 0 ? ` / ${formatHu(st.zhMax)} p` : ' p'}
+ {zhSummaryPct !== null && ` (${formatHu(zhSummaryPct)}%)`}
+ </span>
+ {st.megajanlottMinZH > 0 && (
+ <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
+ st.megajanlottZHOk
+ ? darkMode
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+ : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+ : darkMode
+ ? 'bg-slate-800/90 text-slate-300 border-slate-700'
+ : 'bg-slate-100 text-slate-700 border-slate-300'
+ }`}>
+ {st.megajanlottZHOk
+ ? `ZH min. (${formatHu(st.megajanlottMinZH)} p) megvan`
+ : `ZH min.-hoz (${formatHu(st.megajanlottMinZH)} p) még ${formatHu(st.megajanlottZHHianyzik)} p kell`}
+ </span>
+ )}
+ </div>
+ <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+ {renderCollectorSortMenu('ZH', 'ZH-k (Zárthelyi dolgozatok)', zhItems)}
+ <button
+ onClick={() => setItemModal({
+ category: 'ZH',
+ bucketId: '',
+ title: getNextZhTitle(activeSubject.assessments),
+ date: '',
+ time: '',
+ max: '',
+ achieved: '',
+ bonusPoints: ''
+ })}
+ className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
+ darkMode ? 'bg-slate-800 hover:bg-slate-700 text-amber-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
+ }`}
+ >
+ <Plus className="w-3.5 h-3.5" /> ZH hozzáadása
+ </button>
+ </div>
+ </div>
+
+ {(() => {
+  const zhProposal = detectAssessmentSeriesProposal(zhItems, 'ZH');
+  if (!zhProposal) return null;
+  return (
+   <div className="mb-2.5">
+    {renderAutoFillPromptBanner({
+     promptKey: `zh_${activeSubject.id}`,
+     signature: zhProposal.signature,
+     title: 'Alkalmazhatja az automatikus kitöltést a ZH-knál?',
+     subtitle: `Felismert minta (${zhProposal.patternSummary}) alapján ${zhProposal.affectedCount} további ZH sor kitölthető.`,
+     sampleText: zhProposal.previewParts.join(' • '),
+     accent: 'amber',
+     onAccept: () => handleApplyDetectedAssessmentAutoFill('ZH-k', zhProposal)
+    })}
+   </div>
+  );
+ })()}
+
+ {zhItems.length === 0 ? (
+ <p className={`text-xs italic ${textMuted}`}>Még nincs rögzített ZH.</p>
+ ) : (
+ <div className="space-y-2.5">
+ {zhItems.map(item => renderItemRow(item, null))}
+ </div>
+ )}
+ </div>
+
+ <div>
+ <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+ <div className={(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}>
+ <div className="flex items-center gap-2 flex-wrap">
+ <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Pluszpontok</h3>
+ <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
+ darkMode ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+ }`}>
+ +{formatHu(st.pluszElert)} / {BONUS_POINTS_CAP} p
+ {pluszSummaryPct !== null && ` (${formatHu(pluszSummaryPct)}%)`}
+ </span>
+ {st.rawPluszElert > BONUS_POINTS_CAP && (
+ <span className="text-[11px] font-semibold text-amber-500">
+ (Nyers: +{formatHu(st.rawPluszElert)} p)
+ </span>
+ )}
+ </div>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Ebben a kategóriában maximum <strong>{BONUS_POINTS_CAP} pont</strong> számítható be az összpontszámba.
+ </p>
+ </div>
+ <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+ {renderCollectorSortMenu('Pluszpont', 'Pluszpontok', st.pluszProcessed.map(p => p.item))}
+ <button
+ onClick={() => setItemModal({ category: 'Pluszpont', bucketId: '', title: '', date: '', time: '', max: '', achieved: '' })}
+ className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
+ darkMode ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+ }`}
+ >
+ <Plus className="w-3.5 h-3.5" /> Pluszpont hozzáadása
+ </button>
+ </div>
+ </div>
+
+ {(() => {
+  const pluszRawItems = st.pluszProcessed.map(p => p.item);
+  const pluszProposal = detectAssessmentSeriesProposal(pluszRawItems, 'Pluszpont');
+  if (!pluszProposal) return null;
+  return (
+   <div className="mb-2.5">
+    {renderAutoFillPromptBanner({
+     promptKey: `plusz_${activeSubject.id}`,
+     signature: pluszProposal.signature,
+     title: 'Alkalmazhatja az automatikus kitöltést a pluszpontoknál?',
+     subtitle: `Felismert minta (${pluszProposal.patternSummary}) alapján ${pluszProposal.affectedCount} további pluszpont sor kitölthető.`,
+     sampleText: pluszProposal.previewParts.join(' • '),
+     accent: 'emerald',
+     onAccept: () => handleApplyDetectedAssessmentAutoFill('Pluszpontok', pluszProposal)
+    })}
+   </div>
+  );
+ })()}
+
+ {st.pluszProcessed.length === 0 ? (
+ <p className={`text-xs italic ${textMuted}`}>Még nincs rögzített pluszpont.</p>
+ ) : (
+ <div className="space-y-2.5">
+ {st.pluszProcessed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
+ </div>
+ )}
+ </div>
+
+ <div className="space-y-4">
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className={(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}>
+ <div className="flex items-center gap-2 flex-wrap">
+ <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Egyéb számonkérések / Gyűjtők</h3>
+ <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
+ darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'bg-sky-100 text-sky-800 border border-sky-300'
+ }`}>
+ +{formatHu(st.egyebElert)}{st.egyebMax > 0 ? ` / ${formatHu(st.egyebMax)} p` : ' p'}
+ {egyebSummaryPct !== null && ` (${formatHu(egyebSummaryPct)}%)`}
+ </span>
+ </div>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Hozz létre saját pontgyűjtőket (pl. Órai munka, Beadandó) opcionális ponthatárral.
+ </p>
+ </div>
+ <button
+ onClick={() => setBucketModal({ title: '', maxPoints: '' })}
+ className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
+ darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30' : 'bg-sky-600 hover:bg-sky-500 text-white'
+ }`}
+ >
+ <FolderPlus className="w-3.5 h-3.5" /> Új gyűjtő létrehozása
+ </button>
+ </div>
+
+ {customBuckets.length === 0 && st.unassignedEgyebEval.processed.length === 0 && (
+ <p className={`text-xs italic ${textMuted}`}>
+ Még nincs létrehozott egyéb gyűjtő. Kattints az „Új gyűjtő létrehozása” gombra!
+ </p>
+ )}
+
+ {customBuckets.map(bucket => {
+ const bStats = st.bucketStatsMap[bucket.id] || { processed: [], countedElert: 0, rawElert: 0, effectiveMax: 0 };
+ const bPct = bStats.effectiveMax > 0 ? formatPct(bStats.countedElert, bStats.effectiveMax) : null;
+ const hasBucketCap = bucket.maxPoints !== null && bucket.maxPoints !== undefined && bucket.maxPoints !== '' && Number(bucket.maxPoints) > 0;
+
+ return (
+ <div
+ key={bucket.id}
+ className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 transition-opacity ${bgSubCard} ${
+ (st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''
+ }`}
+ >
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="min-w-0">
+ <div className="flex items-center gap-2 flex-wrap">
+ <h4 className={`font-bold text-sm ${textStrong}`}>{bucket.title}</h4>
+ <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
+ darkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-800'
+ }`}>
+ {formatHu(bStats.countedElert)}{hasBucketCap ? ` / ${formatHu(bucket.maxPoints)} p` : ' p'}
+ {bPct !== null && ` (${formatHu(bPct)}%)`}
+ </span>
+ {hasBucketCap && bStats.rawElert > Number(bucket.maxPoints) && (
+ <span className="text-[11px] font-semibold text-amber-500">
+ (Nyers: {formatHu(bStats.rawElert)} p)
+ </span>
+ )}
+ </div>
+ </div>
+
+ <div className="flex items-center gap-1.5 flex-wrap">
+ {renderCollectorSortMenu(`bucket_${bucket.id}`, bucket.title, bStats.processed.map(p => p.item))}
+ <button
+ onClick={() => setItemModal({ category: 'Egyeb', bucketId: bucket.id, title: '', date: '', time: '', max: '', achieved: '' })}
+ className={`px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer ${
+ darkMode ? 'bg-slate-800 hover:bg-slate-700 text-sky-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
+ }`}
+ >
+ <Plus className="w-3 h-3" /> Tétel hozzáadása
+ </button>
+ <button
+ data-no-glass="true"
+ onClick={() => setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
+ title="Gyűjtő szerkesztése"
+ className="p-2 sm:p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
+ >
+ <Pencil className="w-3.5 h-3.5" />
+ </button>
+ <button
+ data-no-glass="true"
+ onClick={() => handleDeleteBucket(bucket.id)}
+ title="Gyűjtő törlése"
+ className="p-2 sm:p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+ >
+ <Trash2 className="w-3.5 h-3.5" />
+ </button>
+ </div>
+ </div>
+
+ {(() => {
+  const bucketRawItems = bStats.processed.map(p => p.item);
+  const bucketProposal = detectAssessmentSeriesProposal(bucketRawItems, bucket.title);
+  if (!bucketProposal) return null;
+  return (
+   <div>
+    {renderAutoFillPromptBanner({
+     promptKey: `bucket_${activeSubject.id}_${bucket.id}`,
+     signature: bucketProposal.signature,
+     title: `Alkalmazhatja az automatikus kitöltést („${bucket.title}”)?`,
+     subtitle: `Felismert minta (${bucketProposal.patternSummary}) alapján ${bucketProposal.affectedCount} további tétel kitölthető.`,
+     sampleText: bucketProposal.previewParts.join(' • '),
+     accent: 'sky',
+     onAccept: () => handleApplyDetectedAssessmentAutoFill(bucket.title, bucketProposal)
+    })}
+   </div>
+  );
+ })()}
+
+ {bStats.processed.length === 0 ? (
+ <p className={`text-xs italic ${textMuted}`}>Még nincs tétel ebben a gyűjtőben.</p>
+ ) : (
+ <div className="space-y-2.5">
+ {bStats.processed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
+ </div>
+ )}
+ </div>
+ );
+ })}
+
+ {st.unassignedEgyebEval.processed.length > 0 && (() => {
+ const unassignedPct = st.unassignedEgyebEval.effectiveMax > 0
+ ? formatPct(st.unassignedEgyebEval.countedElert, st.unassignedEgyebEval.effectiveMax)
+ : null;
+ return (
+ <div className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 transition-opacity ${bgSubCard} ${
+ (st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''
+ }`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="flex items-center gap-2 flex-wrap">
+ <h4 className={`font-bold text-sm ${textStrong}`}>Besorolatlan egyéb tételek</h4>
+ <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
+ darkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-800'
+ }`}>
+ {formatHu(st.unassignedEgyebEval.countedElert)}{st.unassignedEgyebEval.effectiveMax > 0 ? ` / ${formatHu(st.unassignedEgyebEval.effectiveMax)} p` : ' p'}
+ {unassignedPct !== null && ` (${formatHu(unassignedPct)}%)`}
+ </span>
+ </div>
+ {renderCollectorSortMenu('unassigned', 'Besorolatlan egyéb tételek', st.unassignedEgyebEval.processed.map(p => p.item))}
+ </div>
+ {(() => {
+  const unassignedRawItems = st.unassignedEgyebEval.processed.map(p => p.item);
+  const unassignedProposal = detectAssessmentSeriesProposal(unassignedRawItems, 'Tétel');
+  if (!unassignedProposal) return null;
+  return (
+   <div>
+    {renderAutoFillPromptBanner({
+     promptKey: `unassigned_${activeSubject.id}`,
+     signature: unassignedProposal.signature,
+     title: 'Alkalmazhatja az automatikus kitöltést a tételeknél?',
+     subtitle: `Felismert minta (${unassignedProposal.patternSummary}) alapján ${unassignedProposal.affectedCount} további tétel kitölthető.`,
+     sampleText: unassignedProposal.previewParts.join(' • '),
+     accent: 'sky',
+     onAccept: () => handleApplyDetectedAssessmentAutoFill('Egyéb tételek', unassignedProposal)
+    })}
+   </div>
+  );
+ })()}
+
+ <div className="space-y-2.5">
+ {st.unassignedEgyebEval.processed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
+ </div>
+ </div>
+ );
+ })()}
+ </div>
+ </>
+ ) : (
+ <div className="space-y-4">
+ {st.hasLectures && (
+ /* KÜLÖN FELÜLET VÁLASZTÓ: GYAKORLATOK vs. ELŐADÁSOK */
+ <div className={`grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl border ${
+ darkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-100 border-slate-200'
+ }`}>
+ <button
+ data-no-glass="ghost"
+ type="button"
+ onClick={() => setAttendanceSubTab('practice')}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
+ attendanceSubTab === 'practice'
+ ? 'bg-amber-400 text-slate-950 shadow-sm'
+ : darkMode
+ ? 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+ : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
+ }`}
+ >
+ <span>Gyakorlatok</span>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+ attendanceSubTab === 'practice'
+ ? 'bg-slate-950/15 text-slate-950'
+ : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-white text-slate-700'
+ }`}>
+ {st.presentCount}/{st.totalClasses}
+ </span>
+ </button>
+
+ <button
+ data-no-glass="ghost"
+ type="button"
+ onClick={() => setAttendanceSubTab('lecture')}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
+ attendanceSubTab === 'lecture'
+ ? 'bg-sky-500 text-white shadow-sm'
+ : darkMode
+ ? 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+ : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
+ }`}
+ >
+ <span>Előadások</span>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+ attendanceSubTab === 'lecture'
+ ? 'bg-white/20 text-white'
+ : darkMode ? 'bg-slate-700 text-sky-300' : 'bg-white text-sky-700'
+ }`}>
+ {st.lecturePresentCount}/{st.totalLectures}
+ </span>
+ </button>
+ </div>
+ )}
+
+ {(!st.hasLectures || attendanceSubTab === 'practice') ? (
+ <>
+ <div className={`p-4 rounded-xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div>
+ <p className={`text-sm font-bold ${textStrong}`}>
+ Gyakorlati jelenlét: {st.presentCount} / {st.totalClasses} alkalom
+ </p>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Aláírás minimum: <strong>{st.minAttAlairas} jelenlét</strong> (max. {Math.max(0, st.totalClasses - st.minAttAlairas)} hiányzás)
+ {st.minAttMegajanlott > 0 && (
+ <> • Megajánlott minimum: <strong>{st.minAttMegajanlott} jelenlét</strong></>
+ )}
+ </p>
+ </div>
+ {st.totalClasses > 0 && (
+ <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+ !st.attendanceAlairasPossible
+ ? 'bg-rose-500/20 text-rose-400'
+ : st.presentCount >= st.minAttAlairas
+ ? 'bg-emerald-500/20 text-emerald-500'
+ : 'bg-amber-400/20 text-amber-500'
+ }`}>
+ {!st.attendanceAlairasPossible
+ ? 'Túl sok hiányzás (aláírás veszélyben)'
+ : st.presentCount >= st.minAttAlairas
+ ? 'Jelenléti minimum teljesítve'
+ : `Még ${st.minAttAlairas - st.presentCount} jelenlét kell`}
+ </span>
+ )}
+ </div>
+
+ {st.totalClasses > 0 && (() => {
+ const neededAlairas = Math.max(0, st.minAttAlairas - st.presentCount);
+ const neededMegajanlott = Math.max(0, st.minAttMegajanlott - st.presentCount);
+ const unrecordedCount = Math.max(0, st.totalClasses - st.presentCount - st.absentCount);
+ const maxPossiblePresent = st.presentCount + unrecordedCount;
+ const alairasReachable = maxPossiblePresent >= st.minAttAlairas;
+ const megajanlottReachable = maxPossiblePresent >= st.minAttMegajanlott;
+
+ const grayCardClass = darkMode
+ ? 'bg-slate-800/90 border-slate-700/90'
+ : 'bg-slate-100/90 border-slate-200';
+
+ return (
+ <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Jelen voltam
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {st.presentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Hátralévő óra: {unrecordedCount}
+ </p>
+ </div>
+
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Hiányoztam
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {st.absentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Max. aláíráshoz: {Math.max(0, st.totalClasses - st.minAttAlairas)}
+ </p>
+ </div>
+
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Aláíráshoz kell
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
+ neededAlairas === 0
+ ? 'text-emerald-500'
+ : !alairasReachable
+ ? 'text-rose-500'
+ : textStrong
+ }`}>
+ {neededAlairas === 0
+ ? 'Megvan'
+ : !alairasReachable
+ ? 'Nem elérhető'
+ : `${neededAlairas} jelenlét`}
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Min. {st.minAttAlairas} / {st.totalClasses} alkalom
+ </p>
+ </div>
+
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Megajánlotthoz kell
+ </p>
+ {st.minAttMegajanlott > 0 ? (
+ <>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
+ neededMegajanlott === 0
+ ? 'text-emerald-500'
+ : !megajanlottReachable
+ ? 'text-rose-500'
+ : textStrong
+ }`}>
+ {neededMegajanlott === 0
+ ? 'Megvan'
+ : !megajanlottReachable
+ ? 'Nem elérhető'
+ : `${neededMegajanlott} jelenlét`}
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Min. {st.minAttMegajanlott} / {st.totalClasses} alkalom
+ </p>
+ </>
+ ) : (
+ <>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textMuted}`}>—</p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>Nincs külön limit</p>
+ </>
+ )}
+ </div>
+ </div>
+ );
+ })()}
+ </div>
+
+ {st.totalClasses === 0 ? (
+ <p className={`text-sm text-center py-6 ${textMuted}`}>
+ Ehhez a tantárgyhoz nincs beállítva kötelező gyakorlati óraszám. A „Beállítások” gombra kattintva adhatod meg az alkalmak számát.
+ </p>
+ ) : (
+ <div className="space-y-2.5">
+ {(() => {
+  const pracProposal = detectAttendanceSeriesProposal(sessions);
+  if (pracProposal) {
+   const sampleStr = pracProposal.sampleRows
+    .map(r => `${r.index}. alk.: ${r.date}${r.time ? ` (${r.time})` : ''}`)
+    .join(' • ');
+   return renderAutoFillPromptBanner({
+    promptKey: `att_prac_${activeSubject.id}`,
+    signature: pracProposal.signature,
+    title: 'Alkalmazhatja az automatikus kitöltést a gyakorlatoknál?',
+    subtitle: `Felismert ${pracProposal.stepDays} napos lépésköz alapján ${pracProposal.autoFilledCount} üres gyakorlati sor kitölthető.`,
+    sampleText: sampleStr,
+    accent: 'amber',
+    onAccept: () => handleApplyDetectedAttendanceAutoFill('practice', pracProposal)
+   });
+  }
+  if (sessions.length >= 3) {
+   return (
+    <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
+     darkMode
+      ? 'bg-amber-400/10 border-amber-400/30 text-amber-200/90'
+      : 'bg-amber-50/90 border-amber-300/80 text-amber-950'
+    }`}>
+     <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+     <span>
+      <strong>Tipp (Excel-szerű kitöltés):</strong> Írd be két gyakorlat dátumát (és opcionálisan időpontját), és megjelenik az automatikus sorozatkitöltés gomb!
+     </span>
+    </div>
+   );
+  }
+  return null;
+ })()}
+ {sessions.map((sess, idx) => (
+ <div
+ key={sess.id || idx}
+ className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
+ sess.status === 'present'
+ ? darkMode ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-emerald-200 bg-emerald-50/70'
+ : sess.status === 'absent'
+ ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
+ : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
+ }`}
+ >
+ <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+ <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+ darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
+ }`}>
+ {idx + 1}.
+ </span>
+ <AttendanceDateInput
+ value={sess.date || ''}
+ onCommit={(nextDate) => handleUpdateSession(idx, { date: nextDate })}
+ darkMode={darkMode}
+ inputStyle={inputStyle}
+ />
+ <AttendanceTimeInput
+ value={sess.time || ''}
+ onCommit={(nextTime) => handleUpdateSession(idx, { time: nextTime })}
+ darkMode={darkMode}
+ inputStyle={inputStyle}
+ />
+ </div>
+
+ <div className="flex items-center gap-2 w-full sm:w-auto">
+ <button
+ type="button"
+ onClick={() =>
+ handleUpdateSession(idx, {
+ status: sess.status === 'present' ? null : 'present'
+ })
+ }
+ className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+ sess.status === 'present'
+ ? 'bg-emerald-500 text-white shadow-sm'
+ : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+ }`}
+ >
+ <Check className="w-3.5 h-3.5" /> Jelen
+ </button>
+ <button
+ type="button"
+ onClick={() =>
+ handleUpdateSession(idx, {
+ status: sess.status === 'absent' ? null : 'absent'
+ })
+ }
+ className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+ sess.status === 'absent'
+ ? 'bg-rose-500 text-white shadow-sm'
+ : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+ }`}
+ >
+ <X className="w-3.5 h-3.5" /> Hiányzás
+ </button>
+ </div>
+ </div>
+ ))}
+ </div>
+ )}
+ </>
+ ) : (
+ <>
+ {/* ELŐADÁSOK JELENLÉTI FELÜLETE (NINCS KÖTELEZŐ MINIMUM) */}
+ <div className={`p-4 rounded-xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div>
+ <p className={`text-sm font-bold ${textStrong}`}>
+ Előadás jelenlét: {st.lecturePresentCount} / {st.totalLectures} alkalom
+ </p>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Az előadásokon való részvételnek <strong>nincs kötelező minimuma</strong> (nem befolyásolja az aláírást).
+ </p>
+ </div>
+ <span className="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/35">
+ Nincs kötelező minimum
+ </span>
+ </div>
+
+ {st.totalLectures > 0 && (() => {
+ const unrecordedLectures = Math.max(0, st.totalLectures - st.lecturePresentCount - st.lectureAbsentCount);
+ const lectureRatePct = Math.round((st.lecturePresentCount / st.totalLectures) * 100);
+ const grayCardClass = darkMode
+ ? 'bg-slate-800/90 border-slate-700/90'
+ : 'bg-slate-100/90 border-slate-200';
+
+ return (
+ <div className="grid grid-cols-3 gap-2">
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Jelen voltam
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {st.lecturePresentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Hátralévő: {unrecordedLectures}
+ </p>
+ </div>
+
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Hiányoztam
+ </p>
+ <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {st.lectureAbsentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Nincs hiányzási limit
+ </p>
+ </div>
+
+ <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
+ <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+ Részvételi arány
+ </p>
+ <p className="text-base sm:text-lg font-extrabold mt-0.5 text-sky-500">
+ {lectureRatePct}%
+ </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ {st.lecturePresentCount} / {st.totalLectures} előadás
+ </p>
+ </div>
+ </div>
+ );
+ })()}
+ </div>
+
+ {st.totalLectures === 0 ? (
+ <div className={`p-5 rounded-xl border text-center space-y-2 ${bgSubCard}`}>
+ <p className={`text-sm font-semibold ${textStrong}`}>
+ Ehhez a tantárgyhoz még nincs megadva előadás alkalomszám.
+ </p>
+ <p className={`text-xs ${textMuted}`}>
+ A felső sávban található <strong>„Beállítások”</strong> gombra kattintva adhatod meg a gyakorlatok / előadások számát (pl. 6 vagy 12 alkalom).
+ </p>
+ </div>
+ ) : (
+ <div className="space-y-2.5">
+ {(() => {
+  const lecProposal = detectAttendanceSeriesProposal(lectureSessions);
+  if (lecProposal) {
+   const sampleStr = lecProposal.sampleRows
+    .map(r => `${r.index}. ea.: ${r.date}${r.time ? ` (${r.time})` : ''}`)
+    .join(' • ');
+   return renderAutoFillPromptBanner({
+    promptKey: `att_lec_${activeSubject.id}`,
+    signature: lecProposal.signature,
+    title: 'Alkalmazhatja az automatikus kitöltést az előadásoknál?',
+    subtitle: `Felismert ${lecProposal.stepDays} napos lépésköz alapján ${lecProposal.autoFilledCount} üres előadás sor kitölthető.`,
+    sampleText: sampleStr,
+    accent: 'sky',
+    onAccept: () => handleApplyDetectedAttendanceAutoFill('lecture', lecProposal)
+   });
+  }
+  if (lectureSessions.length >= 3) {
+   return (
+    <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
+     darkMode
+      ? 'bg-sky-500/10 border-sky-500/30 text-sky-200/90'
+      : 'bg-sky-50/90 border-sky-300/80 text-sky-950'
+    }`}>
+     <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+     <span>
+      <strong>Tipp (Excel-szerű kitöltés):</strong> Írd be két előadás dátumát (és opcionálisan időpontját), és megjelenik az automatikus sorozatkitöltés gomb!
+     </span>
+    </div>
+   );
+  }
+  return null;
+ })()}
+ {lectureSessions.map((sess, idx) => (
+ <div
+ key={sess.id || idx}
+ className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
+ sess.status === 'present'
+ ? darkMode ? 'border-sky-500/40 bg-sky-500/10' : 'border-sky-200 bg-sky-50/70'
+ : sess.status === 'absent'
+ ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
+ : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
+ }`}
+ >
+ <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
+ <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+ darkMode ? 'bg-slate-800 text-sky-300' : 'bg-sky-50 text-sky-700'
+ }`}>
+ {idx + 1}.
+ </span>
+ <AttendanceDateInput
+ value={sess.date || ''}
+ onCommit={(nextDate) => handleUpdateLectureSession(idx, { date: nextDate })}
+ darkMode={darkMode}
+ inputStyle={inputStyle}
+ />
+ <AttendanceTimeInput
+ value={sess.time || ''}
+ onCommit={(nextTime) => handleUpdateLectureSession(idx, { time: nextTime })}
+ darkMode={darkMode}
+ inputStyle={inputStyle}
+ />
+ </div>
+
+ <div className="flex items-center gap-2 w-full sm:w-auto">
+ <button
+ type="button"
+ onClick={() =>
+ handleUpdateLectureSession(idx, {
+ status: sess.status === 'present' ? null : 'present'
+ })
+ }
+ className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+ sess.status === 'present'
+ ? 'bg-sky-500 text-white shadow-sm'
+ : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+ }`}
+ >
+ <Check className="w-3.5 h-3.5" /> Jelen
+ </button>
+ <button
+ type="button"
+ onClick={() =>
+ handleUpdateLectureSession(idx, {
+ status: sess.status === 'absent' ? null : 'absent'
+ })
+ }
+ className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+ sess.status === 'absent'
+ ? 'bg-rose-500 text-white shadow-sm'
+ : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+ }`}
+ >
+ <X className="w-3.5 h-3.5" /> Hiányzás
+ </button>
+ </div>
+ </div>
+ ))}
+ </div>
+ )}
+ </>
+ )}
+ </div>
+ )}
+
+ <div className={`pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+ darkMode ? 'border-slate-800' : 'border-slate-200'
+ }`}>
+ <div className="text-xs">
+ {activeSubject.isFailed ? (
+ <span className="text-rose-500 font-bold">
+ Ez a tárgy jelenleg bukottként van jelölve (nem számít az átlagba).
+ </span>
+ ) : st.autoFailedByNoSignature ? (
+ <span className="text-rose-500 font-bold">
+ Aláírás hiánya miatt automatikusan „Megbuktam☹️” állapotban van (nem számít az átlagba).
+ </span>
+ ) : (
+ <span className={textMuted}>
+ Nem sikerült a tárgy vagy az aláírás? Jelöld meg bukottként:
+ </span>
+ )}
+ </div>
+ <button
+ type="button"
+ onClick={() => handleToggleSubjectFailed(activeSubject)}
+ className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 ${
+ activeSubject.isFailed
+ ? darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+ : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+ : 'bg-rose-600 hover:bg-rose-500 text-white border-rose-600 shadow-sm'
+ }`}
+ >
+ {activeSubject.isFailed ? 'Bukott jelölés visszavonása' : 'Megbuktam☹️'}
+ </button>
+ </div>
+ 
+ </div>
+
+ {appFooter}
+ </main>
+ </div>
+ );
+ };
+
+
  const renderMenuPage = () => (
  <div
  key="view-menu"
@@ -12389,7 +14453,7 @@ export default function App() {
  className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-md z-40 pointer-events-none"
  >
  {(() => {
- const activeNavIndex = activeView === 'menu' ? 2 : activeView === 'semester' ? 1 : 0;
+ const activeNavIndex = activeView === 'menu' ? 2 : (activeView === 'semester' || activeView === 'subject') ? 1 : 0;
  return (
  <div
  className={`bge-bottom-nav-capsule pointer-events-auto relative w-full rounded-full border p-1.5 shadow-2xl grid grid-cols-3 items-stretch gap-1 ${
@@ -13375,6 +15439,8 @@ export default function App() {
  </div>
  ) : activeView === 'menu' ? (
  renderMenuPage()
+ ) : activeView === 'subject' && activeSubject ? (
+ renderSubjectPage()
  ) : (
  <div
  key={`view-semester-${selectedSemester}`}
@@ -13577,11 +15643,7 @@ export default function App() {
           <button
            data-no-glass="true"
            type="button"
-           onClick={() => {
-            setActiveSubjectId(item.subjectId);
-            setDetailTab('attendance');
-            setAttendanceSubTab(isLec ? 'lecture' : 'practice');
-           }}
+           onClick={() => openSubjectPage(item.subjectId, 'attendance', isLec ? 'lecture' : 'practice')}
            title="Tantárgy jelenlét fül megnyitása"
            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
           >
@@ -13664,13 +15726,12 @@ export default function App() {
           data-no-glass="true"
           type="button"
           onClick={() => {
-           if (item.kind === 'joker_zh') {
-            handleOpenJokerModal();
-           } else {
-            setActiveSubjectId(item.subjectId);
-            setDetailTab('points');
-           }
-          }}
+             if (item.kind === 'joker_zh') {
+              handleOpenJokerModal();
+             } else {
+              openSubjectPage(item.subjectId, 'points');
+             }
+            }}
           title={item.kind === 'joker_zh' ? 'Joker ZH ablak megnyitása' : 'Tantárgy részleteinek megnyitása'}
           className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
          >
@@ -13883,11 +15944,7 @@ export default function App() {
  data-no-glass="ghost"
  key={`prac_${row.id}`}
  type="button"
- onClick={() => {
- setActiveSubjectId(row.id);
- setDetailTab('attendance');
- setAttendanceSubTab('practice');
- }}
+ onClick={() => openSubjectPage(row.id, 'attendance', 'practice')}
  title={`${row.name} — Gyakorlati jelenlét megnyitása`}
  className={`w-full text-left px-2 py-1 rounded-lg transition cursor-pointer ${
  darkMode ? 'hover:bg-slate-800/80' : 'hover:bg-slate-50'
@@ -14011,11 +16068,7 @@ export default function App() {
  data-no-glass="ghost"
  key={`lec_${row.id}`}
  type="button"
- onClick={() => {
- setActiveSubjectId(row.id);
- setDetailTab('attendance');
- setAttendanceSubTab('lecture');
- }}
+ onClick={() => openSubjectPage(row.id, 'attendance', 'lecture')}
  title={`${row.name} — Előadás jelenlét megnyitása`}
  className={`w-full text-left px-2 py-1 rounded-lg transition cursor-pointer ${
  darkMode ? 'hover:bg-slate-800/80' : 'hover:bg-slate-50'
@@ -14108,10 +16161,7 @@ export default function App() {
  {semesterZhSummary.rows.map((sRow) => (
  <React.Fragment key={`zh_grp_${sRow.id}`}>
  <tr
- onClick={() => {
- setActiveSubjectId(sRow.id);
- setDetailTab('points');
- }}
+ onClick={() => openSubjectPage(sRow.id, 'points')}
  title={`${sRow.name} — Részletek megnyitása`}
  className={`cursor-pointer transition-colors duration-150 ${
  darkMode ? 'bg-slate-800/45 hover:bg-slate-800/80' : 'bg-slate-50/90 hover:bg-amber-50/60'
@@ -14130,10 +16180,7 @@ export default function App() {
  {sRow.items.map((zhItem) => (
  <tr
  key={zhItem.id}
- onClick={() => {
- setActiveSubjectId(sRow.id);
- setDetailTab('points');
- }}
+ onClick={() => openSubjectPage(sRow.id, 'points')}
  className={`cursor-pointer transition-colors duration-150 ${
  darkMode ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'
  }`}
@@ -14340,7 +16387,7 @@ export default function App() {
  return (
  <div
  key={subj.id}
- onClick={() => { setActiveSubjectId(subj.id); setDetailTab('points'); }}
+ onClick={() => openSubjectPage(subj.id, 'points')}
  className={`min-w-0 rounded-2xl border p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
  >
  <div className="flex items-start justify-between gap-2.5">
@@ -14448,7 +16495,7 @@ export default function App() {
  return (
  <div
  key={subj.id}
- onClick={() => { setActiveSubjectId(subj.id); setDetailTab('points'); }}
+ onClick={() => openSubjectPage(subj.id, 'points')}
  className={`min-w-0 rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
  >
  <div>
@@ -18560,1956 +20607,6 @@ export default function App() {
  </div>
  </div>
  )}
- </AnimatedPresence>
-
- {/* TANTÁRGY RÉSZLETEK MODAL */}
- <AnimatedPresence show={Boolean(activeSubject)} variant="modal" duration={240}>
- {activeSubject && (() => {
- const st = subjectStatsMap[activeSubject.id] || calcStats(activeSubject);
- const itemSortCfg = activeSubject.assessmentSortConfig || {};
- const zhItems = sortCollectorItems(
- (activeSubject.assessments || []).filter(a => a.category === 'ZH'),
- itemSortCfg['ZH'],
- getEffectiveScore
- );
-
- const renderCollectorSortMenu = (collectorKey, collectorTitle, currentItems) => {
- if (!currentItems || currentItems.length === 0) return null;
- const currentMode = itemSortCfg[collectorKey]?.mode || 'custom';
- const isOpen = openItemSortMenuKey === collectorKey;
- const compactModeLabels = {
- az: 'A → Z',
- za: 'Z → A',
- points_desc: 'Pont ↓',
- points_asc: 'Pont ↑',
- custom: 'Egyéni'
- };
-
- const portalHost = typeof document !== 'undefined' ? document.querySelector('.bge-fluid-app') : null;
-
- return (
- <div data-item-sort-menu="true" className={`relative ${isOpen ? 'z-50' : 'z-20'}`}>
- <button
- type="button"
- onClick={(e) => {
- if (openItemSortMenuKey === collectorKey) {
- setOpenItemSortMenuKey(null);
- setOpenItemSortMenuPos(null);
- return;
- }
- const btnRect = e.currentTarget.getBoundingClientRect();
- const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
- const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
- const menuW = Math.min(240, vw - 32);
- const estMenuH = 248;
- let left = btnRect.left;
- if (left + menuW > vw - 12) {
- left = Math.max(12, btnRect.right - menuW);
- }
- left = Math.max(12, left);
- const openUpward = btnRect.bottom + 6 + estMenuH > vh - 12 && btnRect.top - 6 - estMenuH >= 12;
- setOpenItemSortMenuAlign(left + menuW >= btnRect.right - 2 ? 'right' : 'left');
- setOpenItemSortMenuPos({
- left,
- top: openUpward ? undefined : btnRect.bottom + 6,
- bottom: openUpward ? vh - btnRect.top + 6 : undefined
- });
- setOpenItemSortMenuKey(collectorKey);
- }}
- aria-expanded={isOpen}
- title={`Tételek rendezése (${collectorTitle})`}
- className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border flex items-center gap-1 transition cursor-pointer shrink-0 ${
- darkMode
- ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
- : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-2xs'
- }`}
- >
- <ArrowUpDown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
- <span className="hidden sm:inline">Rendezés:</span>
- <span className="text-amber-500">{compactModeLabels[currentMode] || 'Egyéni'}</span>
- <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
- </button>
-
- {isOpen && openItemSortMenuPos && portalHost && createPortal(
- <div
- data-item-sort-menu="true"
- onClick={(e) => e.stopPropagation()}
- style={{
- position: 'fixed',
- left: `${openItemSortMenuPos.left}px`,
- ...(openItemSortMenuPos.top !== undefined ? { top: `${openItemSortMenuPos.top}px` } : {}),
- ...(openItemSortMenuPos.bottom !== undefined ? { bottom: `${openItemSortMenuPos.bottom}px` } : {}),
- zIndex: 90
- }}
- className={`bge-frosted-dropdown bge-fluid-reveal w-60 max-w-[calc(100vw-2rem)] rounded-2xl border shadow-2xl p-2 space-y-1 ${
- darkMode
- ? 'bg-slate-900/82 border-white/15 text-slate-100 backdrop-blur-2xl'
- : 'bg-white/84 border-white/80 text-slate-800 backdrop-blur-2xl'
- }`}
- >
- {[
- { id: 'az', label: 'A → Z (ABC sorrend)' },
- { id: 'za', label: 'Z → A (fordított ABC)' },
- { id: 'points_desc', label: 'Pontszám (csökkenő)' },
- { id: 'points_asc', label: 'Pontszám (növekvő)' }
- ].map(opt => {
- const active = currentMode === opt.id;
- return (
- <button
- data-no-glass="ghost"
- key={opt.id}
- type="button"
- onClick={() => handleSelectItemSortMode(activeSubject, collectorKey, opt.id)}
- className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 text-left transition cursor-pointer ${
- active
- ? 'bg-amber-400 text-slate-950'
- : darkMode
- ? 'hover:bg-slate-800 text-slate-200'
- : 'hover:bg-slate-100 text-slate-700'
- }`}
- >
- <span>{opt.label}</span>
- {active && <Check className="w-3.5 h-3.5 shrink-0" />}
- </button>
- );
- })}
-
- <div className={`my-1 border-t ${darkMode ? 'border-slate-800' : 'border-slate-200'}`} />
-
- <button
- data-no-glass="ghost"
- type="button"
- onClick={() => handleOpenItemCustomSortModal(activeSubject, collectorKey, collectorTitle, currentItems)}
- className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 text-left transition cursor-pointer ${
- currentMode === 'custom'
- ? 'bg-amber-400 text-slate-950'
- : darkMode
- ? 'hover:bg-slate-800 text-amber-400'
- : 'hover:bg-amber-50 text-slate-900'
- }`}
- >
- <span className="flex items-center gap-1.5">
- <GripVertical className="w-3.5 h-3.5" />
- Egyéni sorrend beállítása...
- </span>
- {currentMode === 'custom' && <Check className="w-3.5 h-3.5 shrink-0" />}
- </button>
- </div>,
- portalHost
- )}
- </div>
- );
- };
- const customBuckets = activeSubject.customBuckets || [];
- const sessions = createDefaultSessions(
- activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
- activeSubject.attendanceSessions || []
- );
- const lectureSessions = st.hasLectures
- ? createDefaultSessions(
- activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
- activeSubject.lectureAttendanceSessions || []
- )
- : [];
- const alreadyPublished = templates.some(t => t.id === activeSubject.id);
- const isElective = (activeSubject.courseType || 'mandatory') === 'elective';
-
- const zhSummaryPct = formatPct(st.zhElert, st.zhMax);
- const pluszSummaryPct = formatPct(st.pluszElert, BONUS_POINTS_CAP);
- const egyebSummaryPct = formatPct(st.egyebElert, st.egyebMax);
- const osszSummaryPct = formatPct(st.osszElert, st.osszMax);
-
- const renderAutoFillPromptBanner = ({ promptKey, signature, title, subtitle, sampleText, accent = 'amber', onAccept }) => {
-  if (!signature || dismissedAutoFillSigs[promptKey] === signature) return null;
-
-  const toneClasses = accent === 'sky'
-   ? darkMode
-    ? 'bg-sky-950/90 border-sky-400/70 text-sky-100 shadow-sky-950/50'
-    : 'bg-sky-50/95 border-sky-400 text-sky-950 shadow-sky-900/10'
-   : accent === 'emerald'
-   ? darkMode
-    ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100 shadow-emerald-950/50'
-    : 'bg-emerald-50/95 border-emerald-400 text-emerald-950 shadow-emerald-900/10'
-   : darkMode
-    ? 'bg-slate-900/95 border-amber-400/80 text-amber-100 shadow-black/50'
-    : 'bg-amber-50/95 border-amber-400 text-slate-900 shadow-amber-900/10';
-
-  const iconBg = accent === 'sky'
-   ? 'bg-sky-500 text-white'
-   : accent === 'emerald'
-   ? 'bg-emerald-500 text-white'
-   : 'bg-amber-400 text-slate-950';
-
-  const yesBtn = accent === 'sky'
-   ? 'bg-sky-500 hover:bg-sky-400 text-white'
-   : accent === 'emerald'
-   ? 'bg-emerald-500 hover:bg-emerald-400 text-white'
-   : 'bg-amber-400 hover:bg-amber-300 text-slate-950';
-
-  return (
-   <div
-    role="region"
-    aria-label="Automatikus kitöltés javaslat"
-    className={`bge-fluid-reveal rounded-2xl border-2 p-3 sm:p-3.5 shadow-lg backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${toneClasses}`}
-   >
-    <div className="flex items-start gap-2.5 min-w-0">
-     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${iconBg}`}>
-      <Sparkles className="w-4 h-4" />
-     </div>
-     <div className="min-w-0 space-y-0.5">
-      <p className="text-xs sm:text-sm font-extrabold leading-snug">
-       {title}
-      </p>
-      <p className={`text-[11px] leading-snug ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-       {subtitle}
-      </p>
-      {sampleText && (
-       <p className={`text-[10px] font-mono truncate pt-0.5 ${darkMode ? 'text-amber-300/90' : 'text-slate-700'}`}>
-        {sampleText}
-       </p>
-      )}
-     </div>
-    </div>
-
-    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-     <button
-      type="button"
-      onClick={() => {
-       setDismissedAutoFillSigs(prev => ({ ...prev, [promptKey]: signature }));
-       onAccept();
-      }}
-      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 shadow-sm transition cursor-pointer ${yesBtn}`}
-     >
-      <Check className="w-3.5 h-3.5" />
-      <span>Igen</span>
-     </button>
-     <button
-      type="button"
-      onClick={() => setDismissedAutoFillSigs(prev => ({ ...prev, [promptKey]: signature }))}
-      className={`px-3 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
-       darkMode
-        ? 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
-        : 'bg-white/90 hover:bg-slate-100 text-slate-700 border-slate-300'
-      }`}
-     >
-      <X className="w-3.5 h-3.5" />
-      <span>Nem</span>
-     </button>
-    </div>
-   </div>
-  );
- };
-
- const renderItemRow = (item, capMeta = null, rowIdx = 0) => {
- const eff = getEffectiveScore(item);
- const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
- const hasMax = item.max !== null && item.max !== undefined && item.max !== '' && Number(item.max) > 0;
- const bonusVal = (!st.isExamCourse && item.category === 'ZH' && item.bonusPoints !== null && item.bonusPoints !== undefined && item.bonusPoints !== '' && !isNaN(item.bonusPoints))
- ? Number(item.bonusPoints)
- : 0;
- const totalItemScore = hasScore ? Number(eff) + bonusVal : null;
- const itemPct = hasMax ? formatPct(totalItemScore, item.max) : null;
- const isRewrittenExamAttempt = Boolean(st.isExamCourse && (rowIdx > 0 || item.isRewrittenExamAttempt));
- const isDimmed = Boolean(capMeta?.isExceedingCap || isRewrittenExamAttempt);
- const isPartial = capMeta?.isPartialCap;
- const showRewriteExamCourseBtn = Boolean(
- st.isExamCourse &&
- rowIdx === 0 &&
- !isRewrittenExamAttempt &&
- st.canRewriteExamCourse
- );
- const showUndoRewriteExamCourseBtn = Boolean(
- st.isExamCourse &&
- rowIdx === 0 &&
- !isRewrittenExamAttempt &&
- st.canUndoExamCourseRewrite
- );
-
- let rowBorderBg = '';
- if (isDimmed) {
- rowBorderBg = darkMode ? 'border-slate-800/80 bg-slate-900/40' : 'border-slate-200 bg-slate-100/80';
- } else if (item.isJokerRewritten) {
- rowBorderBg = darkMode ? 'border-violet-500/60 bg-violet-950/25' : 'border-violet-300 bg-violet-50/40';
- } else if (!hasScore) {
- rowBorderBg = darkMode ? 'border-dashed border-amber-500/40 bg-amber-500/5' : 'border-dashed border-amber-300 bg-amber-50/40';
- } else {
- rowBorderBg = darkMode ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200 bg-white';
- }
-
- return (
- <div
- key={item.id}
- className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-3 rounded-xl border transition ${rowBorderBg}`}
- >
- <div className={`min-w-0 flex-1 transition-opacity ${
- (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
- }`}>
- <div className="flex items-center gap-1.5 flex-wrap">
- <p className={`text-sm font-semibold break-words ${isDimmed ? textMuted : textStrong}`}>
- {item.title}
- </p>
- {bonusVal > 0 && (
- <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
- }`}>
- +{formatHu(bonusVal)} p többletpont
- </span>
- )}
- {isRewrittenExamAttempt ? (
- <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
- }`}>
- Korábbi sikertelen vizsga (újraírva)
- </span>
- ) : isDimmed && capMeta ? (
- <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
- }`}>
- Nem beszámítható ({formatHu(capMeta.cap)} p limit)
- </span>
- ) : null}
- {isPartial && (
- <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-amber-100 text-amber-800'
- }`}>
- Csak +{formatHu(capMeta.countedPts)} p beszámítható ({formatHu(capMeta.cap)} p limit)
- </span>
- )}
- </div>
- {(item.date || item.time) && (
- <p className={`text-xs mt-1 flex items-center gap-1.5 flex-wrap ${textMuted}`}>
- {item.date && <span>{item.date}</span>}
- {item.time && (
- <span className="inline-flex items-center gap-1 font-semibold text-amber-500">
- {item.date ? '• ' : ''}<Clock className="w-3 h-3 shrink-0" /> {item.time}
- </span>
- )}
- </p>
- )}
-
- {item.isJokerRewritten && (
- <div className={`mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold ${
- darkMode
- ? 'bg-violet-600/25 text-violet-200 border-violet-500/50'
- : 'bg-violet-100 text-violet-900 border-violet-300'
- }`}>
- <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-600 text-white text-[10px] font-extrabold">
- <JokerIcon className="w-3 h-3" /> JOKER ZH
- </span>
- <span>
- Ez a ZH Joker ZH-val újra lett írva • Eredeti eredmény:{' '}
- <strong>
- {item.jokerOriginalAchieved !== null && item.jokerOriginalAchieved !== undefined
- ? `${formatHu(item.jokerOriginalAchieved)} p`
- : 'nincs rögzítve'}
- </strong>
- </span>
- <button
- data-no-glass="true"
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleRevertJokerZh(activeSubject, item.id);
- }}
- title="Joker ZH visszavonása"
- className={`ml-1 underline font-bold hover:opacity-80 cursor-pointer ${
- darkMode ? 'text-violet-300' : 'text-violet-700'
- }`}
- >
- Visszavonás
- </button>
- </div>
- )}
- </div>
-
- <div className={`flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-2 shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 ${darkMode ? 'border-slate-700/60' : 'border-slate-200/80'}`}>
- <div className={`flex items-center gap-2 transition-opacity ${
- (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
- }`}>
- <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
- darkMode
- ? 'bg-slate-900/80 border-slate-700 text-white'
- : 'bg-slate-50 border-slate-200 text-slate-900'
- }`}>
- {hasScore ? formatHu(eff) : '?'}
- <span className={`font-medium text-xs ${textMuted}`}>
- {hasMax ? ` / ${formatHu(item.max)} p` : ' p'}
- </span>
- </span>
-
- <span
- className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
- isDimmed
- ? darkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-500'
- : itemPct !== null
- ? itemPct >= 50
- ? darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
- : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-800'
- : darkMode ? 'bg-slate-800/70 text-slate-500' : 'bg-slate-100 text-slate-400'
- }`}
- >
- {itemPct !== null ? `${formatHu(itemPct)}%` : '—'}
- </span>
- </div>
-
- <div className="flex items-center gap-2 ml-auto sm:ml-0">
- {showRewriteExamCourseBtn && (
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleRewriteExam(activeSubject);
- }}
- title={`Vizsga újraírása (${st.examAttemptCount + 1}. / 3 alkalom)`}
- className="px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
- >
- <RotateCcw className="w-3.5 h-3.5 shrink-0" />
- <span>Újraírom</span>
- </button>
- )}
- {showUndoRewriteExamCourseBtn && (
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleUndoRewriteExam(activeSubject);
- }}
- title="Vizsga újraírásának visszavonása"
- className={`px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
- darkMode
- ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
- : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
- }`}
- >
- <X className="w-3.5 h-3.5 text-rose-500 shrink-0" />
- <span>Újraírás visszavonása</span>
- </button>
- )}
- {!isRewrittenExamAttempt && (
- <button
- type="button"
- onClick={() => setItemModal({
- id: item.id,
- category: item.category,
- bucketId: item.bucketId || '',
- title: item.title,
- date: item.date || '',
- time: item.time || '',
- max: item.max ?? '',
- achieved: eff ?? '',
- bonusPoints: item.bonusPoints ?? '',
- confirmDelete: false
- })}
- title={st.isExamCourse ? 'Vizsgapontszám és időpont szerkesztése' : 'Tétel szerkesztése / törlése'}
- className={`px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-lg border transition cursor-pointer inline-flex items-center justify-center gap-1.5 min-w-[4.5rem] ${
- darkMode
- ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:border-amber-400/50'
- : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50 hover:border-amber-300'
- }`}
- >
- <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
- {!st.isExamCourse && (
- <>
- <span className={`text-xs font-extrabold select-none ${textMuted}`}>/</span>
- <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-rose-500 shrink-0" />
- </>
- )}
- </button>
- )}
- </div>
- </div>
- </div>
- );
- };
-
- const isActiveSubjectTopModal = !itemModal && !bucketModal && !isSubjectModalOpen;
-
- return (
- <div
- data-top-modal={isActiveSubjectTopModal ? 'true' : undefined}
- onClick={() => setActiveSubjectId(null)}
- className={`fixed inset-0 ${modalBackdrop} z-40 flex items-center justify-center p-2 sm:p-4 overscroll-none`}
- >
- <div
- onClick={(e) => e.stopPropagation()}
- className={`rounded-2xl max-w-3xl w-full max-h-[94dvh] sm:max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border ${modalCard}`}
- >
- <div className={`px-4 sm:px-6 py-3 sm:py-4 shrink-0 space-y-2.5 ${modalHeader}`}>
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0 flex-1">
- <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
- <h2 className="font-bold text-base sm:text-lg leading-snug">{activeSubject.name}</h2>
- {st.progressLabel && (
- <span className={`px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded-full whitespace-nowrap ${
- st.isFailed
- ? 'bg-rose-500 text-white'
- : 'bg-amber-400 text-slate-950'
- }`}>
- {st.progressLabel}
- </span>
- )}
- <button
- type="button"
- onClick={() => handleToggleCourseType(activeSubject)}
- title="Kattints a besorolás váltásához (Kötelező / Szabadon választott)"
- className={`px-2 py-0.5 text-[11px] font-bold rounded-full border transition cursor-pointer ${
- isElective
- ? darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/30'
- : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 hover:bg-emerald-500/25'
- : darkMode
- ? 'bg-sky-500/20 text-sky-300 border-sky-400/40 hover:bg-sky-500/30'
- : 'bg-sky-500/15 text-sky-700 border-sky-500/35 hover:bg-sky-500/25'
- }`}
- >
- {isElective ? 'Szabadon választott' : 'Kötelező'}
- </button>
- {st.isExamCourse && (
- <span className={`px-2 py-0.5 text-[11px] font-bold rounded-full border ${
- darkMode
- ? 'bg-violet-500/25 text-violet-200 border-violet-400/40'
- : 'bg-violet-500/15 text-violet-700 border-violet-400/40'
- }`}>
- Vizsgakurzus
- </span>
- )}
- </div>
- <p className={`text-[11px] sm:text-xs mt-1 leading-snug ${modalHeaderSubtext}`}>
- {st.disablePointCalc
- ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Pontszámítás kikapcsolva`
- : st.isExamCourse
- ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Vizsgakurzus (2-es határ: 59,5 p)`
- : `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Aláírás: ${formatHu(activeSubject.alairasMin)} p | ZH min: ${formatHu(activeSubject.megajanlottMinZH)} p | Megajánlott: ${formatHu(activeSubject.megajanlottMin)} p`}
- </p>
- </div>
-
- <button
-  data-no-glass="true"
- onClick={() => setActiveSubjectId(null)}
- className={`p-2 cursor-pointer shrink-0 -mr-1 -mt-1 ${modalCloseBtn}`}
- >
- <X className="w-5 h-5" />
- </button>
- </div>
-
- <div className={`flex items-center gap-2 pt-1 border-t overflow-x-auto ${darkMode ? 'border-white/10' : 'border-slate-200/80'}`}>
- {isAdmin && (
- <button
- onClick={() => handlePublishTemplate(activeSubject)}
- title="Közzététel a többiek számára sablonként"
- className={`px-3 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
- alreadyPublished
- ? darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
- : 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40 hover:bg-emerald-500/25'
- : 'bg-amber-400 text-slate-950 hover:bg-amber-300'
- }`}
- >
- <UploadCloud className="w-3.5 h-3.5" />
- {alreadyPublished ? 'Sablon frissítése' : 'Közzététel sablonként'}
- </button>
- )}
- <button
- onClick={() => {
- setEditingSubject({
- ...activeSubject,
- courseKind: activeSubject.courseKind || 'regular',
- courseType: activeSubject.courseType || 'mandatory',
- disablePointCalc: Boolean(activeSubject.disablePointCalc),
- isFailed: Boolean(activeSubject.isFailed),
- manualGrade: getEffectiveManualGrade(activeSubject),
- customBuckets: activeSubject.customBuckets || [],
- hasLectures: activeSubject.hasLectures !== false,
- totalClasses: activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
- minAttendanceAlairas: activeSubject.minAttendanceAlairas ?? 0,
- minAttendanceAlairasPct: (activeSubject.minAttendanceAlairasPct !== undefined && activeSubject.minAttendanceAlairasPct !== null && activeSubject.minAttendanceAlairasPct !== '')
- ? activeSubject.minAttendanceAlairasPct
- : deriveAttendancePct(activeSubject.minAttendanceAlairas ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
- minAttendanceMegajanlott: activeSubject.minAttendanceMegajanlott ?? 0,
- minAttendanceMegajanlottPct: (activeSubject.minAttendanceMegajanlottPct !== undefined && activeSubject.minAttendanceMegajanlottPct !== null && activeSubject.minAttendanceMegajanlottPct !== '')
- ? activeSubject.minAttendanceMegajanlottPct
- : deriveAttendancePct(activeSubject.minAttendanceMegajanlott ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
- totalLectures: activeSubject.totalLectures ?? (activeSubject.lectureAttendanceSessions || []).length
- });
- setIsSubjectModalOpen(true);
- }}
- className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0 border transition ${
- darkMode
- ? 'bg-slate-800/75 hover:bg-slate-700 text-white border-white/10'
- : 'bg-white/75 hover:bg-slate-100 text-slate-800 border-slate-300/80'
- }`}
- >
- <Settings className="w-3.5 h-3.5" /> Beállítások
- </button>
- <button
- onClick={() => handleDeleteSubject(activeSubject.id)}
- className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0 ml-auto border transition ${
- darkMode
- ? 'bg-rose-500/20 text-rose-300 border-rose-500/30 hover:bg-rose-500/30'
- : 'bg-rose-500/12 text-rose-600 border-rose-300/70 hover:bg-rose-500/20'
- }`}
- >
- <Trash2 className="w-3.5 h-3.5" /> Törlés
- </button>
- </div>
- </div>
-
- {!st.isExamCourse && !st.disablePointCalc && (
- <div className={`flex border-b px-3 sm:px-6 shrink-0 bg-transparent ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
- <button
- type="button"
- data-no-glass="true"
- onClick={() => {
- setDetailTab('points');
- if (detailModalBodyRef.current) {
- detailModalBodyRef.current.scrollTop = 0;
- }
- }}
- className={`bg-transparent py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
- detailTab === 'points'
- ? 'border-amber-400 text-amber-500'
- : `border-transparent ${textMuted}`
- }`}
- >
- Pontszámok és ZH-k
- </button>
- <button
- type="button"
- data-no-glass="true"
- onClick={() => {
- setDetailTab('attendance');
- if (detailModalBodyRef.current) {
- detailModalBodyRef.current.scrollTop = 0;
- }
- }}
- className={`bg-transparent py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer flex items-center gap-2 ${
- detailTab === 'attendance'
- ? 'border-amber-400 text-amber-500'
- : `border-transparent ${textMuted}`
- }`}
- >
- <span>Jelenlét</span>
- {st.totalClasses > 0 && (
- <span title="Gyakorlati jelenlét" className={`text-xs px-2 py-0.5 rounded-full ${
- !st.attendanceAlairasPossible
- ? 'bg-rose-500/20 text-rose-400'
- : 'bg-emerald-500/20 text-emerald-500'
- }`}>
- Gyak: {st.presentCount}/{st.totalClasses}
- </span>
- )}
- {st.totalLectures > 0 && (
- <span title="Előadás jelenlét" className="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-400">
- Ea: {st.lecturePresentCount}/{st.totalLectures}
- </span>
- )}
- </button>
- </div>
- )}
-
- <div
- ref={detailModalBodyRef}
- style={{ overflowAnchor: 'none' }}
- className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 min-h-0"
- >
- <div
- key={`detail-${activeSubject?.id || 'none'}-${detailTab}-${attendanceSubTab}`}
- className="bge-step-enter space-y-5 sm:space-y-6"
- >
- {st.disablePointCalc ? (
- <div className="space-y-4">
- <div className={`p-5 rounded-2xl border-2 text-center space-y-3 ${
- st.isFailed
- ? darkMode
- ? 'bg-rose-950/35 border-rose-500/60'
- : 'bg-rose-50 border-rose-300'
- : st.projectedGrade
- ? darkMode
- ? 'bg-emerald-950/25 border-emerald-500/50'
- : 'bg-emerald-50/80 border-emerald-300'
- : bgSubCard
- }`}>
- <p className={`text-xs font-bold uppercase tracking-wider ${textMuted}`}>
- Pontszámítás kikapcsolva • Közvetlen jegy alapú tárgy
- </p>
-
- {st.isFailed ? (
- <div>
- <span className="text-4xl sm:text-5xl font-black text-rose-500">
- 1
- </span>
- <p className="text-sm sm:text-base font-extrabold text-rose-500 mt-1">
- Megbuktam☹️
- </p>
- </div>
- ) : st.projectedGrade ? (
- <div>
- <span className="text-4xl sm:text-5xl font-black text-emerald-500">
- {st.projectedGrade}
- </span>
- <p className={`text-xs mt-1 ${textMuted}`}>
- {st.isSimulatedGrade ? 'Szimulált megajánlott / végleges jegy' : 'Beállított megajánlott / végleges jegy'}
- </p>
- </div>
- ) : (
- <p className={`text-base font-bold ${textMuted}`}>
- Még nincs beállítva jegy
- </p>
- )}
-
- <div className="pt-2">
- <button
- type="button"
- onClick={() => {
- setEditingSubject({
- ...activeSubject,
- courseKind: activeSubject.courseKind || 'regular',
- courseType: activeSubject.courseType || 'mandatory',
- disablePointCalc: Boolean(activeSubject.disablePointCalc),
- isFailed: Boolean(activeSubject.isFailed),
- manualGrade: getEffectiveManualGrade(activeSubject),
- customBuckets: activeSubject.customBuckets || [],
- hasLectures: activeSubject.hasLectures !== false,
- totalClasses: activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
- minAttendanceAlairas: activeSubject.minAttendanceAlairas ?? 0,
- minAttendanceAlairasPct: (activeSubject.minAttendanceAlairasPct !== undefined && activeSubject.minAttendanceAlairasPct !== null && activeSubject.minAttendanceAlairasPct !== '')
- ? activeSubject.minAttendanceAlairasPct
- : deriveAttendancePct(activeSubject.minAttendanceAlairas ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
- minAttendanceMegajanlott: activeSubject.minAttendanceMegajanlott ?? 0,
- minAttendanceMegajanlottPct: (activeSubject.minAttendanceMegajanlottPct !== undefined && activeSubject.minAttendanceMegajanlottPct !== null && activeSubject.minAttendanceMegajanlottPct !== '')
- ? activeSubject.minAttendanceMegajanlottPct
- : deriveAttendancePct(activeSubject.minAttendanceMegajanlott ?? 0, activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length),
- totalLectures: activeSubject.totalLectures ?? (activeSubject.lectureAttendanceSessions || []).length
- });
- setIsSubjectModalOpen(true);
- }}
- className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center gap-1.5 transition cursor-pointer"
- >
- <Pencil className="w-3.5 h-3.5" /> Jegy beállítása / módosítása
- </button>
- </div>
- </div>
- </div>
- ) : st.isExamCourse ? (
- <>
- <div className="grid grid-cols-1 gap-3 text-center">
- <div className={`p-4 rounded-xl border-2 ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
- <div className="flex items-center justify-center gap-2 flex-wrap">
- <p className={`text-xs font-semibold uppercase ${textMuted}`}>Vizsgakurzus összpontszám</p>
- <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
- darkMode ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40' : 'bg-violet-100 text-violet-800 border border-violet-300'
- }`}>
- {Math.max(1, (activeSubject.assessments || []).filter(a => a.category === 'ZH').length)}. / 3 vizsgaalkalom
- </span>
- </div>
- <p className={`text-2xl font-extrabold mt-1 ${textStrong}`}>
- {st.hasExamScore ? formatHu(st.osszElert) : '?'}
- <span className={`text-sm font-normal ${textMuted}`}> / 100 p</span>
- </p>
- {osszSummaryPct !== null && st.hasExamScore && (
- <p className="text-xs font-bold text-amber-500 mt-1">{formatHu(osszSummaryPct)}%</p>
- )}
- </div>
- </div>
-
- <div>
- <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
- <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Vizsgaeredmény</h3>
- <span className={`text-xs ${textMuted}`}>2-es határ: 59,5 pont • Max: 100 pont • Max. 3 alkalom</span>
- </div>
-
- {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length === 0 ? (
- <div className={`p-4 rounded-xl border text-center space-y-2 ${bgSubCard}`}>
- <p className={`text-xs ${textMuted}`}>Még nincs rögzített vizsga tétel ehhez a kurzushoz.</p>
- <button
- type="button"
- onClick={() => setItemModal({
- id: `exam_${Date.now()}`,
- category: 'ZH',
- bucketId: '',
- title: 'Vizsga',
- date: '',
- time: '',
- max: 100,
- achieved: '',
- bonusPoints: ''
- })}
- className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center gap-1.5 cursor-pointer"
- >
- <Plus className="w-3.5 h-3.5" /> Vizsga tétel létrehozása
- </button>
- </div>
- ) : (
- <div className="space-y-2.5">
- {(activeSubject.assessments || []).filter(a => a.category === 'ZH').map((item, idx) => renderItemRow(item, null, idx))}
- {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length >= 3 && st.hasExamScore && st.osszElert < 59.5 && (
- <p className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
- darkMode ? 'bg-rose-950/35 border-rose-500/40 text-rose-300' : 'bg-rose-50 border-rose-300 text-rose-800'
- }`}>
- Elérted a BGE vizsgaszabályzat szerinti maximum 3 vizsgalehetőséget ebben a félévben, így ez a vizsga már nem írható újra.
- </p>
- )}
- </div>
- )}
- </div>
- </>
- ) : detailTab === 'points' ? (
- <>
- <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>ZH összpont</p>
- <p className={`text-base sm:text-lg font-bold ${textStrong}`}>
- {formatHu(st.zhElert)}{st.zhMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
- </p>
- {zhSummaryPct !== null && (
- <p className="text-[11px] font-semibold text-amber-500 mt-0.5">{formatHu(zhSummaryPct)}%</p>
- )}
- </div>
-
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>Pluszpont (max {BONUS_POINTS_CAP})</p>
- <p className="text-base sm:text-lg font-bold text-emerald-500">
- +{formatHu(st.pluszElert)} <span className={`text-xs font-normal ${textMuted}`}>/ {BONUS_POINTS_CAP}</span>
- </p>
- {st.rawPluszElert > BONUS_POINTS_CAP && (
- <p className="text-[10px] font-semibold text-amber-500 mt-0.5">
- (Nyers: +{formatHu(st.rawPluszElert)} p)
- </p>
- )}
- {pluszSummaryPct !== null && (
- <p className="text-[11px] font-semibold text-emerald-500 mt-0.5">{formatHu(pluszSummaryPct)}%</p>
- )}
- </div>
-
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>Egyéb gyűjtők</p>
- <p className="text-base sm:text-lg font-bold text-sky-500">
- +{formatHu(st.egyebElert)}{st.egyebMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.egyebMax)}</span>}
- </p>
- {egyebSummaryPct !== null && (
- <p className="text-[11px] font-semibold text-sky-500 mt-0.5">{formatHu(egyebSummaryPct)}%</p>
- )}
- </div>
-
- <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>
- {st.needsAutoExam ? 'Vizsgapontszám' : 'Összesen'}
- </p>
- <p className={`text-base sm:text-lg font-extrabold ${textStrong}`}>
- {st.needsAutoExam && !st.hasAutoExamScore ? '?' : formatHu(st.osszElert)}
- {st.osszMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.osszMax)}</span>}
- </p>
- {osszSummaryPct !== null && !(st.needsAutoExam && !st.hasAutoExamScore) && (
- <p className="text-[11px] font-bold text-amber-500 mt-0.5">{formatHu(osszSummaryPct)}%</p>
- )}
- {!st.isFailed && !st.isGradeOnlyCard && st.megajanlottMin > 0 && !(st.needsAutoExam && !st.hasAutoExamScore) && (
- <p className={`text-[10px] leading-tight mt-1 font-semibold ${
- st.megajanlottTeljesul ? 'text-emerald-500' : textMuted
- }`}>
- {st.needsAutoExam
- ? (st.megajanlottTeljesul
- ? `Vizsgajegy (${st.projectedGrade}) megvan`
- : `Vizsgajegyhez még ${formatHu(st.megajanlottHianyzik)} p kell`)
- : (st.megajanlottTeljesul
- ? `Megajánlott (${st.projectedGrade}) megvan`
- : st.megajanlottEffectiveHianyzik > 0
- ? `Megajánlotthoz még ${formatHu(st.megajanlottEffectiveHianyzik)} p kell`
- : 'Megajánlott feltételek folyamatban')}
- </p>
- )}
- </div>
- </div>
-
- {st.hasPendingJokerForSubject && (
- <div className={`p-4 rounded-2xl border-2 space-y-2 ${
- darkMode
- ? 'bg-violet-950/40 border-violet-500/70 text-violet-100'
- : 'bg-violet-50 border-violet-300 text-violet-950'
- }`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className="flex items-center gap-2">
- <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-violet-600 text-white">
- <JokerIcon className="w-3.5 h-3.5" /> JOKER ZH VÁRAKOZIK
- </span>
- <span className="text-xs sm:text-sm font-extrabold">
- {st.pendingJokerZhTitle} eredményre vár
- </span>
- {(pendingJokerInfo?.date || pendingJokerInfo?.time) && (
- <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-600/25 text-violet-300 border border-violet-500/40">
- <Clock className="w-3 h-3 shrink-0" />
- {pendingJokerInfo.date || ''}{pendingJokerInfo.date && pendingJokerInfo.time ? ' • ' : ''}{pendingJokerInfo.time || ''}
- </span>
- )}
- </div>
- <button
- type="button"
- onClick={() => {
- setActiveSubjectId(null);
- handleOpenJokerModal();
- }}
- className="px-3 py-1 rounded-lg text-xs font-extrabold bg-violet-600 hover:bg-violet-500 text-white transition cursor-pointer"
- >
- Joker ZH pontszám beírása
- </button>
- </div>
- <p className={`text-xs leading-relaxed ${
- darkMode ? 'text-violet-200/90' : 'text-violet-900'
- }`}>
- A(z) <strong>{st.pendingJokerZhTitle}</strong> ki van választva Joker ZH újraírásra, ezért a tárgy addig várakozó állapotban marad és nem kerül automatikusan bukott vagy vizsga módba, amíg a Joker ZH eredményét nem rögzíted (vagy nem törlöd a kijelölést).
- </p>
- </div>
- )}
-
- {st.autoFailedByNoSignature && (
- <div className={`p-4 sm:p-5 rounded-2xl border-2 space-y-2.5 ${
- darkMode
- ? 'bg-rose-950/45 border-rose-500/80 text-rose-100'
- : 'bg-rose-50 border-rose-400 text-rose-950'
- }`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className="flex items-center gap-2">
- <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-rose-600 text-white">
- NINCS ALÁÍRÁS
- </span>
- <span className="text-xs sm:text-sm font-extrabold">
- Vizsgára nem bocsátható • Megbuktam☹️
- </span>
- </div>
- {!st.attendanceAlairasPossible ? (
- <span className="text-xs font-bold text-rose-500">
- Jelenlét: {st.presentCount} / {st.totalClasses} (min. {st.minAttAlairas})
- </span>
- ) : (
- <span className="text-xs font-bold text-rose-500">
- Aláírás határ: {formatHu(activeSubject.alairasMin)} pont
- </span>
- )}
- </div>
-
- <p className={`text-xs sm:text-sm leading-relaxed font-semibold ${
- darkMode ? 'text-rose-200' : 'text-rose-900'
- }`}>
- {!st.attendanceAlairasPossible ? (
- <>
- A gyakorlati hiányzásaid száma meghaladta a megengedettet, ezért <strong>nincs aláírásod</strong>, így <strong>vizsgázni sem mehetsz el</strong> — a tárgyat <strong>újra fel kell venned egy évvel később</strong>.
- </>
- ) : (
- <>
- Minden ZH eredményed rögzítve lett, de sem az 1. ZH-d nem érte el az 50%-ot, sem a félévközi összpontszámod (<strong>{formatHu(st.regularOsszElert)} p</strong>) nem érte el az aláíráshoz szükséges <strong>{formatHu(activeSubject.alairasMin)} pontot</strong>. Mivel <strong>nincs aláírásod</strong>, <strong>vizsgázni sem mehetsz el</strong>, szóval a tárgyat <strong>újra fel kell venned egy évvel később</strong>.
- </>
- )}
- </p>
- </div>
- )}
-
- {st.needsAutoExam && !st.autoFailedByNoSignature && (
- <div className={`p-4 rounded-2xl border-2 space-y-3 ${
- darkMode
- ? 'bg-amber-950/45 border-amber-600/80 text-amber-100'
- : 'bg-amber-100/85 border-amber-600/80 text-amber-950'
- }`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className="flex items-center gap-2 flex-wrap">
- <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-wider bg-amber-700 text-white">
- VIZSGA
- </span>
- <span className="text-xs sm:text-sm font-extrabold">
- Automatikus vizsga mód (Max: 100 p)
- </span>
- <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
- darkMode ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'bg-amber-200 text-amber-950 border border-amber-500/50'
- }`}>
- {st.autoExamAttemptCount}. / 3 alkalom
- </span>
- </div>
- <span className="text-xs font-bold">
- 2-es határ: 59,5 pont
- </span>
- </div>
-
- <p className={`text-xs leading-relaxed ${
- darkMode ? 'text-amber-200/90' : 'text-amber-950/90'
- }`}>
- Minden ZH eredményed rögzítve lett, de a ZH minimum vagy a megajánlott jegy ponthatára nem teljesült (félévközi összpont: <strong>{formatHu(st.regularOsszElert)} p</strong>). Írd be a vizsgán elért pontszámodat (és opcionálisan a dátumot/időpontot) a ceruza ikonra kattintva:
- </p>
-
- <div className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
- darkMode
- ? 'bg-slate-900/85 border-amber-600/60'
- : 'bg-white/95 border-amber-600/60'
- }`}>
- <div>
- <div className="flex items-center gap-2 flex-wrap">
- <p className={`text-sm font-extrabold ${textStrong}`}>
- {st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga (aktuális)` : 'Vizsgaeredmény'}
- </p>
- {(activeSubject.autoExamDate || activeSubject.autoExamTime) && (
- <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
- <Clock className="w-3 h-3 shrink-0" />
- {activeSubject.autoExamDate || ''}{activeSubject.autoExamDate && activeSubject.autoExamTime ? ' • ' : ''}{activeSubject.autoExamTime || ''}
- </span>
- )}
- {st.hasAutoExamScore && st.osszElert >= 59.5 && st.projectedGrade && (
- <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white">
- Vizsgajegy: {st.projectedGrade}
- </span>
- )}
- </div>
- <p className={`text-[11px] ${textMuted}`}>
- 59,5 ponttól 2-es, 69,5-től 3-as, 79,5-től 4-es, 89,5-től 5-ös • 59,5 pont alatt „Megbuktam☹️” (max. 3 vizsgaalkalom)
- </p>
- </div>
-
- <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
- <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
- darkMode
- ? 'bg-slate-800 border-amber-500/60 text-white'
- : 'bg-amber-50 border-amber-500 text-slate-950'
- }`}>
- {st.hasAutoExamScore ? formatHu(st.osszElert) : '?'}
- <span className={`font-medium text-xs ${textMuted}`}> / 100 p</span>
- </span>
-
- <span
- className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
- st.hasAutoExamScore
- ? st.osszElert >= 59.5
- ? 'bg-emerald-500 text-white'
- : 'bg-rose-500 text-white'
- : darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'
- }`}
- >
- {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '—'}
- </span>
-
- {st.canRewriteAutoExam && (
- <button
- type="button"
- onClick={() => handleRewriteExam(activeSubject)}
- title={`Vizsga újraírása (${st.autoExamAttemptCount + 1}. / 3 alkalom)`}
- className="px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer"
- >
- <RotateCcw className="w-3.5 h-3.5 shrink-0" />
- <span>Újraírom</span>
- </button>
- )}
-
- {st.canUndoAutoExamRewrite && (
- <button
- type="button"
- onClick={() => handleUndoRewriteExam(activeSubject)}
- title="Vizsga újraírásának visszavonása"
- className={`px-3 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
- darkMode
- ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
- : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
- }`}
- >
- <X className="w-3.5 h-3.5 text-rose-500 shrink-0" />
- <span>Újraírás visszavonása</span>
- </button>
- )}
-
- <button
- type="button"
- onClick={() => setItemModal({
- id: `auto_exam_${activeSubject.id}`,
- isAutoExam: true,
- category: 'ZH',
- bucketId: '',
- title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
- date: activeSubject.autoExamDate || '',
- time: activeSubject.autoExamTime || '',
- max: 100,
- achieved: st.hasAutoExamScore ? st.osszElert : '',
- bonusPoints: ''
- })}
- title="Vizsgapontszám és időpont szerkesztése"
- className={`p-2 sm:p-1.5 rounded-lg border transition cursor-pointer ${
- darkMode
- ? 'bg-slate-800 border-slate-700 text-amber-400 hover:bg-slate-700'
- : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50 hover:text-amber-600'
- }`}
- >
- <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
- </button>
- </div>
- </div>
-
- {st.autoExamHistory.length > 0 && (
- <div className="space-y-2 pt-1">
- {st.autoExamHistory.map((prevAttempt, idx) => {
- const attemptNum = prevAttempt.attemptNumber || (st.autoExamHistory.length - idx);
- const prevPct = formatPct(prevAttempt.achieved, prevAttempt.max || 100);
- return (
- <div
- key={prevAttempt.id || `prev_auto_exam_${idx}`}
- className={`flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl border opacity-55 grayscale ${
- darkMode
- ? 'bg-slate-900/55 border-slate-700/70'
- : 'bg-white/60 border-slate-300/80'
- }`}
- >
- <div className="min-w-0">
- <div className="flex items-center gap-2 flex-wrap">
- <p className={`text-xs sm:text-sm font-semibold ${textMuted}`}>
- {prevAttempt.title || `${attemptNum}. vizsga`}
- </p>
- <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
- }`}>
- Korábbi sikertelen vizsga (újraírva)
- </span>
- </div>
- {(prevAttempt.date || prevAttempt.time) && (
- <p className={`text-[11px] mt-0.5 flex items-center gap-1 ${textMuted}`}>
- {prevAttempt.date || ''}{prevAttempt.date && prevAttempt.time ? ' • ' : ''}{prevAttempt.time || ''}
- </p>
- )}
- </div>
-
- <div className="flex items-center gap-2 ml-auto">
- <span className={`min-w-[4.5rem] text-right border rounded-lg px-2 py-1 text-xs font-bold ${
- darkMode ? 'bg-slate-900 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
- }`}>
- {formatHu(prevAttempt.achieved)} <span className="font-normal">/ {formatHu(prevAttempt.max || 100)} p</span>
- </span>
- <span className={`min-w-[3.25rem] px-2 text-center text-xs font-bold py-1 rounded-lg ${
- darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600'
- }`}>
- {prevPct !== null ? `${formatHu(prevPct)}%` : '—'}
- </span>
- </div>
- </div>
- );
- })}
- </div>
- )}
-
- {st.autoExamAttemptCount >= 3 && st.hasAutoExamScore && st.osszElert < 59.5 && (
- <p className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
- darkMode ? 'bg-rose-950/40 border-rose-500/45 text-rose-300' : 'bg-rose-50 border-rose-300 text-rose-800'
- }`}>
- Elérted a BGE vizsgaszabályzat szerinti maximum 3 vizsgalehetőséget ebben a félévben, így ez a vizsga már nem írható újra.
- </p>
- )}
- </div>
- )}
-
- <div>
- <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
- <div className={`flex items-center gap-2 flex-wrap ${(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}`}>
- <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>
- ZH-k (Zárthelyi dolgozatok)
- </h3>
- <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
- darkMode ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-amber-100 text-amber-900 border border-amber-300'
- }`}>
- {formatHu(st.zhElert)}{st.zhMax > 0 ? ` / ${formatHu(st.zhMax)} p` : ' p'}
- {zhSummaryPct !== null && ` (${formatHu(zhSummaryPct)}%)`}
- </span>
- {st.megajanlottMinZH > 0 && (
- <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${
- st.megajanlottZHOk
- ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
- : 'bg-emerald-50 text-emerald-800 border-emerald-300'
- : darkMode
- ? 'bg-slate-800/90 text-slate-300 border-slate-700'
- : 'bg-slate-100 text-slate-700 border-slate-300'
- }`}>
- {st.megajanlottZHOk
- ? `ZH min. (${formatHu(st.megajanlottMinZH)} p) megvan`
- : `ZH min.-hoz (${formatHu(st.megajanlottMinZH)} p) még ${formatHu(st.megajanlottZHHianyzik)} p kell`}
- </span>
- )}
- </div>
- <div className="flex items-center gap-1.5 flex-wrap shrink-0">
- {renderCollectorSortMenu('ZH', 'ZH-k (Zárthelyi dolgozatok)', zhItems)}
- <button
- onClick={() => setItemModal({
- category: 'ZH',
- bucketId: '',
- title: getNextZhTitle(activeSubject.assessments),
- date: '',
- time: '',
- max: '',
- achieved: '',
- bonusPoints: ''
- })}
- className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
- darkMode ? 'bg-slate-800 hover:bg-slate-700 text-amber-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
- }`}
- >
- <Plus className="w-3.5 h-3.5" /> ZH hozzáadása
- </button>
- </div>
- </div>
-
- {(() => {
-  const zhProposal = detectAssessmentSeriesProposal(zhItems, 'ZH');
-  if (!zhProposal) return null;
-  return (
-   <div className="mb-2.5">
-    {renderAutoFillPromptBanner({
-     promptKey: `zh_${activeSubject.id}`,
-     signature: zhProposal.signature,
-     title: 'Alkalmazhatja az automatikus kitöltést a ZH-knál?',
-     subtitle: `Felismert minta (${zhProposal.patternSummary}) alapján ${zhProposal.affectedCount} további ZH sor kitölthető.`,
-     sampleText: zhProposal.previewParts.join(' • '),
-     accent: 'amber',
-     onAccept: () => handleApplyDetectedAssessmentAutoFill('ZH-k', zhProposal)
-    })}
-   </div>
-  );
- })()}
-
- {zhItems.length === 0 ? (
- <p className={`text-xs italic ${textMuted}`}>Még nincs rögzített ZH.</p>
- ) : (
- <div className="space-y-2.5">
- {zhItems.map(item => renderItemRow(item, null))}
- </div>
- )}
- </div>
-
- <div>
- <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
- <div className={(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}>
- <div className="flex items-center gap-2 flex-wrap">
- <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Pluszpontok</h3>
- <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
- darkMode ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
- }`}>
- +{formatHu(st.pluszElert)} / {BONUS_POINTS_CAP} p
- {pluszSummaryPct !== null && ` (${formatHu(pluszSummaryPct)}%)`}
- </span>
- {st.rawPluszElert > BONUS_POINTS_CAP && (
- <span className="text-[11px] font-semibold text-amber-500">
- (Nyers: +{formatHu(st.rawPluszElert)} p)
- </span>
- )}
- </div>
- <p className={`text-xs mt-0.5 ${textMuted}`}>
- Ebben a kategóriában maximum <strong>{BONUS_POINTS_CAP} pont</strong> számítható be az összpontszámba.
- </p>
- </div>
- <div className="flex items-center gap-1.5 flex-wrap shrink-0">
- {renderCollectorSortMenu('Pluszpont', 'Pluszpontok', st.pluszProcessed.map(p => p.item))}
- <button
- onClick={() => setItemModal({ category: 'Pluszpont', bucketId: '', title: '', date: '', time: '', max: '', achieved: '' })}
- className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
- darkMode ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
- }`}
- >
- <Plus className="w-3.5 h-3.5" /> Pluszpont hozzáadása
- </button>
- </div>
- </div>
-
- {(() => {
-  const pluszRawItems = st.pluszProcessed.map(p => p.item);
-  const pluszProposal = detectAssessmentSeriesProposal(pluszRawItems, 'Pluszpont');
-  if (!pluszProposal) return null;
-  return (
-   <div className="mb-2.5">
-    {renderAutoFillPromptBanner({
-     promptKey: `plusz_${activeSubject.id}`,
-     signature: pluszProposal.signature,
-     title: 'Alkalmazhatja az automatikus kitöltést a pluszpontoknál?',
-     subtitle: `Felismert minta (${pluszProposal.patternSummary}) alapján ${pluszProposal.affectedCount} további pluszpont sor kitölthető.`,
-     sampleText: pluszProposal.previewParts.join(' • '),
-     accent: 'emerald',
-     onAccept: () => handleApplyDetectedAssessmentAutoFill('Pluszpontok', pluszProposal)
-    })}
-   </div>
-  );
- })()}
-
- {st.pluszProcessed.length === 0 ? (
- <p className={`text-xs italic ${textMuted}`}>Még nincs rögzített pluszpont.</p>
- ) : (
- <div className="space-y-2.5">
- {st.pluszProcessed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
- </div>
- )}
- </div>
-
- <div className="space-y-4">
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className={(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}>
- <div className="flex items-center gap-2 flex-wrap">
- <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Egyéb számonkérések / Gyűjtők</h3>
- <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
- darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : 'bg-sky-100 text-sky-800 border border-sky-300'
- }`}>
- +{formatHu(st.egyebElert)}{st.egyebMax > 0 ? ` / ${formatHu(st.egyebMax)} p` : ' p'}
- {egyebSummaryPct !== null && ` (${formatHu(egyebSummaryPct)}%)`}
- </span>
- </div>
- <p className={`text-xs mt-0.5 ${textMuted}`}>
- Hozz létre saját pontgyűjtőket (pl. Órai munka, Beadandó) opcionális ponthatárral.
- </p>
- </div>
- <button
- onClick={() => setBucketModal({ title: '', maxPoints: '' })}
- className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
- darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30' : 'bg-sky-600 hover:bg-sky-500 text-white'
- }`}
- >
- <FolderPlus className="w-3.5 h-3.5" /> Új gyűjtő létrehozása
- </button>
- </div>
-
- {customBuckets.length === 0 && st.unassignedEgyebEval.processed.length === 0 && (
- <p className={`text-xs italic ${textMuted}`}>
- Még nincs létrehozott egyéb gyűjtő. Kattints az „Új gyűjtő létrehozása” gombra!
- </p>
- )}
-
- {customBuckets.map(bucket => {
- const bStats = st.bucketStatsMap[bucket.id] || { processed: [], countedElert: 0, rawElert: 0, effectiveMax: 0 };
- const bPct = bStats.effectiveMax > 0 ? formatPct(bStats.countedElert, bStats.effectiveMax) : null;
- const hasBucketCap = bucket.maxPoints !== null && bucket.maxPoints !== undefined && bucket.maxPoints !== '' && Number(bucket.maxPoints) > 0;
-
- return (
- <div
- key={bucket.id}
- className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 transition-opacity ${bgSubCard} ${
- (st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''
- }`}
- >
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className="min-w-0">
- <div className="flex items-center gap-2 flex-wrap">
- <h4 className={`font-bold text-sm ${textStrong}`}>{bucket.title}</h4>
- <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
- darkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-800'
- }`}>
- {formatHu(bStats.countedElert)}{hasBucketCap ? ` / ${formatHu(bucket.maxPoints)} p` : ' p'}
- {bPct !== null && ` (${formatHu(bPct)}%)`}
- </span>
- {hasBucketCap && bStats.rawElert > Number(bucket.maxPoints) && (
- <span className="text-[11px] font-semibold text-amber-500">
- (Nyers: {formatHu(bStats.rawElert)} p)
- </span>
- )}
- </div>
- </div>
-
- <div className="flex items-center gap-1.5 flex-wrap">
- {renderCollectorSortMenu(`bucket_${bucket.id}`, bucket.title, bStats.processed.map(p => p.item))}
- <button
- onClick={() => setItemModal({ category: 'Egyeb', bucketId: bucket.id, title: '', date: '', time: '', max: '', achieved: '' })}
- className={`px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer ${
- darkMode ? 'bg-slate-800 hover:bg-slate-700 text-sky-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
- }`}
- >
- <Plus className="w-3 h-3" /> Tétel hozzáadása
- </button>
- <button
- data-no-glass="true"
- onClick={() => setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
- title="Gyűjtő szerkesztése"
- className="p-2 sm:p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
- >
- <Pencil className="w-3.5 h-3.5" />
- </button>
- <button
- data-no-glass="true"
- onClick={() => handleDeleteBucket(bucket.id)}
- title="Gyűjtő törlése"
- className="p-2 sm:p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
- >
- <Trash2 className="w-3.5 h-3.5" />
- </button>
- </div>
- </div>
-
- {(() => {
-  const bucketRawItems = bStats.processed.map(p => p.item);
-  const bucketProposal = detectAssessmentSeriesProposal(bucketRawItems, bucket.title);
-  if (!bucketProposal) return null;
-  return (
-   <div>
-    {renderAutoFillPromptBanner({
-     promptKey: `bucket_${activeSubject.id}_${bucket.id}`,
-     signature: bucketProposal.signature,
-     title: `Alkalmazhatja az automatikus kitöltést („${bucket.title}”)?`,
-     subtitle: `Felismert minta (${bucketProposal.patternSummary}) alapján ${bucketProposal.affectedCount} további tétel kitölthető.`,
-     sampleText: bucketProposal.previewParts.join(' • '),
-     accent: 'sky',
-     onAccept: () => handleApplyDetectedAssessmentAutoFill(bucket.title, bucketProposal)
-    })}
-   </div>
-  );
- })()}
-
- {bStats.processed.length === 0 ? (
- <p className={`text-xs italic ${textMuted}`}>Még nincs tétel ebben a gyűjtőben.</p>
- ) : (
- <div className="space-y-2.5">
- {bStats.processed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
- </div>
- )}
- </div>
- );
- })}
-
- {st.unassignedEgyebEval.processed.length > 0 && (() => {
- const unassignedPct = st.unassignedEgyebEval.effectiveMax > 0
- ? formatPct(st.unassignedEgyebEval.countedElert, st.unassignedEgyebEval.effectiveMax)
- : null;
- return (
- <div className={`rounded-2xl border p-3.5 sm:p-4 space-y-3 transition-opacity ${bgSubCard} ${
- (st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''
- }`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div className="flex items-center gap-2 flex-wrap">
- <h4 className={`font-bold text-sm ${textStrong}`}>Besorolatlan egyéb tételek</h4>
- <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
- darkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-800'
- }`}>
- {formatHu(st.unassignedEgyebEval.countedElert)}{st.unassignedEgyebEval.effectiveMax > 0 ? ` / ${formatHu(st.unassignedEgyebEval.effectiveMax)} p` : ' p'}
- {unassignedPct !== null && ` (${formatHu(unassignedPct)}%)`}
- </span>
- </div>
- {renderCollectorSortMenu('unassigned', 'Besorolatlan egyéb tételek', st.unassignedEgyebEval.processed.map(p => p.item))}
- </div>
- {(() => {
-  const unassignedRawItems = st.unassignedEgyebEval.processed.map(p => p.item);
-  const unassignedProposal = detectAssessmentSeriesProposal(unassignedRawItems, 'Tétel');
-  if (!unassignedProposal) return null;
-  return (
-   <div>
-    {renderAutoFillPromptBanner({
-     promptKey: `unassigned_${activeSubject.id}`,
-     signature: unassignedProposal.signature,
-     title: 'Alkalmazhatja az automatikus kitöltést a tételeknél?',
-     subtitle: `Felismert minta (${unassignedProposal.patternSummary}) alapján ${unassignedProposal.affectedCount} további tétel kitölthető.`,
-     sampleText: unassignedProposal.previewParts.join(' • '),
-     accent: 'sky',
-     onAccept: () => handleApplyDetectedAssessmentAutoFill('Egyéb tételek', unassignedProposal)
-    })}
-   </div>
-  );
- })()}
-
- <div className="space-y-2.5">
- {st.unassignedEgyebEval.processed.map(({ item, capMeta }) => renderItemRow(item, capMeta))}
- </div>
- </div>
- );
- })()}
- </div>
- </>
- ) : (
- <div className="space-y-4">
- {st.hasLectures && (
- /* KÜLÖN FELÜLET VÁLASZTÓ: GYAKORLATOK vs. ELŐADÁSOK */
- <div className={`grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl border ${
- darkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-100 border-slate-200'
- }`}>
- <button
- data-no-glass="ghost"
- type="button"
- onClick={() => setAttendanceSubTab('practice')}
- className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
- attendanceSubTab === 'practice'
- ? 'bg-amber-400 text-slate-950 shadow-sm'
- : darkMode
- ? 'text-slate-300 hover:text-white hover:bg-slate-700/60'
- : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
- }`}
- >
- <span>Gyakorlatok</span>
- <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
- attendanceSubTab === 'practice'
- ? 'bg-slate-950/15 text-slate-950'
- : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-white text-slate-700'
- }`}>
- {st.presentCount}/{st.totalClasses}
- </span>
- </button>
-
- <button
- data-no-glass="ghost"
- type="button"
- onClick={() => setAttendanceSubTab('lecture')}
- className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
- attendanceSubTab === 'lecture'
- ? 'bg-sky-500 text-white shadow-sm'
- : darkMode
- ? 'text-slate-300 hover:text-white hover:bg-slate-700/60'
- : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
- }`}
- >
- <span>Előadások</span>
- <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
- attendanceSubTab === 'lecture'
- ? 'bg-white/20 text-white'
- : darkMode ? 'bg-slate-700 text-sky-300' : 'bg-white text-sky-700'
- }`}>
- {st.lecturePresentCount}/{st.totalLectures}
- </span>
- </button>
- </div>
- )}
-
- {(!st.hasLectures || attendanceSubTab === 'practice') ? (
- <>
- <div className={`p-4 rounded-xl border space-y-3 ${bgSubCard}`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div>
- <p className={`text-sm font-bold ${textStrong}`}>
- Gyakorlati jelenlét: {st.presentCount} / {st.totalClasses} alkalom
- </p>
- <p className={`text-xs mt-0.5 ${textMuted}`}>
- Aláírás minimum: <strong>{st.minAttAlairas} jelenlét</strong> (max. {Math.max(0, st.totalClasses - st.minAttAlairas)} hiányzás)
- {st.minAttMegajanlott > 0 && (
- <> • Megajánlott minimum: <strong>{st.minAttMegajanlott} jelenlét</strong></>
- )}
- </p>
- </div>
- {st.totalClasses > 0 && (
- <span className={`px-3 py-1 rounded-full text-xs font-bold ${
- !st.attendanceAlairasPossible
- ? 'bg-rose-500/20 text-rose-400'
- : st.presentCount >= st.minAttAlairas
- ? 'bg-emerald-500/20 text-emerald-500'
- : 'bg-amber-400/20 text-amber-500'
- }`}>
- {!st.attendanceAlairasPossible
- ? 'Túl sok hiányzás (aláírás veszélyben)'
- : st.presentCount >= st.minAttAlairas
- ? 'Jelenléti minimum teljesítve'
- : `Még ${st.minAttAlairas - st.presentCount} jelenlét kell`}
- </span>
- )}
- </div>
-
- {st.totalClasses > 0 && (() => {
- const neededAlairas = Math.max(0, st.minAttAlairas - st.presentCount);
- const neededMegajanlott = Math.max(0, st.minAttMegajanlott - st.presentCount);
- const unrecordedCount = Math.max(0, st.totalClasses - st.presentCount - st.absentCount);
- const maxPossiblePresent = st.presentCount + unrecordedCount;
- const alairasReachable = maxPossiblePresent >= st.minAttAlairas;
- const megajanlottReachable = maxPossiblePresent >= st.minAttMegajanlott;
-
- const grayCardClass = darkMode
- ? 'bg-slate-800/90 border-slate-700/90'
- : 'bg-slate-100/90 border-slate-200';
-
- return (
- <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Jelen voltam
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {st.presentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Hátralévő óra: {unrecordedCount}
- </p>
- </div>
-
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Hiányoztam
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {st.absentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Max. aláíráshoz: {Math.max(0, st.totalClasses - st.minAttAlairas)}
- </p>
- </div>
-
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Aláíráshoz kell
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
- neededAlairas === 0
- ? 'text-emerald-500'
- : !alairasReachable
- ? 'text-rose-500'
- : textStrong
- }`}>
- {neededAlairas === 0
- ? 'Megvan'
- : !alairasReachable
- ? 'Nem elérhető'
- : `${neededAlairas} jelenlét`}
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Min. {st.minAttAlairas} / {st.totalClasses} alkalom
- </p>
- </div>
-
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Megajánlotthoz kell
- </p>
- {st.minAttMegajanlott > 0 ? (
- <>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
- neededMegajanlott === 0
- ? 'text-emerald-500'
- : !megajanlottReachable
- ? 'text-rose-500'
- : textStrong
- }`}>
- {neededMegajanlott === 0
- ? 'Megvan'
- : !megajanlottReachable
- ? 'Nem elérhető'
- : `${neededMegajanlott} jelenlét`}
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Min. {st.minAttMegajanlott} / {st.totalClasses} alkalom
- </p>
- </>
- ) : (
- <>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textMuted}`}>—</p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>Nincs külön limit</p>
- </>
- )}
- </div>
- </div>
- );
- })()}
- </div>
-
- {st.totalClasses === 0 ? (
- <p className={`text-sm text-center py-6 ${textMuted}`}>
- Ehhez a tantárgyhoz nincs beállítva kötelező gyakorlati óraszám. A „Beállítások” gombra kattintva adhatod meg az alkalmak számát.
- </p>
- ) : (
- <div className="space-y-2.5">
- {(() => {
-  const pracProposal = detectAttendanceSeriesProposal(sessions);
-  if (pracProposal) {
-   const sampleStr = pracProposal.sampleRows
-    .map(r => `${r.index}. alk.: ${r.date}${r.time ? ` (${r.time})` : ''}`)
-    .join(' • ');
-   return renderAutoFillPromptBanner({
-    promptKey: `att_prac_${activeSubject.id}`,
-    signature: pracProposal.signature,
-    title: 'Alkalmazhatja az automatikus kitöltést a gyakorlatoknál?',
-    subtitle: `Felismert ${pracProposal.stepDays} napos lépésköz alapján ${pracProposal.autoFilledCount} üres gyakorlati sor kitölthető.`,
-    sampleText: sampleStr,
-    accent: 'amber',
-    onAccept: () => handleApplyDetectedAttendanceAutoFill('practice', pracProposal)
-   });
-  }
-  if (sessions.length >= 3) {
-   return (
-    <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
-     darkMode
-      ? 'bg-amber-400/10 border-amber-400/30 text-amber-200/90'
-      : 'bg-amber-50/90 border-amber-300/80 text-amber-950'
-    }`}>
-     <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-     <span>
-      <strong>Tipp (Excel-szerű kitöltés):</strong> Írd be két gyakorlat dátumát (és opcionálisan időpontját), és megjelenik az automatikus sorozatkitöltés gomb!
-     </span>
-    </div>
-   );
-  }
-  return null;
- })()}
- {sessions.map((sess, idx) => (
- <div
- key={sess.id || idx}
- className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
- sess.status === 'present'
- ? darkMode ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-emerald-200 bg-emerald-50/70'
- : sess.status === 'absent'
- ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
- : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
- }`}
- >
- <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
- <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
- darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
- }`}>
- {idx + 1}.
- </span>
- <AttendanceDateInput
- value={sess.date || ''}
- onCommit={(nextDate) => handleUpdateSession(idx, { date: nextDate })}
- darkMode={darkMode}
- inputStyle={inputStyle}
- />
- <AttendanceTimeInput
- value={sess.time || ''}
- onCommit={(nextTime) => handleUpdateSession(idx, { time: nextTime })}
- darkMode={darkMode}
- inputStyle={inputStyle}
- />
- </div>
-
- <div className="flex items-center gap-2 w-full sm:w-auto">
- <button
- type="button"
- onClick={() =>
- handleUpdateSession(idx, {
- status: sess.status === 'present' ? null : 'present'
- })
- }
- className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
- sess.status === 'present'
- ? 'bg-emerald-500 text-white shadow-sm'
- : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
- }`}
- >
- <Check className="w-3.5 h-3.5" /> Jelen
- </button>
- <button
- type="button"
- onClick={() =>
- handleUpdateSession(idx, {
- status: sess.status === 'absent' ? null : 'absent'
- })
- }
- className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
- sess.status === 'absent'
- ? 'bg-rose-500 text-white shadow-sm'
- : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
- }`}
- >
- <X className="w-3.5 h-3.5" /> Hiányzás
- </button>
- </div>
- </div>
- ))}
- </div>
- )}
- </>
- ) : (
- <>
- {/* ELŐADÁSOK JELENLÉTI FELÜLETE (NINCS KÖTELEZŐ MINIMUM) */}
- <div className={`p-4 rounded-xl border space-y-3 ${bgSubCard}`}>
- <div className="flex flex-wrap items-center justify-between gap-2">
- <div>
- <p className={`text-sm font-bold ${textStrong}`}>
- Előadás jelenlét: {st.lecturePresentCount} / {st.totalLectures} alkalom
- </p>
- <p className={`text-xs mt-0.5 ${textMuted}`}>
- Az előadásokon való részvételnek <strong>nincs kötelező minimuma</strong> (nem befolyásolja az aláírást).
- </p>
- </div>
- <span className="px-3 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/35">
- Nincs kötelező minimum
- </span>
- </div>
-
- {st.totalLectures > 0 && (() => {
- const unrecordedLectures = Math.max(0, st.totalLectures - st.lecturePresentCount - st.lectureAbsentCount);
- const lectureRatePct = Math.round((st.lecturePresentCount / st.totalLectures) * 100);
- const grayCardClass = darkMode
- ? 'bg-slate-800/90 border-slate-700/90'
- : 'bg-slate-100/90 border-slate-200';
-
- return (
- <div className="grid grid-cols-3 gap-2">
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Jelen voltam
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {st.lecturePresentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Hátralévő: {unrecordedLectures}
- </p>
- </div>
-
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Hiányoztam
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {st.lectureAbsentCount} <span className={`text-xs font-normal ${textMuted}`}>alkalom</span>
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- Nincs hiányzási limit
- </p>
- </div>
-
- <div className={`p-2.5 rounded-xl border text-center ${grayCardClass}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
- Részvételi arány
- </p>
- <p className="text-base sm:text-lg font-extrabold mt-0.5 text-sky-500">
- {lectureRatePct}%
- </p>
- <p className={`text-[10px] mt-0.5 ${textMuted}`}>
- {st.lecturePresentCount} / {st.totalLectures} előadás
- </p>
- </div>
- </div>
- );
- })()}
- </div>
-
- {st.totalLectures === 0 ? (
- <div className={`p-5 rounded-xl border text-center space-y-2 ${bgSubCard}`}>
- <p className={`text-sm font-semibold ${textStrong}`}>
- Ehhez a tantárgyhoz még nincs megadva előadás alkalomszám.
- </p>
- <p className={`text-xs ${textMuted}`}>
- A felső sávban található <strong>„Beállítások”</strong> gombra kattintva adhatod meg a gyakorlatok / előadások számát (pl. 6 vagy 12 alkalom).
- </p>
- </div>
- ) : (
- <div className="space-y-2.5">
- {(() => {
-  const lecProposal = detectAttendanceSeriesProposal(lectureSessions);
-  if (lecProposal) {
-   const sampleStr = lecProposal.sampleRows
-    .map(r => `${r.index}. ea.: ${r.date}${r.time ? ` (${r.time})` : ''}`)
-    .join(' • ');
-   return renderAutoFillPromptBanner({
-    promptKey: `att_lec_${activeSubject.id}`,
-    signature: lecProposal.signature,
-    title: 'Alkalmazhatja az automatikus kitöltést az előadásoknál?',
-    subtitle: `Felismert ${lecProposal.stepDays} napos lépésköz alapján ${lecProposal.autoFilledCount} üres előadás sor kitölthető.`,
-    sampleText: sampleStr,
-    accent: 'sky',
-    onAccept: () => handleApplyDetectedAttendanceAutoFill('lecture', lecProposal)
-   });
-  }
-  if (lectureSessions.length >= 3) {
-   return (
-    <div className={`px-3 py-2 rounded-xl border text-[11px] flex items-center gap-2 ${
-     darkMode
-      ? 'bg-sky-500/10 border-sky-500/30 text-sky-200/90'
-      : 'bg-sky-50/90 border-sky-300/80 text-sky-950'
-    }`}>
-     <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-     <span>
-      <strong>Tipp (Excel-szerű kitöltés):</strong> Írd be két előadás dátumát (és opcionálisan időpontját), és megjelenik az automatikus sorozatkitöltés gomb!
-     </span>
-    </div>
-   );
-  }
-  return null;
- })()}
- {lectureSessions.map((sess, idx) => (
- <div
- key={sess.id || idx}
- className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
- sess.status === 'present'
- ? darkMode ? 'border-sky-500/40 bg-sky-500/10' : 'border-sky-200 bg-sky-50/70'
- : sess.status === 'absent'
- ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
- : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
- }`}
- >
- <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
- <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
- darkMode ? 'bg-slate-800 text-sky-300' : 'bg-sky-50 text-sky-700'
- }`}>
- {idx + 1}.
- </span>
- <AttendanceDateInput
- value={sess.date || ''}
- onCommit={(nextDate) => handleUpdateLectureSession(idx, { date: nextDate })}
- darkMode={darkMode}
- inputStyle={inputStyle}
- />
- <AttendanceTimeInput
- value={sess.time || ''}
- onCommit={(nextTime) => handleUpdateLectureSession(idx, { time: nextTime })}
- darkMode={darkMode}
- inputStyle={inputStyle}
- />
- </div>
-
- <div className="flex items-center gap-2 w-full sm:w-auto">
- <button
- type="button"
- onClick={() =>
- handleUpdateLectureSession(idx, {
- status: sess.status === 'present' ? null : 'present'
- })
- }
- className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
- sess.status === 'present'
- ? 'bg-sky-500 text-white shadow-sm'
- : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
- }`}
- >
- <Check className="w-3.5 h-3.5" /> Jelen
- </button>
- <button
- type="button"
- onClick={() =>
- handleUpdateLectureSession(idx, {
- status: sess.status === 'absent' ? null : 'absent'
- })
- }
- className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
- sess.status === 'absent'
- ? 'bg-rose-500 text-white shadow-sm'
- : darkMode ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
- }`}
- >
- <X className="w-3.5 h-3.5" /> Hiányzás
- </button>
- </div>
- </div>
- ))}
- </div>
- )}
- </>
- )}
- </div>
- )}
-
- <div className={`pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
- darkMode ? 'border-slate-800' : 'border-slate-200'
- }`}>
- <div className="text-xs">
- {activeSubject.isFailed ? (
- <span className="text-rose-500 font-bold">
- Ez a tárgy jelenleg bukottként van jelölve (nem számít az átlagba).
- </span>
- ) : st.autoFailedByNoSignature ? (
- <span className="text-rose-500 font-bold">
- Aláírás hiánya miatt automatikusan „Megbuktam☹️” állapotban van (nem számít az átlagba).
- </span>
- ) : (
- <span className={textMuted}>
- Nem sikerült a tárgy vagy az aláírás? Jelöld meg bukottként:
- </span>
- )}
- </div>
- <button
- type="button"
- onClick={() => handleToggleSubjectFailed(activeSubject)}
- className={`w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 ${
- activeSubject.isFailed
- ? darkMode
- ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
- : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
- : 'bg-rose-600 hover:bg-rose-500 text-white border-rose-600 shadow-sm'
- }`}
- >
- {activeSubject.isFailed ? 'Bukott jelölés visszavonása' : 'Megbuktam☹️'}
- </button>
- </div>
- 
- </div>
- </div>
- </div>
- </div>
- );
- })()}
  </AnimatedPresence>
 
  {/* EGYÉB GYŰJTŐ LÉTREHOZÁSA / SZERKESZTÉSE MODAL */}

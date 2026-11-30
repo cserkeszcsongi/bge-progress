@@ -16540,13 +16540,16 @@ export default function App() {
      }`}>
       {todayDueItems.map((item) => {
        const isSavingThis = savingTodayItemKey === item.key;
-       const toneClasses = {
-        amber: darkMode ? 'bg-amber-400/20 text-amber-300 border-amber-400/35' : 'bg-amber-100 text-amber-900 border-amber-300',
-        orange: darkMode ? 'bg-orange-500/20 text-orange-300 border-orange-500/35' : 'bg-orange-100 text-orange-900 border-orange-300',
-        emerald: darkMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35' : 'bg-emerald-100 text-emerald-800 border-emerald-300',
-        sky: darkMode ? 'bg-sky-500/20 text-sky-300 border-sky-500/35' : 'bg-sky-100 text-sky-800 border-sky-300',
-        violet: darkMode ? 'bg-violet-500/20 text-violet-300 border-violet-500/35' : 'bg-violet-100 text-violet-800 border-violet-300'
-       }[item.badgeTone] || (darkMode ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-700 border-slate-200');
+       const calendarMetaKey =
+        item.kind === 'joker_zh' ? 'joker'
+        : (item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga') ? 'exam'
+        : item.kind === 'attendance_practice' ? 'practice'
+        : item.kind === 'attendance_lecture' ? 'lecture'
+        : (item.kind === 'assessment' && item.category === 'ZH') ? 'zh'
+        : (item.kind === 'assessment' && item.category === 'Pluszpont') ? 'bonus'
+        : 'other';
+       const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
+       const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
 
        if (item.kind === 'attendance_practice' || item.kind === 'attendance_lecture') {
         const isLec = item.kind === 'attendance_lecture';

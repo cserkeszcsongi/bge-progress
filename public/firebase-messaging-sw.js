@@ -1,3 +1,4 @@
+/* eslint-disable no-undef */
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
@@ -13,19 +14,45 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// Háttérben vagy lezárt képernyőnél érkező push üzenetek kezelése
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || payload.data?.title || 'BGE Progress';
-  const options = {
-    body: payload.notification?.body || payload.data?.body || '',
+  const data = payload?.data || {};
+  const notif = payload?.notification || {};
+
+  const title = data.title || notif.title || 'BGE Progress';
+  const body = data.body || notif.body || '';
+  const tag = data.tag || `bge_bg_${Date.now()}`;
+  const targetUrl = data.url || '/';
+
+  const notificationOptions = {
+    body,
     icon: '/logo.png',
     badge: '/logo.png',
-    tag: payload.data?.tag || 'bge_push',
-    data: { url: payload.data?.url || '/' }
+    tag,
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [200, 100, 200],
+    data: { url: targetUrl, tag }
   };
-  self.registration.showNotification(title, options);
+
+  return self.registration.showNotification(title, notificationOptions);
 });
 
+// Értesítésre koppintáskor megnyitja vagy fókuszba hozza a BGE Progress ablakát
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(clients.openWindow(event.notification.data?.url || '/'));
+  const targetUrl = event.notification?.data?.url || '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });

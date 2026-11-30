@@ -10747,11 +10747,11 @@ export default function App() {
  ? 'bg-slate-800/36 border-white/12 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
  : 'bg-white/38 border-white/70 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]';
  const modalBackdrop = darkMode
- ? 'bg-slate-950 text-slate-100'
- : 'bg-slate-100 text-slate-800';
+ ? 'bg-slate-950 text-slate-100 bge-glass-dark'
+ : 'bg-slate-100 text-slate-800 bge-glass-light';
  const modalCard = darkMode
- ? 'bg-slate-950 text-slate-100'
- : 'bg-slate-100 text-slate-800';
+ ? 'bg-slate-950 md:bg-slate-900/72 md:border-white/15 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_70px_rgba(0,0,0,0.65)] text-slate-100'
+ : 'bg-slate-100 md:bg-white/78 md:border-white/85 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_24px_60px_rgba(15,23,42,0.14)] text-slate-800';
  const modalHeader = darkMode
  ? 'bg-slate-900/58 text-white border-b border-white/12 backdrop-blur-xl'
  : 'bg-white/58 text-slate-900 border-b border-slate-200/80 backdrop-blur-xl';
@@ -14687,13 +14687,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsInstallGuideOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
  <Download className="w-4 h-4" />
@@ -17052,11 +17052,11 @@ export default function App() {
  <div
  data-top-modal={!excelImportTargetSemCode ? 'true' : undefined}
  onClick={() => !isSavingPastSemesters && setIsPastSemestersWizardOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-4xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -17535,11 +17535,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isParsingExcel && setExcelImportTargetSemCode(null)}
- className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -17675,11 +17675,11 @@ export default function App() {
   <div
    data-top-modal="true"
    onClick={() => !isParsingTimetableExcel && !isSavingTimetableImport && setIsTimetableImportModalOpen(false)}
-   className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col overflow-hidden bge-step-enter`}
+   className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
   >
    <div
     onClick={(e) => e.stopPropagation()}
-    className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+    className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
    >
     <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
      <div className="flex items-center gap-2.5 min-w-0">
@@ -18028,11 +18028,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsStatsModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -18234,11 +18234,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsAvgCalcOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -18489,11 +18489,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsCustomSortModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -18643,11 +18643,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setItemCustomSortModal(null)}
- className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[60] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -18811,11 +18811,11 @@ export default function App() {
  onClick={() => {
  if (!mustAcceptGdpr) setIsGdprModalOpen(false);
  }}
- className={`fixed inset-0 ${modalBackdrop} z-[80] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[80] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-3 min-w-0">
@@ -18999,11 +18999,11 @@ export default function App() {
  onClick={() => {
  if (!mustSelectMajor && !isSavingMajor) setIsMajorSelectModalOpen(false);
  }}
- className={`fixed inset-0 ${modalBackdrop} z-[79] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[79] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-3 min-w-0">
@@ -19107,13 +19107,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isApplyingGazdinfoSetup && handleAnswerGazdinfoOnboarding(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-5 py-4 flex items-center gap-3 ${modalHeader}`}>
+ <div className={`px-5 py-4 flex items-center gap-3 shrink-0 ${modalHeader}`}>
  <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
  <GraduationCap className="w-6 h-6" />
  </div>
@@ -19181,13 +19181,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsDegreeCreditsModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
  <GraduationCap className="w-4 h-4" />
@@ -19209,7 +19209,7 @@ export default function App() {
  </button>
  </div>
 
- <form onSubmit={handleSaveDegreeCredits} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleSaveDegreeCredits} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <p className={`text-xs leading-relaxed ${textMuted}`}>
  Add meg a szakod mintatantervében előírt <strong>kötelező</strong> és <strong>szabadon választott</strong> kreditek számát — a teljes oklevélkreditet ezek összegéből automatikusan számoljuk ki:
  </p>
@@ -19298,13 +19298,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsThresholdModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
  <SlidersHorizontal className="w-4 h-4" />
@@ -19326,7 +19326,7 @@ export default function App() {
  </button>
  </div>
 
- <form onSubmit={handleSaveThreshold} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleSaveThreshold} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <p className={`text-xs leading-relaxed ${textMuted}`}>
  Add meg a szakodra vagy képzési területedre vonatkozó minimum <strong>súlyozott tanulmányi átlagot</strong>, amely alatt önköltséges képzésre történik az átsorolás:
  </p>
@@ -19406,11 +19406,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={handleCloseWelcome}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -19519,11 +19519,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsFeedbackOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -19664,11 +19664,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={handleCloseTutorial}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5">
@@ -19823,11 +19823,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={handleCloseChangelog}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -20014,11 +20014,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isSavingJoker && setIsJokerModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-4xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-violet-600/88 backdrop-blur-xl text-white flex justify-between items-center shrink-0">
  <div className="flex items-center gap-2.5 min-w-0">
@@ -20532,11 +20532,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isDeletingSemester && setSemesterToDelete(null)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-rose-600/88 backdrop-blur-xl text-white flex justify-between items-center">
  <div className="flex items-center gap-2.5">
@@ -20609,17 +20609,17 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setBucketModal(null)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">{bucketModal.id ? 'Gyűjtő szerkesztése' : 'Új egyéb gyűjtő létrehozása'}</h2>
  <button data-no-glass="true" onClick={() => setBucketModal(null)} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>
  </div>
- <form onSubmit={handleSaveBucketModal} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleSaveBucketModal} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <div>
  <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>Gyűjtő megnevezése</label>
  <input
@@ -20663,11 +20663,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setItemModal(null)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">
@@ -20866,17 +20866,17 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsSemesterModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">Új félév létrehozása</h2>
  <button data-no-glass="true" onClick={() => setIsSemesterModalOpen(false)} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>
  </div>
- <form onSubmit={handleAddSemester} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleAddSemester} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <div>
  <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>
  1. Félév kezdésének éve
@@ -20975,13 +20975,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isUpdatingSemester && setEditingSemesterOldName(null)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="min-w-0">
  <h2 className="font-bold text-sm sm:text-base">Félév módosítása</h2>
  <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>Jelenlegi: {formatSemesterLabel(editingSemesterOldName)}</p>
@@ -20996,7 +20996,7 @@ export default function App() {
  <X className="w-5 h-5" />
  </button>
  </div>
- <form onSubmit={handleUpdateSemester} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleUpdateSemester} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <div>
  <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>
  1. Félév kezdésének éve
@@ -21103,11 +21103,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="min-w-0">
@@ -21919,11 +21919,11 @@ export default function App() {
  setIsNoticeboardOpen(false);
  setIsAddingNotice(false);
  }}
- className={`fixed inset-0 ${modalBackdrop} z-[65] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[65] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
@@ -22187,13 +22187,13 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => !isSavingNotifPrefs && setIsNotifSettingsModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center ${modalHeader}`}>
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
  <BellRing className="w-4 h-4" />
@@ -22216,7 +22216,7 @@ export default function App() {
  </button>
  </div>
 
- <form onSubmit={handleSaveNotifSettingsModal} className="p-4 sm:p-6 space-y-4">
+ <form onSubmit={handleSaveNotifSettingsModal} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
  <label className={`block text-xs font-extrabold ${textStrong}`}>
  1. Időpont nélküli napi tételek értesítési ideje
@@ -22330,11 +22330,11 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => handleMarkNoticeAsRead(activeNoticePopup.id)}
- className={`fixed inset-0 ${modalBackdrop} z-[75] flex flex-col overflow-hidden bge-step-enter`}
+ className={`fixed inset-0 ${modalBackdrop} z-[75] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
  <div className={`px-5 py-4 flex items-center justify-between gap-3 shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-3 min-w-0">

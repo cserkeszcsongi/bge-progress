@@ -9405,6 +9405,9 @@ export default function App() {
  const restoreY = overlaySavedScrollPosRef.current || 0;
  requestAnimationFrame(() => {
  window.scrollTo({ top: restoreY, left: 0, behavior: 'auto' });
+ requestAnimationFrame(() => {
+ window.scrollTo({ top: restoreY, left: 0, behavior: 'auto' });
+ });
  });
  }
  prevAnyModalOpenRef.current = isAnyModalOpen;
@@ -13268,7 +13271,6 @@ export default function App() {
  return (
  <div
  key={`view-subject-${activeSubject.id}`}
- className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
  darkMode

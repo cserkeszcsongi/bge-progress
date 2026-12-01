@@ -704,6 +704,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.11.1',
+    date: '2026. 12. 01.',
+    changes: [
+      'Hiányzó ZH-pontok egyértelmű kijelzése a dashboard kártyákon: ha egy tantárgyból az összpontszámod már elérte a megajánlott jegy határát (pl. 60 pontot), de a ZH-kból még nem teljesült a ZH-minimum, a kártyán külön kiemelt sor mutatja pontosan hány pont kell még a ZH-kból',
+      'Egyszerű nézet és tantárgy részletek („Összesen” doboz) összehangolása: a rendszer nem keveri össze a hiányzó ZH-pontszámot a következő jegy összpontszám-határával, így mindkét érték külön és pontosan látható'
+    ]
+  },
+  {
     version: 'v3.11.0',
     date: '2026. 11. 30.',
     changes: [
@@ -7980,6 +7988,7 @@ export default function App() {
  ? (hasAutoExamScore && autoExamScoreNum >= 59.5)
  : megajanlottTeljesul,
  firstZhPassed50Pct,
+ megajanlottPontOk,
  megajanlottHianyzik,
  megajanlottZHOk, megajanlottZHHianyzik,
  megajanlottEffectiveHianyzik,
@@ -13119,7 +13128,11 @@ export default function App() {
  )}
  {!st.isFailed && !st.isGradeOnlyCard && st.megajanlottMin > 0 && !(st.needsAutoExam && !st.hasAutoExamScore) && (
  <p className={`text-[10px] leading-tight mt-1 font-semibold ${
- st.megajanlottTeljesul ? 'text-emerald-500' : textMuted
+ st.megajanlottTeljesul
+ ? 'text-emerald-500'
+ : (!st.needsAutoExam && st.megajanlottPontOk && !st.megajanlottZHOk && st.megajanlottZHHianyzik > 0)
+ ? (darkMode ? 'text-amber-400' : 'text-amber-600')
+ : textMuted
  }`}>
  {st.needsAutoExam
  ? (st.megajanlottTeljesul
@@ -13127,6 +13140,8 @@ export default function App() {
  : `Vizsgajegyhez még ${formatHu(st.megajanlottHianyzik)} p kell`)
  : (st.megajanlottTeljesul
  ? `Megajánlott (${st.projectedGrade}) megvan`
+ : st.megajanlottPontOk && !st.megajanlottZHOk && st.megajanlottZHHianyzik > 0
+ ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell (min. ${formatHu(st.megajanlottMinZH)} p)`
  : st.megajanlottEffectiveHianyzik > 0
  ? `Megajánlotthoz még ${formatHu(st.megajanlottEffectiveHianyzik)} p kell`
  : 'Megajánlott feltételek folyamatban')}
@@ -17479,10 +17494,24 @@ export default function App() {
  const ms = st.nextOfferedMilestone;
  const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
  const showLargeBadge = st.isGradeOnlyCard || st.progressStage === 'offered';
+ const needsMoreZhPointsAfterTotalMet = Boolean(
+ !st.isFailed &&
+ !st.isGradeOnlyCard &&
+ !st.isExamCourse &&
+ !st.needsAutoExam &&
+ st.megajanlottPontOk &&
+ megajanlottMinZH > 0 &&
+ !st.megajanlottZHOk &&
+ st.megajanlottZHHianyzik > 0
+ );
  let nextGradeText = '';
  if (!st.isFailed && !st.isGradeOnlyCard) {
  const gradeSuffix = { 2: '2-eshez', 3: '3-ashoz', 4: '4-eshez', 5: '5-öshöz' };
- if (ms.allMaxed && (st.isExamCourse || st.needsAutoExam || st.megajanlottZHOk)) {
+ if (needsMoreZhPointsAfterTotalMet) {
+ nextGradeText = ms.allMaxed
+ ? `${gradeLabelPrefix} 5-ös összpontszám megvan`
+ : `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} összpontszámból még ${formatHu(ms.needed)} p kell`;
+ } else if (ms.allMaxed && (st.isExamCourse || st.needsAutoExam || st.megajanlottZHOk)) {
  nextGradeText = `${gradeLabelPrefix} 5-ös elérve!`;
  } else if (ms.targetGrade === 2) {
  const effectiveNeeded2 = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
@@ -17596,8 +17625,14 @@ export default function App() {
  <span />
  )}
  {!st.isFailed && (
- <span className={`text-[11px] font-medium truncate ${ms.allMaxed ? 'text-emerald-500 font-semibold' : textMuted}`}>
- {nextGradeText}
+ <span className={`text-[11px] font-medium truncate ${
+ needsMoreZhPointsAfterTotalMet
+ ? (darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold')
+ : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
+ }`}>
+ {needsMoreZhPointsAfterTotalMet
+ ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell`
+ : nextGradeText}
  </span>
  )}
  </div>
@@ -17847,7 +17882,12 @@ export default function App() {
  : `Aláíráshoz még ${formatHu(st.alairasHianyzik)} p kell`}
  </span>
  )}
- <span className={ms.allMaxed || ms.targetGrade > 2 ? 'text-emerald-500 font-semibold' : textMuted}>
+ {needsMoreZhPointsAfterTotalMet && (
+ <span className={darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold'}>
+ ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell a megajánlott jegyhez (min. {formatHu(megajanlottMinZH)} p)
+ </span>
+ )}
+ <span className={!needsMoreZhPointsAfterTotalMet && (ms.allMaxed || ms.targetGrade > 2) ? 'text-emerald-500 font-semibold' : textMuted}>
  {nextGradeText}
  </span>
  </>

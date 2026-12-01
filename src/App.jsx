@@ -9419,7 +9419,9 @@ export default function App() {
  };
 
  const openItemEditorModal = (modalState) => {
+ if (!itemModal) {
  captureScrollBeforeOverlay(modalState?.id || null);
+ }
  setItemModal(modalState);
  };
 
@@ -9430,8 +9432,8 @@ export default function App() {
  overlaySavedScrollPosRef.current = currentY;
  }
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
- document.documentElement.scrollTop = 0;
- document.body.scrollTop = 0;
+ if (document.documentElement) document.documentElement.scrollTop = 0;
+ if (document.body) document.body.scrollTop = 0;
  } else if (!isAnyModalOpen && prevAnyModalOpenRef.current) {
  const restoreY = overlaySavedScrollPosRef.current || 0;
  const anchorId = overlayAnchorItemIdRef.current;
@@ -9439,11 +9441,11 @@ export default function App() {
  const performRestore = () => {
  if (restoreY > 0) {
  window.scrollTo({ top: restoreY, left: 0, behavior: 'auto' });
- document.documentElement.scrollTop = restoreY;
- document.body.scrollTop = restoreY;
+ if (document.documentElement) document.documentElement.scrollTop = restoreY;
+ if (document.body) document.body.scrollTop = restoreY;
  }
  if (anchorId) {
- const rowEl = document.querySelector(`[data-assessment-row-id="${CSS.escape(String(anchorId))}"]`);
+ const rowEl = document.querySelector(`[data-assessment-row-id="${anchorId}"]`);
  if (rowEl && typeof rowEl.getBoundingClientRect === 'function') {
  const rect = rowEl.getBoundingClientRect();
  const vh = window.innerHeight || document.documentElement.clientHeight || 0;
@@ -13327,6 +13329,7 @@ export default function App() {
  return (
  <div
  key={`view-subject-${activeSubject.id}`}
+ className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
  darkMode
@@ -14220,7 +14223,7 @@ export default function App() {
  </p>
  </div>
  <button
- onClick={() => captureScrollBeforeOverlay(); setBucketModal({ title: '', maxPoints: '' })}
+ onClick={() => setBucketModal({ title: '', maxPoints: '' })}
  className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
  darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30' : 'bg-sky-600 hover:bg-sky-500 text-white'
  }`}
@@ -14277,7 +14280,7 @@ export default function App() {
  </button>
  <button
  data-no-glass="true"
- onClick={() => captureScrollBeforeOverlay(); setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
+ onClick={() => setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
  title="Gyűjtő szerkesztése"
  className="p-2 sm:p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
  >
@@ -22467,7 +22470,7 @@ export default function App() {
  required
  placeholder="Pl. Órai aktivitás, Beadandó feladatok"
  value={bucketModal.title}
- onChange={e => captureScrollBeforeOverlay(); setBucketModal({ ...bucketModal, title: e.target.value })}
+ onChange={e => setBucketModal({ ...bucketModal, title: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22480,7 +22483,7 @@ export default function App() {
  step="1"
  placeholder="Hagyd üresen, ha nincs felső limit"
  value={bucketModal.maxPoints}
- onChange={e => captureScrollBeforeOverlay(); setBucketModal({ ...bucketModal, maxPoints: e.target.value })}
+ onChange={e => setBucketModal({ ...bucketModal, maxPoints: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  <p className={`text-[11px] mt-1 ${textMuted}`}>
@@ -22530,7 +22533,7 @@ export default function App() {
  required={itemModal.category !== 'ZH'}
  placeholder={itemModal.category === 'ZH' ? getNextZhTitle(activeSubject?.assessments) : 'Pl. Órai aktivitás, Beadandó'}
  value={itemModal.title}
- onChange={e => openItemEditorModal({ ...itemModal, title: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, title: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22542,7 +22545,7 @@ export default function App() {
  <input
  type="date"
  value={itemModal.date || ''}
- onChange={e => openItemEditorModal({ ...itemModal, date: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, date: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22558,7 +22561,7 @@ export default function App() {
  placeholder="ÓÓ:PP (pl. 10:15)"
  title="Időpont megadása (pl. 10:15, 08:20 vagy 1015)"
  value={itemModal.time || ''}
- onChange={e => openItemEditorModal({ ...itemModal, time: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, time: e.target.value })}
  onBlur={e => {
  const raw = String(e.target.value || '').trim();
  if (!raw) return;
@@ -22598,7 +22601,7 @@ export default function App() {
  autoFocus
  placeholder="Üresen hagyható"
  value={itemModal.achieved}
- onChange={e => openItemEditorModal({ ...itemModal, achieved: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, achieved: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22612,7 +22615,7 @@ export default function App() {
  disabled={Boolean(itemModal.isAutoExam || activeSubject?.courseKind === 'exam')}
  placeholder="Üresen hagyható"
  value={(itemModal.isAutoExam || activeSubject?.courseKind === 'exam') ? 100 : itemModal.max}
- onChange={e => openItemEditorModal({ ...itemModal, max: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, max: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none disabled:opacity-60 ${inputStyle}`}
  />
  </div>
@@ -22628,7 +22631,7 @@ export default function App() {
  step="1"
  placeholder="Pl. 2 (szabadon megadható, korlátlan)"
  value={itemModal.bonusPoints ?? ''}
- onChange={e => openItemEditorModal({ ...itemModal, bonusPoints: e.target.value })}
+ onChange={e => setItemModal({ ...itemModal, bonusPoints: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  <p className={`text-[11px] mt-1 ${textMuted}`}>
@@ -22647,7 +22650,7 @@ export default function App() {
  {!itemModal.confirmDelete ? (
  <button
  type="button"
- onClick={() => openItemEditorModal({ ...itemModal, confirmDelete: true })}
+ onClick={() => setItemModal({ ...itemModal, confirmDelete: true })}
  className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center gap-2 transition cursor-pointer ${
  darkMode
  ? 'bg-rose-950/30 hover:bg-rose-900/50 text-rose-400 border-rose-500/40'
@@ -22672,7 +22675,7 @@ export default function App() {
  <div className="grid grid-cols-2 gap-2 pt-0.5">
  <button
  type="button"
- onClick={() => openItemEditorModal({ ...itemModal, confirmDelete: false })}
+ onClick={() => setItemModal({ ...itemModal, confirmDelete: false })}
  className={`py-2 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'

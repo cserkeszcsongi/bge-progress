@@ -9395,18 +9395,73 @@ export default function App() {
  });
 
  const overlaySavedScrollPosRef = useRef(0);
+ const overlayAnchorItemIdRef = useRef(null);
  const prevAnyModalOpenRef = useRef(false);
+
+ const getCurrentDocumentScrollTop = () => {
+ if (typeof window === 'undefined') return 0;
+ return Math.max(
+ window.scrollY || 0,
+ window.pageYOffset || 0,
+ document.documentElement ? document.documentElement.scrollTop : 0,
+ document.body ? document.body.scrollTop : 0
+ );
+ };
+
+ const captureScrollBeforeOverlay = (anchorItemId = null) => {
+ const currentY = getCurrentDocumentScrollTop();
+ if (currentY > 0 || overlaySavedScrollPosRef.current === 0) {
+ overlaySavedScrollPosRef.current = currentY;
+ }
+ if (anchorItemId) {
+ overlayAnchorItemIdRef.current = anchorItemId;
+ }
+ };
+
+ const openItemEditorModal = (modalState) => {
+ captureScrollBeforeOverlay(modalState?.id || null);
+ setItemModal(modalState);
+ };
 
  useEffect(() => {
  if (isAnyModalOpen && !prevAnyModalOpenRef.current) {
- overlaySavedScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
+ const currentY = getCurrentDocumentScrollTop();
+ if (currentY > 0) {
+ overlaySavedScrollPosRef.current = currentY;
+ }
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+ document.documentElement.scrollTop = 0;
+ document.body.scrollTop = 0;
  } else if (!isAnyModalOpen && prevAnyModalOpenRef.current) {
  const restoreY = overlaySavedScrollPosRef.current || 0;
- requestAnimationFrame(() => {
+ const anchorId = overlayAnchorItemIdRef.current;
+
+ const performRestore = () => {
+ if (restoreY > 0) {
  window.scrollTo({ top: restoreY, left: 0, behavior: 'auto' });
+ document.documentElement.scrollTop = restoreY;
+ document.body.scrollTop = restoreY;
+ }
+ if (anchorId) {
+ const rowEl = document.querySelector(`[data-assessment-row-id="${CSS.escape(String(anchorId))}"]`);
+ if (rowEl && typeof rowEl.getBoundingClientRect === 'function') {
+ const rect = rowEl.getBoundingClientRect();
+ const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+ if (rect.top < 72 || rect.bottom > vh - 24) {
+ rowEl.scrollIntoView({ behavior: 'auto', block: 'center' });
+ }
+ }
+ }
+ };
+
  requestAnimationFrame(() => {
- window.scrollTo({ top: restoreY, left: 0, behavior: 'auto' });
+ performRestore();
+ requestAnimationFrame(() => {
+ performRestore();
+ setTimeout(() => {
+ performRestore();
+ overlayAnchorItemIdRef.current = null;
+ }, 60);
  });
  });
  }
@@ -13083,6 +13138,7 @@ export default function App() {
  return (
  <div
  key={item.id}
+ data-assessment-row-id={item.id}
  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-3 rounded-xl border transition ${rowBorderBg}`}
  >
  <div className={`min-w-0 flex-1 transition-opacity ${
@@ -13232,7 +13288,7 @@ export default function App() {
  {!isRewrittenExamAttempt && (
  <button
  type="button"
- onClick={() => setItemModal({
+ onClick={() => openItemEditorModal({
  id: item.id,
  category: item.category,
  bucketId: item.bucketId || '',
@@ -13627,7 +13683,7 @@ export default function App() {
  <p className={`text-xs ${textMuted}`}>Még nincs rögzített vizsga tétel ehhez a kurzushoz.</p>
  <button
  type="button"
- onClick={() => setItemModal({
+ onClick={() => openItemEditorModal({
  id: `exam_${Date.now()}`,
  category: 'ZH',
  bucketId: '',
@@ -13843,7 +13899,9 @@ export default function App() {
  Minden ZH eredményed rögzítve lett, de a ZH minimum vagy a megajánlott jegy ponthatára nem teljesült (félévközi összpont: <strong>{formatHu(st.regularOsszElert)} p</strong>). Írd be a vizsgán elért pontszámodat (és opcionálisan a dátumot/időpontot) a ceruza ikonra kattintva:
  </p>
 
- <div className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
+ <div
+ data-assessment-row-id={`auto_exam_${activeSubject.id}`}
+ className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
  darkMode
  ? 'bg-slate-900/85 border-amber-600/60'
  : 'bg-white/95 border-amber-600/60'
@@ -13922,7 +13980,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={() => setItemModal({
+ onClick={() => openItemEditorModal({
  id: `auto_exam_${activeSubject.id}`,
  isAutoExam: true,
  category: 'ZH',
@@ -14037,7 +14095,7 @@ export default function App() {
  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
  {renderCollectorSortMenu('ZH', 'ZH-k (Zárthelyi dolgozatok)', zhItems)}
  <button
- onClick={() => setItemModal({
+ onClick={() => openItemEditorModal({
  category: 'ZH',
  bucketId: '',
  title: getNextZhTitle(activeSubject.assessments),
@@ -14107,7 +14165,7 @@ export default function App() {
  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
  {renderCollectorSortMenu('Pluszpont', 'Pluszpontok', st.pluszProcessed.map(p => p.item))}
  <button
- onClick={() => setItemModal({ category: 'Pluszpont', bucketId: '', title: '', date: '', time: '', max: '', achieved: '' })}
+ onClick={() => openItemEditorModal({ category: 'Pluszpont', bucketId: '', title: '', date: '', time: '', max: '', achieved: '' })}
  className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
  darkMode ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
  }`}
@@ -14162,7 +14220,7 @@ export default function App() {
  </p>
  </div>
  <button
- onClick={() => setBucketModal({ title: '', maxPoints: '' })}
+ onClick={() => captureScrollBeforeOverlay(); setBucketModal({ title: '', maxPoints: '' })}
  className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer shrink-0 ${
  darkMode ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30 hover:bg-sky-500/30' : 'bg-sky-600 hover:bg-sky-500 text-white'
  }`}
@@ -14210,7 +14268,7 @@ export default function App() {
  <div className="flex items-center gap-1.5 flex-wrap">
  {renderCollectorSortMenu(`bucket_${bucket.id}`, bucket.title, bStats.processed.map(p => p.item))}
  <button
- onClick={() => setItemModal({ category: 'Egyeb', bucketId: bucket.id, title: '', date: '', time: '', max: '', achieved: '' })}
+ onClick={() => openItemEditorModal({ category: 'Egyeb', bucketId: bucket.id, title: '', date: '', time: '', max: '', achieved: '' })}
  className={`px-2.5 py-1.5 sm:py-1 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer ${
  darkMode ? 'bg-slate-800 hover:bg-slate-700 text-sky-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
  }`}
@@ -14219,7 +14277,7 @@ export default function App() {
  </button>
  <button
  data-no-glass="true"
- onClick={() => setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
+ onClick={() => captureScrollBeforeOverlay(); setBucketModal({ id: bucket.id, title: bucket.title, maxPoints: bucket.maxPoints ?? '' })}
  title="Gyűjtő szerkesztése"
  className="p-2 sm:p-1.5 text-slate-400 hover:text-amber-500 cursor-pointer"
  >
@@ -22409,7 +22467,7 @@ export default function App() {
  required
  placeholder="Pl. Órai aktivitás, Beadandó feladatok"
  value={bucketModal.title}
- onChange={e => setBucketModal({ ...bucketModal, title: e.target.value })}
+ onChange={e => captureScrollBeforeOverlay(); setBucketModal({ ...bucketModal, title: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22422,7 +22480,7 @@ export default function App() {
  step="1"
  placeholder="Hagyd üresen, ha nincs felső limit"
  value={bucketModal.maxPoints}
- onChange={e => setBucketModal({ ...bucketModal, maxPoints: e.target.value })}
+ onChange={e => captureScrollBeforeOverlay(); setBucketModal({ ...bucketModal, maxPoints: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  <p className={`text-[11px] mt-1 ${textMuted}`}>
@@ -22472,7 +22530,7 @@ export default function App() {
  required={itemModal.category !== 'ZH'}
  placeholder={itemModal.category === 'ZH' ? getNextZhTitle(activeSubject?.assessments) : 'Pl. Órai aktivitás, Beadandó'}
  value={itemModal.title}
- onChange={e => setItemModal({ ...itemModal, title: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, title: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22484,7 +22542,7 @@ export default function App() {
  <input
  type="date"
  value={itemModal.date || ''}
- onChange={e => setItemModal({ ...itemModal, date: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, date: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22500,7 +22558,7 @@ export default function App() {
  placeholder="ÓÓ:PP (pl. 10:15)"
  title="Időpont megadása (pl. 10:15, 08:20 vagy 1015)"
  value={itemModal.time || ''}
- onChange={e => setItemModal({ ...itemModal, time: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, time: e.target.value })}
  onBlur={e => {
  const raw = String(e.target.value || '').trim();
  if (!raw) return;
@@ -22540,7 +22598,7 @@ export default function App() {
  autoFocus
  placeholder="Üresen hagyható"
  value={itemModal.achieved}
- onChange={e => setItemModal({ ...itemModal, achieved: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, achieved: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -22554,7 +22612,7 @@ export default function App() {
  disabled={Boolean(itemModal.isAutoExam || activeSubject?.courseKind === 'exam')}
  placeholder="Üresen hagyható"
  value={(itemModal.isAutoExam || activeSubject?.courseKind === 'exam') ? 100 : itemModal.max}
- onChange={e => setItemModal({ ...itemModal, max: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, max: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none disabled:opacity-60 ${inputStyle}`}
  />
  </div>
@@ -22570,7 +22628,7 @@ export default function App() {
  step="1"
  placeholder="Pl. 2 (szabadon megadható, korlátlan)"
  value={itemModal.bonusPoints ?? ''}
- onChange={e => setItemModal({ ...itemModal, bonusPoints: e.target.value })}
+ onChange={e => openItemEditorModal({ ...itemModal, bonusPoints: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  <p className={`text-[11px] mt-1 ${textMuted}`}>
@@ -22589,7 +22647,7 @@ export default function App() {
  {!itemModal.confirmDelete ? (
  <button
  type="button"
- onClick={() => setItemModal({ ...itemModal, confirmDelete: true })}
+ onClick={() => openItemEditorModal({ ...itemModal, confirmDelete: true })}
  className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center gap-2 transition cursor-pointer ${
  darkMode
  ? 'bg-rose-950/30 hover:bg-rose-900/50 text-rose-400 border-rose-500/40'
@@ -22614,7 +22672,7 @@ export default function App() {
  <div className="grid grid-cols-2 gap-2 pt-0.5">
  <button
  type="button"
- onClick={() => setItemModal({ ...itemModal, confirmDelete: false })}
+ onClick={() => openItemEditorModal({ ...itemModal, confirmDelete: false })}
  className={`py-2 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'

@@ -55,6 +55,7 @@ const UPDATE_CHECK_THROTTLE_MS = 30 * 1000;
 const GDPR_POLICY_VERSION = 'v2.3.0';
 const NOTIF_PREFS_STORAGE_KEY = 'bge_notif_prefs_v1';
 const FIRED_NOTIFS_STORAGE_KEY = 'bge_fired_notifs_v1';
+const COUNTDOWN_COLLAPSED_STORAGE_KEY = 'bge_countdown_collapsed_v1';
 const DEFAULT_UNTIMED_REMINDER_TIME = '08:00';
 const DEFAULT_TIMED_LEAD_MINUTES = 20;
 const FIREBASE_VAPID_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_FIREBASE_VAPID_KEY)
@@ -4248,6 +4249,54 @@ export default function App() {
  } finally {
  setIsTogglingMaintenance(false);
  }
+ };
+
+
+ const [countdownConfig, setCountdownConfig] = useState(null);
+ const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
+ const [isCountdownCollapsed, setIsCountdownCollapsed] = useState(() => {
+ try {
+ return localStorage.getItem(COUNTDOWN_COLLAPSED_STORAGE_KEY) === 'true';
+ } catch {
+ return false;
+ }
+ });
+ const [isCountdownModalOpen, setIsCountdownModalOpen] = useState(false);
+ const [countdownTitleDraft, setCountdownTitleDraft] = useState('');
+ const [countdownDateDraft, setCountdownDateDraft] = useState('');
+ const [countdownTimeDraft, setCountdownTimeDraft] = useState('');
+ const [countdownAudienceDraft, setCountdownAudienceDraft] = useState('all');
+ const [isSavingCountdown, setIsSavingCountdown] = useState(false);
+ const [isAcknowledgingCountdown, setIsAcknowledgingCountdown] = useState(false);
+
+ useEffect(() => {
+ const countdownDocRef = doc(db, 'appConfig', 'countdown');
+ const unsubCountdown = onSnapshot(
+ countdownDocRef,
+ (snap) => {
+ if (snap.exists()) {
+ setCountdownConfig(snap.data() || null);
+ } else {
+ setCountdownConfig(null);
+ }
+ },
+ (err) => {
+ console.warn('Visszaszámláló lekérdezési hiba:', err?.code || err?.message);
+ }
+ );
+ return () => unsubCountdown();
+ }, []);
+
+ const toggleCountdownCollapsed = () => {
+ setIsCountdownCollapsed(prev => {
+ const next = !prev;
+ try {
+ localStorage.setItem(COUNTDOWN_COLLAPSED_STORAGE_KEY, next ? 'true' : 'false');
+ } catch {
+ // ignore
+ }
+ return next;
+ });
  };
 
  const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
@@ -9067,7 +9116,8 @@ export default function App() {
  mustSelectMajor ||
  isMajorSelectModalOpen ||
  isNoticeboardOpen ||
- Boolean(activeNoticePopup)
+ Boolean(activeNoticePopup) ||
+ isCountdownModalOpen
  );
 
  useEffect(() => {
@@ -9108,6 +9158,7 @@ export default function App() {
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
  if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
  if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+ if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
  if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
  if (isPastSemestersWizardOpen && !isSavingPastSemesters) { setIsPastSemestersWizardOpen(false); return; }
  if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
@@ -9235,6 +9286,7 @@ export default function App() {
   if (semesterToDelete) depth += 1;
   if (isDegreeCreditsModalOpen) depth += 1;
   if (isThresholdModalOpen) depth += 1;
+  if (isCountdownModalOpen) depth += 1;
   if (isNotifSettingsModalOpen) depth += 1;
   if (isStatsModalOpen) depth += 1;
   if (isFeedbackOpen) depth += 1;
@@ -9313,6 +9365,7 @@ export default function App() {
    if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
    if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
    if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+   if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
    if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
    if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
    if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
@@ -10896,6 +10949,272 @@ export default function App() {
   };
  }, [user, notifEnabled, notifPermissionState, todayDueItems, todayIso, untimedReminderTime, timedLeadMinutes]);
 
+ const isCountdownActive = Boolean(
+  countdownConfig &&
+  countdownConfig.active === true &&
+  !countdownConfig.acknowledgedByAdmin &&
+  typeof countdownConfig.targetAtMs === 'number' &&
+  !isNaN(countdownConfig.targetAtMs)
+ );
+
+ const isUserInCountdownAudience = useMemo(() => {
+  if (!isCountdownActive || !countdownConfig) return false;
+  const audience = countdownConfig.targetAudience || 'all';
+  if (audience === 'gazdinfo') {
+   return isUserGazdinfo;
+  }
+  return true;
+ }, [isCountdownActive, countdownConfig, isUserGazdinfo]);
+
+ const isCountdownVisibleToUser = Boolean(
+  isCountdownActive && (isAdmin || isUserInCountdownAudience)
+ );
+
+ useEffect(() => {
+  if (!isCountdownVisibleToUser || !countdownConfig) return;
+  setCountdownNowMs(Date.now());
+  const timerId = setInterval(() => {
+   setCountdownNowMs(Date.now());
+  }, 1000);
+  return () => clearInterval(timerId);
+ }, [isCountdownVisibleToUser, countdownConfig?.id, countdownConfig?.targetAtMs]);
+
+ const formatCountdownTargetHu = (cfg) => {
+  if (!cfg) return '';
+  const dateIso = normalizeDateToIso(cfg.targetDate);
+  const timeStr = normalizeTimeHHMM(cfg.targetTime, '');
+  if (dateIso) {
+   return `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
+  }
+  if (typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
+   const d = new Date(cfg.targetAtMs);
+   const y = d.getFullYear();
+   const m = String(d.getMonth() + 1).padStart(2, '0');
+   const day = String(d.getDate()).padStart(2, '0');
+   const hh = String(d.getHours()).padStart(2, '0');
+   const mm = String(d.getMinutes()).padStart(2, '0');
+   return `${y}. ${m}. ${day}. ${hh}:${mm}`;
+  }
+  return '';
+ };
+
+ const formatCountdownRemaining = (remainingMs) => {
+  const safeMs = Math.max(0, Number(remainingMs) || 0);
+  const totalSec = Math.floor(safeMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(mins).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return {
+   days,
+   hours,
+   mins,
+   secs,
+   fullText: days > 0 ? `${days} nap ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`,
+   compactText: days > 0 ? `${days}n ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`
+  };
+ };
+
+ // Countdown notification scheduler (on start + 1 day, 1 hour, 15 minutes, 0 minutes before expiry)
+ useEffect(() => {
+  if (!user || !isCountdownActive || !countdownConfig) return;
+  if (!isUserInCountdownAudience) return;
+
+  const checkCountdownNotifications = () => {
+   if (!notifEnabled || notifPermissionState !== 'granted') return;
+   const now = Date.now();
+   const targetAtMs = Number(countdownConfig.targetAtMs);
+   const startedAtMs = Number(countdownConfig.startedAtMs) || targetAtMs;
+   if (isNaN(targetAtMs)) return;
+
+   const remainingMs = targetAtMs - now;
+   const totalDurationMs = Math.max(0, targetAtMs - startedAtMs);
+   const cId = countdownConfig.id || String(targetAtMs);
+   const title = countdownConfig.title || 'Visszaszámláló';
+   const targetLabel = formatCountdownTargetHu(countdownConfig);
+
+   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+   const ONE_HOUR_MS = 60 * 60 * 1000;
+   const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+
+   // 1) Új visszaszámláló indult (ha még nem járt le, és nem saját maga indította el)
+   const isSelfCreated = Boolean(
+    countdownConfig.createdBy &&
+    user?.email &&
+    countdownConfig.createdBy.toLowerCase() === user.email.toLowerCase()
+   );
+   if (remainingMs > 0 && !isSelfCreated) {
+    dispatchSystemNotification({
+     tag: `bge_countdown_start_${cId}`,
+     title: `⏳ Új visszaszámláló indult: ${title}`,
+     body: `Lejárat: ${targetLabel}`
+    });
+   }
+
+   // 2) Lejárat előtt 1 nappal
+   if (
+    totalDurationMs >= ONE_DAY_MS - 60000 &&
+    remainingMs <= ONE_DAY_MS &&
+    remainingMs > ONE_HOUR_MS
+   ) {
+    dispatchSystemNotification({
+     tag: `bge_countdown_1d_${cId}`,
+     title: `⏳ 1 nap múlva lejár: ${title}`,
+     body: `Kevesebb mint 24 óra van hátra (${targetLabel}).`
+    });
+   }
+
+   // 3) Lejárat előtt 1 órával
+   if (
+    totalDurationMs >= ONE_HOUR_MS - 60000 &&
+    remainingMs <= ONE_HOUR_MS &&
+    remainingMs > FIFTEEN_MIN_MS
+   ) {
+    dispatchSystemNotification({
+     tag: `bge_countdown_1h_${cId}`,
+     title: `⏰ 1 óra múlva lejár: ${title}`,
+     body: `Kevesebb mint 1 óra van hátra (${targetLabel}).`
+    });
+   }
+
+   // 4) Lejárat előtt 15 perccel
+   if (
+    totalDurationMs >= FIFTEEN_MIN_MS - 60000 &&
+    remainingMs <= FIFTEEN_MIN_MS &&
+    remainingMs > 0
+   ) {
+    dispatchSystemNotification({
+     tag: `bge_countdown_15m_${cId}`,
+     title: `🔔 15 perc múlva: ${title}`,
+     body: `Mindjárt itt az idő! Lejárat: ${targetLabel}.`
+    });
+   }
+
+   // 5) Lejáratkor (0 perccel, az esemény idején)
+   if (remainingMs <= 0) {
+    dispatchSystemNotification({
+     tag: `bge_countdown_0m_${cId}`,
+     title: `🚨 Elérkezett az idő: ${title}`,
+     body: `A visszaszámláló lejárt (${targetLabel})!`
+    });
+   }
+  };
+
+  checkCountdownNotifications();
+  const intervalId = setInterval(checkCountdownNotifications, 5 * 1000);
+  const onVis = () => {
+   if (document.visibilityState === 'visible') checkCountdownNotifications();
+  };
+  document.addEventListener('visibilitychange', onVis);
+
+  return () => {
+   clearInterval(intervalId);
+   document.removeEventListener('visibilitychange', onVis);
+  };
+ }, [user, isCountdownActive, countdownConfig, isUserInCountdownAudience, notifEnabled, notifPermissionState]);
+
+ const handleOpenCountdownModal = () => {
+  if (!isAdmin) return;
+  if (isCountdownActive && countdownConfig) {
+   setCountdownTitleDraft(countdownConfig.title || '');
+   setCountdownDateDraft(normalizeDateToIso(countdownConfig.targetDate) || getTodayIsoLocal());
+   setCountdownTimeDraft(normalizeTimeHHMM(countdownConfig.targetTime, '12:00'));
+   setCountdownAudienceDraft(countdownConfig.targetAudience === 'gazdinfo' ? 'gazdinfo' : 'all');
+  } else {
+   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+   const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+   setCountdownTitleDraft('');
+   setCountdownDateDraft(iso);
+   setCountdownTimeDraft('12:00');
+   setCountdownAudienceDraft('all');
+  }
+  setIsCountdownModalOpen(true);
+ };
+
+ const handleSaveCountdown = async (e) => {
+  if (e && e.preventDefault) e.preventDefault();
+  if (!isAdmin || isSavingCountdown) return;
+  const trimmedTitle = countdownTitleDraft.trim();
+  const dateIso = normalizeDateToIso(countdownDateDraft);
+  const timeNorm = normalizeTimeHHMM(countdownTimeDraft, '');
+  if (!trimmedTitle || !dateIso || !timeNorm) return;
+
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const [hh, mm] = timeNorm.split(':').map(Number);
+  const targetAtMs = new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+  if (isNaN(targetAtMs)) return;
+
+  const nowMs = Date.now();
+  if (targetAtMs <= nowMs) {
+   alert('Kérlek, jövőbeli dátumot és időpontot adj meg a visszaszámláló lejáratához!');
+   return;
+  }
+
+  setIsSavingCountdown(true);
+  try {
+   const audience = countdownAudienceDraft === 'gazdinfo' ? 'gazdinfo' : 'all';
+   const countdownId = `countdown_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+   await setDoc(doc(db, 'appConfig', 'countdown'), {
+    id: countdownId,
+    active: true,
+    acknowledgedByAdmin: false,
+    title: trimmedTitle,
+    targetDate: dateIso,
+    targetTime: timeNorm,
+    targetAtMs,
+    startedAtMs: nowMs,
+    targetAudience: audience,
+    milestonesMs: {
+     before1d: targetAtMs - 24 * 60 * 60 * 1000,
+     before1h: targetAtMs - 60 * 60 * 1000,
+     before15m: targetAtMs - 15 * 60 * 1000,
+     atEvent: targetAtMs
+    },
+    createdBy: user?.email || CREATOR_EMAIL,
+    updatedAt: serverTimestamp(),
+    updatedAtMs: nowMs
+   });
+
+   setIsCountdownModalOpen(false);
+   showToast(
+    audience === 'gazdinfo'
+     ? `Visszaszámláló elindítva (Gazdinfó): ${trimmedTitle}`
+     : `Visszaszámláló elindítva (Mindenki): ${trimmedTitle}`
+   );
+  } catch (err) {
+   alert('Hiba a visszaszámláló mentésekor: ' + err.message);
+  } finally {
+   setIsSavingCountdown(false);
+  }
+ };
+
+ const handleAcknowledgeCountdown = async () => {
+  if (!isAdmin || isAcknowledgingCountdown || !countdownConfig) return;
+  setIsAcknowledgingCountdown(true);
+  try {
+   await setDoc(
+    doc(db, 'appConfig', 'countdown'),
+    {
+     active: false,
+     acknowledgedByAdmin: true,
+     acknowledgedAtMs: Date.now(),
+     acknowledgedBy: user?.email || CREATOR_EMAIL,
+     updatedAt: serverTimestamp()
+    },
+    { merge: true }
+   );
+   setIsCountdownModalOpen(false);
+   showToast('Visszaszámláló leokézva és elrejtve mindenkinél.');
+  } catch (err) {
+   alert('Hiba a visszaszámláló leokézásakor: ' + err.message);
+  } finally {
+   setIsAcknowledgingCountdown(false);
+  }
+ };
+
  const handleTodayAttendanceToggle = async (subjectId, sessionKind, sessionIdx, targetStatus) => {
   if (!user) return;
   const subj = subjects.find(s => s.id === subjectId);
@@ -11109,6 +11428,263 @@ export default function App() {
  const inputStyle = darkMode
  ? 'bg-slate-900/45 border-white/15 text-white placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm'
  : 'bg-white/62 border-slate-300/75 text-slate-900 placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm';
+
+
+ const renderCountdownBanner = (extraMarginClass = 'mb-4 sm:mb-5') => {
+  if (!isCountdownVisibleToUser || !countdownConfig) return null;
+
+  const targetAtMs = Number(countdownConfig.targetAtMs);
+  const startedAtMs = Number(countdownConfig.startedAtMs) || (targetAtMs - 1000);
+  const totalDurationMs = Math.max(1000, targetAtMs - startedAtMs);
+  const remainingMs = Math.max(0, targetAtMs - countdownNowMs);
+  const isExpired = countdownNowMs >= targetAtMs;
+  const elapsedPct = isExpired
+   ? 100
+   : Math.min(100, Math.max(0, ((totalDurationMs - remainingMs) / totalDurationMs) * 100));
+  const isUrgent = !isExpired && remainingMs <= 60 * 60 * 1000;
+  const formatted = formatCountdownRemaining(remainingMs);
+  const targetLabel = formatCountdownTargetHu(countdownConfig);
+  const audienceLabel = countdownConfig.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki';
+
+  const borderTone = isExpired
+   ? darkMode
+    ? 'border-emerald-400/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(16,185,129,0.22)]'
+    : 'border-emerald-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(16,185,129,0.16)]'
+   : isUrgent
+    ? darkMode
+     ? 'border-rose-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(244,63,94,0.2)]'
+     : 'border-rose-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(244,63,94,0.14)]'
+    : darkMode
+     ? 'border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
+     : 'border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
+
+  const barGradient = isExpired
+   ? 'bg-emerald-500'
+   : isUrgent
+    ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
+    : 'bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-400';
+
+  if (isCountdownCollapsed) {
+   return (
+    <section className={extraMarginClass}>
+     <div
+      className={`relative rounded-2xl border overflow-hidden backdrop-blur-xl transition-all ${
+       darkMode ? 'bg-slate-900/55' : 'bg-white/62'
+      } ${borderTone}`}
+     >
+      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+       <button
+        type="button"
+        data-no-glass="true"
+        onClick={toggleCountdownCollapsed}
+        className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer bg-transparent"
+        title="Visszaszámláló kibontása"
+       >
+        <div
+         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+          isExpired
+           ? 'bg-emerald-500 text-white'
+           : isUrgent
+            ? 'bg-rose-500 text-white'
+            : 'bg-amber-400 text-slate-950'
+         }`}
+        >
+         {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+        </div>
+        <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+         {countdownConfig.title}
+        </span>
+        {isAdmin && (
+         <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
+          {audienceLabel}
+         </span>
+        )}
+       </button>
+
+       <div className="flex items-center gap-2 shrink-0">
+        <span
+         className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums ${
+          isExpired
+           ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
+           : isUrgent
+            ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
+            : darkMode
+             ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+             : 'bg-amber-100 text-amber-800 border border-amber-300'
+         }`}
+        >
+         {isExpired ? 'Lejárt!' : formatted.compactText}
+        </span>
+
+        {isExpired && isAdmin && (
+         <button
+          type="button"
+          disabled={isAcknowledgingCountdown}
+          onClick={handleAcknowledgeCountdown}
+          className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
+         >
+          <Check className="w-3 h-3" /> Leokézás
+         </button>
+        )}
+
+        <button
+         type="button"
+         data-no-glass="true"
+         onClick={toggleCountdownCollapsed}
+         title="Visszaszámláló kibontása"
+         aria-label="Visszaszámláló kibontása"
+         className={`p-1 rounded-lg transition cursor-pointer ${
+          darkMode ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/5'
+         }`}
+        >
+         <ChevronDown className="w-4 h-4" />
+        </button>
+       </div>
+      </div>
+
+      <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
+       <div
+        className={`h-full transition-[width] duration-700 ${barGradient}`}
+        style={{ width: `${elapsedPct}%` }}
+       />
+      </div>
+     </div>
+    </section>
+   );
+  }
+
+  return (
+   <section className={extraMarginClass}>
+    <div
+     className={`rounded-2xl border p-3.5 sm:p-4 backdrop-blur-xl transition-all space-y-3 ${
+      darkMode ? 'bg-slate-900/55' : 'bg-white/62'
+     } ${borderTone}`}
+    >
+     <div className="flex items-start justify-between gap-2.5">
+      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+       <div
+        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${
+         isExpired
+          ? 'bg-emerald-500 text-white'
+          : isUrgent
+           ? 'bg-rose-500 text-white'
+           : 'bg-amber-400 text-slate-950'
+        }`}
+       >
+        {isExpired ? <BellRing className="w-4 h-4 sm:w-5 sm:h-5" /> : <Clock className="w-4 h-4 sm:w-5 sm:h-5" />}
+       </div>
+       <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 flex-wrap">
+         <h2 className={`text-sm sm:text-base font-extrabold leading-tight ${textStrong}`}>
+          {countdownConfig.title}
+         </h2>
+         {isAdmin && (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
+           Célközönség: {audienceLabel}
+          </span>
+         )}
+        </div>
+        <p className={`text-[11px] sm:text-xs font-semibold mt-0.5 flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+         <span>Lejárat: {targetLabel}</span>
+         {isExpired && (
+          <span className="text-emerald-500 font-extrabold">• Az esemény elérkezett!</span>
+         )}
+        </p>
+       </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+       <span
+        className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight ${
+         isExpired
+          ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
+          : isUrgent
+           ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40'
+           : darkMode
+            ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+            : 'bg-amber-100 text-amber-900 border border-amber-300'
+        }`}
+       >
+        {isExpired ? '00:00:00' : formatted.fullText}
+       </span>
+
+       <button
+        type="button"
+        data-no-glass="true"
+        onClick={toggleCountdownCollapsed}
+        title="Összecsukás kis méretre"
+        aria-label="Összecsukás kis méretre"
+        className={`p-1.5 rounded-xl border transition cursor-pointer ${
+         darkMode
+          ? 'bg-slate-800/70 border-white/10 text-slate-300 hover:text-white'
+          : 'bg-white/70 border-slate-200 text-slate-600 hover:text-slate-950'
+        }`}
+       >
+        <ChevronDown className="w-4 h-4 rotate-180" />
+       </button>
+      </div>
+     </div>
+
+     <div className="space-y-1.5">
+      <div
+       className={`h-2.5 w-full rounded-full overflow-hidden border ${
+        darkMode ? 'bg-slate-800/75 border-white/10' : 'bg-slate-200/75 border-slate-300/60'
+       }`}
+      >
+       <div
+        className={`h-full rounded-full transition-[width] duration-700 ${barGradient}`}
+        style={{ width: `${elapsedPct}%` }}
+       />
+      </div>
+      <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold">
+       <span className={textMuted}>
+        {isExpired ? '100% • Lejárt' : `${formatHu(elapsedPct, 0)}% eltelt`}
+       </span>
+       <span className={isExpired ? 'text-emerald-500 font-bold' : textMuted}>
+        {isExpired
+         ? (isAdmin ? 'Admin jóváhagyásra vár' : 'Elérkezett a kitűzött időpont!')
+         : `${formatHu(Math.max(0, 100 - elapsedPct), 0)}% van hátra`}
+       </span>
+      </div>
+     </div>
+
+     {isAdmin && (
+      <div className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 ${
+       darkMode ? 'border-white/10' : 'border-slate-200/80'
+      }`}>
+       <button
+        type="button"
+        onClick={handleOpenCountdownModal}
+        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+         darkMode
+          ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200'
+          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+        }`}
+       >
+        <Pencil className="w-3.5 h-3.5" /> Szerkesztés (Admin)
+       </button>
+
+       {isExpired ? (
+        <button
+         type="button"
+         disabled={isAcknowledgingCountdown}
+         onClick={handleAcknowledgeCountdown}
+         className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white flex items-center gap-1.5 shadow-md shadow-emerald-500/25 transition cursor-pointer"
+        >
+         <Check className="w-4 h-4" />
+         <span>{isAcknowledgingCountdown ? 'Mentés...' : 'Leokézás (Elrejtés mindenkinél)'}</span>
+        </button>
+       ) : (
+        <span className={`text-[10px] sm:text-[11px] ${textMuted}`}>
+         Értesítések: 1 nap • 1 óra • 15 perc • 0 perc
+        </span>
+       )}
+      </div>
+     )}
+    </div>
+   </section>
+  );
+ };
 
  const shiftCalendarWeek = (deltaWeeks) => {
   const iso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
@@ -11530,6 +12106,7 @@ export default function App() {
     )}
 
     <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
+     {renderCountdownBanner('mb-0')}
      {/* HETI VEZÉRLŐSÁV + TÍPUS SZŰRŐK */}
      <section className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${bgCard}`}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -12760,6 +13337,7 @@ export default function App() {
  </header>
 
  <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-4 sm:pt-6 relative z-0 overflow-x-clip">
+ {renderCountdownBanner()}
  <div className={`rounded-2xl border p-4 sm:p-5 mb-4 sm:mb-5 space-y-3 ${bgCard}`}>
  <div className="flex items-start justify-between gap-2">
  <div className="min-w-0 flex-1">
@@ -14315,6 +14893,7 @@ export default function App() {
  </header>
 
  <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-7 space-y-5 overflow-x-clip">
+ {renderCountdownBanner('mb-0')}
  {/* 1. HALLGATÓI PROFIL KÁRTYA */}
  <div className={`rounded-2xl border p-4 sm:p-6 space-y-4 ${bgCard}`}>
  <div className="flex items-center justify-between gap-2">
@@ -15000,6 +15579,45 @@ export default function App() {
  : 'translate-x-1 bg-white'
  }`}
  />
+ </span>
+ </button>
+ )}
+ {isAdmin && (
+ <button
+ type="button"
+ onClick={handleOpenCountdownModal}
+ className={`sm:col-span-2 w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+ isCountdownActive
+ ? darkMode
+  ? 'bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border-amber-400/50 shadow-sm'
+  : 'bg-amber-50 hover:bg-amber-100/80 text-amber-900 border-amber-400/70 shadow-sm'
+ : darkMode
+  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
+  : 'bg-white/65 hover:bg-slate-100/80 text-slate-800 border-slate-200/90'
+ }`}
+ >
+ <span className="flex items-center gap-2.5 min-w-0">
+ <Clock className="w-4 h-4 shrink-0 text-amber-500" />
+ <span className="min-w-0">
+ <span className="block truncate">Visszaszámláló (Admin)</span>
+ {isCountdownActive && countdownConfig && (
+ <span className={`block text-[11px] font-semibold truncate ${textMuted}`}>
+ Aktív: {countdownConfig.title} ({countdownConfig.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki'})
+ </span>
+ )}
+ </span>
+ </span>
+ <span className="flex items-center gap-2 shrink-0">
+ {isCountdownActive && (
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+ countdownNowMs >= Number(countdownConfig?.targetAtMs)
+ ? 'bg-emerald-500 text-white'
+ : 'bg-amber-400 text-slate-950'
+ }`}>
+ {countdownNowMs >= Number(countdownConfig?.targetAtMs) ? 'Lejárt' : 'Aktív'}
+ </span>
+ )}
+ <ChevronRight className={`w-4 h-4 shrink-0 ${textMuted}`} />
  </span>
  </button>
  )}
@@ -15972,6 +16590,7 @@ export default function App() {
  )}
 
  <main className="max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-4 overflow-x-clip">
+ {renderCountdownBanner()}
  <div className={`mb-5 sm:mb-6 rounded-2xl border px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 shadow-xs transition-all ${
  darkMode
  ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/25 border-amber-400/35 text-slate-100'
@@ -16618,6 +17237,7 @@ export default function App() {
  </header>
 
  <main className="max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-6 relative z-0 overflow-x-clip">
+ {renderCountdownBanner()}
  {isAdmin && semesterSubjects.length > 0 && (
  <div className={`mb-5 px-3.5 sm:px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
  darkMode
@@ -23476,6 +24096,215 @@ export default function App() {
  className="px-4 py-2 text-sm font-bold bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-slate-950 rounded-lg cursor-pointer"
  >
  {isSavingNotifPrefs ? 'Mentés...' : 'Beállítások mentése'}
+ </button>
+ </div>
+ </form>
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
+
+ {/* ADMIN VISSZASZÁMLÁLÓ KONFIGURÁCIÓ ABLAK */}
+ <AnimatedPresence show={Boolean(isAdmin && isCountdownModalOpen)} variant="modal" duration={240}>
+ {isAdmin && isCountdownModalOpen && (
+ <div
+ data-top-modal="true"
+ onClick={() => { if (!isSavingCountdown && !isAcknowledgingCountdown) setIsCountdownModalOpen(false); }}
+ className={`fixed inset-0 ${modalBackdrop} z-[70] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ >
+ <div className={`px-5 py-4 flex items-center justify-between gap-3 shrink-0 ${modalHeader}`}>
+ <div className="flex items-center gap-3 min-w-0">
+ <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+ <Clock className="w-5 h-5" />
+ </div>
+ <div className="min-w-0">
+ <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border mb-0.5 ${
+ darkMode ? 'bg-amber-400/20 text-amber-300 border-amber-400/35' : 'bg-amber-400/25 text-amber-800 border-amber-500/40'
+ }`}>
+ Admin vezérlő
+ </span>
+ <h2 className="font-extrabold text-base sm:text-lg leading-tight truncate">
+ Visszaszámláló beállítása
+ </h2>
+ </div>
+ </div>
+ <button
+ data-no-glass="true"
+ type="button"
+ disabled={isSavingCountdown || isAcknowledgingCountdown}
+ onClick={() => setIsCountdownModalOpen(false)}
+ title="Bezárás"
+ className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </div>
+
+ <form onSubmit={handleSaveCountdown} className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0">
+ {isCountdownActive && countdownConfig && (
+ <div className={`p-3.5 rounded-2xl border space-y-2.5 ${
+ countdownNowMs >= Number(countdownConfig.targetAtMs)
+ ? darkMode ? 'bg-emerald-950/35 border-emerald-500/45' : 'bg-emerald-50 border-emerald-300'
+ : darkMode ? 'bg-amber-950/25 border-amber-400/40' : 'bg-amber-50/90 border-amber-300'
+ }`}>
+ <div className="flex items-center justify-between gap-2">
+ <span className={`text-xs font-extrabold ${textStrong}`}>
+ Jelenleg futó visszaszámláló
+ </span>
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+ countdownNowMs >= Number(countdownConfig.targetAtMs)
+ ? 'bg-emerald-500 text-white'
+ : 'bg-amber-400 text-slate-950'
+ }`}>
+ {countdownNowMs >= Number(countdownConfig.targetAtMs) ? 'Lejárt' : 'Aktív'}
+ </span>
+ </div>
+ <p className={`text-xs font-bold ${textStrong}`}>
+ {countdownConfig.title}
+ </p>
+ <p className={`text-[11px] ${textMuted}`}>
+ Lejárat: {formatCountdownTargetHu(countdownConfig)} • Célközönség: <strong>{countdownConfig.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki'}</strong>
+ </p>
+ <button
+ type="button"
+ disabled={isAcknowledgingCountdown || isSavingCountdown}
+ onClick={handleAcknowledgeCountdown}
+ className={`w-full py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+ countdownNowMs >= Number(countdownConfig.targetAtMs)
+ ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-sm'
+ : 'bg-rose-600 hover:bg-rose-500 text-white shadow-sm'
+ }`}
+ >
+ <Check className="w-4 h-4" />
+ <span>
+ {isAcknowledgingCountdown
+ ? 'Folyamatban...'
+ : countdownNowMs >= Number(countdownConfig.targetAtMs)
+ ? 'Leokézás (Elrejtés mindenkinél)'
+ : 'Visszaszámláló leállítása és elrejtése'}
+ </span>
+ </button>
+ </div>
+ )}
+
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Cím *
+ </label>
+ <input
+ type="text"
+ required
+ maxLength={100}
+ placeholder="Pl. Tárgyfelvétel kezdete / ZH határidő"
+ value={countdownTitleDraft}
+ onChange={(e) => setCountdownTitleDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Lejárat dátuma *
+ </label>
+ <input
+ type="date"
+ required
+ value={countdownDateDraft}
+ onChange={(e) => setCountdownDateDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Lejárat ideje *
+ </label>
+ <input
+ type="time"
+ required
+ value={countdownTimeDraft}
+ onChange={(e) => setCountdownTimeDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+ </div>
+
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Célközönség *
+ </label>
+ <div className="grid grid-cols-2 gap-2">
+ <button
+ type="button"
+ onClick={() => setCountdownAudienceDraft('all')}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+ countdownAudienceDraft === 'all'
+ ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+ : darkMode
+  ? 'bg-slate-800/70 text-slate-300 border-white/10 hover:bg-slate-800'
+  : 'bg-white/70 text-slate-700 border-slate-200 hover:bg-slate-100'
+ }`}
+ >
+ <Users className="w-4 h-4 shrink-0" />
+ <span>Mindenki</span>
+ </button>
+ <button
+ type="button"
+ onClick={() => setCountdownAudienceDraft('gazdinfo')}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+ countdownAudienceDraft === 'gazdinfo'
+ ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+ : darkMode
+  ? 'bg-slate-800/70 text-slate-300 border-white/10 hover:bg-slate-800'
+  : 'bg-white/70 text-slate-700 border-slate-200 hover:bg-slate-100'
+ }`}
+ >
+ <GraduationCap className="w-4 h-4 shrink-0" />
+ <span>Gazdinfó</span>
+ </button>
+ </div>
+ </div>
+
+ <div className={`p-3.5 rounded-2xl border text-[11px] sm:text-xs leading-relaxed space-y-1 ${bgSubCard} ${textMuted}`}>
+ <p className={`font-bold flex items-center gap-1.5 ${textStrong}`}>
+ <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" /> Automatikus értesítések
+ </p>
+ <p>
+ Elindításkor az érintett célközönség értesítést kap, majd a lejárat előtt <strong>1 nappal</strong>, <strong>1 órával</strong>, <strong>15 perccel</strong> és <strong>0 perccel (az esemény idején)</strong> is értesítést küld a rendszer.
+ </p>
+ <p>
+ Lejárat után a sáv mindaddig látható marad mindenkinél, amíg adminként le nem okézod.
+ </p>
+ </div>
+
+ <div className="flex justify-end gap-2 pt-2">
+ <button
+ data-no-glass="true"
+ type="button"
+ disabled={isSavingCountdown}
+ onClick={() => setIsCountdownModalOpen(false)}
+ className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
+ >
+ Mégse
+ </button>
+ <button
+ type="submit"
+ disabled={isSavingCountdown || !countdownTitleDraft.trim() || !countdownDateDraft || !countdownTimeDraft}
+ className="px-5 py-2.5 text-sm font-extrabold bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-slate-950 rounded-xl shadow-md flex items-center gap-1.5 transition cursor-pointer"
+ >
+ <Clock className="w-4 h-4" />
+ <span>
+ {isSavingCountdown
+ ? 'Indítás...'
+ : isCountdownActive
+ ? 'Frissítés / Újraindítás'
+ : 'Visszaszámláló indítása'}
+ </span>
  </button>
  </div>
  </form>

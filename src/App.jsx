@@ -1765,13 +1765,29 @@ function classifyTimetableCourseType(rawType) {
  return 'practice';
 }
 
-async function parseNeptunTimetableWorkbook(arrayBuffer) {
+function getSemesterDateRange(semesterCode) {
+ const canonical = getCanonicalSemesterCode(semesterCode);
+ const m = canonical.match(/^(20\d{2})\/(20\d{2})\/([12])$/);
+ if (!m) return null;
+ const startYear = Number(m[1]);
+ const endYear = Number(m[2]);
+ const term = Number(m[3]);
+ if (term === 1) {
+  return { minDate: `${startYear}-08-15`, maxDate: `${endYear}-01-31` };
+ }
+ return { minDate: `${endYear}-01-20`, maxDate: `${endYear}-07-15` };
+}
+
+async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = '') {
  const XLSX = await getXlsxLib();
  const wb = XLSX.read(arrayBuffer, { type: 'array' });
  const courseMap = new Map();
  let totalEvents = 0;
+ const dateRange = getSemesterDateRange(targetSemesterCode);
 
- wb.SheetNames.forEach((sheetName) => {
+ const sheetsToProcess = wb.SheetNames.slice(0, 2);
+
+ sheetsToProcess.forEach((sheetName) => {
   const sheet = wb.Sheets[sheetName];
   if (!sheet) return;
   const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
@@ -1781,17 +1797,27 @@ async function parseNeptunTimetableWorkbook(arrayBuffer) {
   let colStart = -1;
   let colName = -1;
   let colType = -1;
+  let colEventKind = -1;
 
-  for (let r = 0; r < Math.min(rows.length, 25); r++) {
+  for (let r = 0; r < Math.min(rows.length, 30); r++) {
    const row = Array.isArray(rows[r]) ? rows[r] : [];
    const normCells = row.map(c => normalizeCourseNameForTimetable(c));
-   const foundStart = normCells.findIndex(c => c === 'kezdes' || c.includes('kezdes') || c === 'start');
-   const foundName = normCells.findIndex(c => c === 'nev' || c.includes('targynev') || c === 'name' || c.includes('tantargy'));
+   const foundStart = normCells.findIndex(c =>
+    c === 'kezdes' || c === 'kezdes idopontja' || c.includes('kezdes') || c === 'start' || c === 'start date'
+   );
+   const foundName = normCells.findIndex(c =>
+    c === 'nev' || c === 'targy neve' || c === 'targynev' || c.includes('targy nev') || c === 'name' || c === 'subject'
+   );
    if (foundStart !== -1 && foundName !== -1) {
     headerRowIdx = r;
     colStart = foundStart;
     colName = foundName;
-    colType = normCells.findIndex(c => c.includes('kurzus tipus') || c.includes('tipus') || c.includes('type'));
+    colType = normCells.findIndex(c =>
+     c.includes('kurzus tipus') || c.includes('kurzustipus') || c === 'tipus' || c === 'type'
+    );
+    colEventKind = normCells.findIndex(c =>
+     c.includes('esemeny tipus') || c.includes('esemenytipus') || c.includes('kategoria')
+    );
     break;
    }
   }
@@ -1803,20 +1829,36 @@ async function parseNeptunTimetableWorkbook(arrayBuffer) {
    const rawStart = row[colStart];
    const rawName = String(row[colName] || '').trim();
    const rawType = colType !== -1 ? String(row[colType] || '').trim() : '';
+   const rawEventKind = colEventKind !== -1 ? normalizeCourseNameForTimetable(row[colEventKind]) : '';
 
    if (!rawName) continue;
+
+   if (
+    rawEventKind.includes('vizsga') ||
+    rawEventKind.includes('exam') ||
+    rawEventKind.includes('szunet') ||
+    rawEventKind.includes('holiday')
+   ) {
+    continue;
+   }
+
    const parsedStart = parseNeptunTimetableStart(rawStart);
    if (!parsedStart) continue;
 
-   const normName = normalizeCourseNameForTimetable(rawName);
+   if (dateRange && (parsedStart.date < dateRange.minDate || parsedStart.date > dateRange.maxDate)) {
+    continue;
+   }
+
+   const cleanedDisplayName = rawName.replace(/\s*\([A-Z0-9_\-\/]{4,}\)\s*$/i, '').trim() || rawName;
+   const normName = normalizeCourseNameForTimetable(cleanedDisplayName);
    if (!normName) continue;
 
-   const kind = classifyTimetableCourseType(rawType);
+   const kind = classifyTimetableCourseType(`${rawType} ${rawEventKind}`);
    if (!courseMap.has(normName)) {
     courseMap.set(normName, {
-     name: rawName,
+     name: cleanedDisplayName,
      normalizedName: normName,
-     strippedName: stripParentheticalsForTimetable(rawName),
+     strippedName: stripParentheticalsForTimetable(cleanedDisplayName),
      practice: [],
      lecture: []
     });
@@ -1856,16 +1898,25 @@ function matchTimetableToSemesterSubjects(parsedTimetable, semSubjects) {
   const subjStripped = stripParentheticalsForTimetable(subj.name);
   if (!subjNorm) return;
 
-  let bestCourse = courses.find(c => c.normalizedName === subjNorm);
+  let bestCourse = courses.find(c => !usedCourseKeys.has(c.normalizedName) && c.normalizedName === subjNorm);
+
   if (!bestCourse && subjStripped) {
-   bestCourse = courses.find(c => c.strippedName === subjStripped || c.normalizedName === subjStripped);
-  }
-  if (!bestCourse && subjStripped.length >= 4) {
    bestCourse = courses.find(c =>
-    c.normalizedName.includes(subjStripped) ||
-    subjStripped.includes(c.strippedName) ||
-    (c.strippedName.length >= 4 && subjNorm.includes(c.strippedName))
+    !usedCourseKeys.has(c.normalizedName) &&
+    (c.strippedName === subjStripped || c.normalizedName === subjStripped)
    );
+  }
+
+  if (!bestCourse && subjStripped.length >= 5) {
+   const subjTokens = subjStripped.split(' ').filter(t => t.length >= 3);
+   bestCourse = courses.find(c => {
+    if (usedCourseKeys.has(c.normalizedName) || !c.strippedName) return false;
+    const cTokens = c.strippedName.split(' ').filter(t => t.length >= 3);
+    if (subjTokens.length === 0 || cTokens.length === 0) return false;
+    const common = subjTokens.filter(t => cTokens.includes(t));
+    const minLen = Math.min(subjTokens.length, cTokens.length);
+    return common.length >= minLen && Math.abs(subjTokens.length - cTokens.length) <= 1;
+   });
   }
 
   if (bestCourse) {
@@ -2670,7 +2721,7 @@ function mergeSubjectWithTemplate(subj, tpl, tplUpdatedMs) {
  const matchedExistingAssessmentIds = new Set();
  const mergedAssessments = [];
 
- tplAssessments.forEach((ta, idx) => {
+ tplAssessments.filter(ta => ta && ta.category !== 'Pluszpont').forEach((ta, idx) => {
  const mappedBucketId = ta.category === 'Egyeb'
  ? (ta.bucketId && bucketIdMap[ta.bucketId] ? bucketIdMap[ta.bucketId] : null)
  : undefined;
@@ -7273,10 +7324,12 @@ export default function App() {
  maxPoints: b.maxPoints ?? null
  }));
 
- const sanitizedAssessments = (subj.assessments || []).map(a => ({
+ const sanitizedAssessments = (subj.assessments || [])
+ .filter(a => a && a.category !== 'Pluszpont')
+ .map(a => ({
  id: a.id,
  category: a.category,
- title: a.title,
+ title: String(a.title || '').trim(),
  date: '',
  time: '',
  max: a.max !== undefined && a.max !== null && a.max !== ''
@@ -7429,7 +7482,9 @@ export default function App() {
  };
  });
 
- const newAssessments = (tpl.assessments || []).map((a, i) => ({
+ const newAssessments = (tpl.assessments || [])
+ .filter(a => a && a.category !== 'Pluszpont')
+ .map((a, i) => ({
  id: `item_${now}_${i}_${rand()}`,
  templateItemId: a.id,
  category: a.category,
@@ -9147,6 +9202,136 @@ export default function App() {
  return () => window.removeEventListener('keydown', handleModalKeyDown);
  });
 
+ const historyDepthRef = useRef(0);
+ const isHandlingPopStateRef = useRef(false);
+
+ const getNavigationDepth = () => {
+  let depth = 0;
+  if (activeView === 'semester' || activeView === 'calendar' || activeView === 'menu') depth = 1;
+  else if (activeView === 'subject') depth = 2;
+
+  if (isEditingNickname && activeView === 'menu') depth += 1;
+  if (isJokerModalOpen) depth += 1;
+  if (isAvgCalcOpen) depth += 1;
+  if (isSubjectModalOpen) depth += 1;
+  if (itemModal) depth += 1;
+  if (bucketModal) depth += 1;
+  if (itemCustomSortModal) depth += 1;
+  if (isCustomSortModalOpen) depth += 1;
+  if (isTimetableImportModalOpen) depth += 1;
+  if (isPastSemestersWizardOpen) depth += 1;
+  if (excelImportTargetSemCode) depth += 1;
+  if (isSemesterModalOpen) depth += 1;
+  if (editingSemesterOldName) depth += 1;
+  if (semesterToDelete) depth += 1;
+  if (isDegreeCreditsModalOpen) depth += 1;
+  if (isThresholdModalOpen) depth += 1;
+  if (isNotifSettingsModalOpen) depth += 1;
+  if (isStatsModalOpen) depth += 1;
+  if (isFeedbackOpen) depth += 1;
+  if (isTutorialOpen) depth += 1;
+  if (isChangelogOpen) depth += 1;
+  if (isNoticeboardOpen) depth += 1;
+  if (activeNoticePopup) depth += 1;
+  if (isInstallGuideOpen) depth += 1;
+  if (isGdprModalOpen) depth += 1;
+  if (isMajorSelectModalOpen) depth += 1;
+  return depth;
+ };
+
+ useEffect(() => {
+  if (isHandlingPopStateRef.current) {
+   isHandlingPopStateRef.current = false;
+   return;
+  }
+  const targetDepth = getNavigationDepth();
+  if (targetDepth > historyDepthRef.current) {
+   const diff = targetDepth - historyDepthRef.current;
+   for (let i = 0; i < diff; i++) {
+    window.history.pushState({ bgeNavDepth: historyDepthRef.current + i + 1 }, '');
+   }
+   historyDepthRef.current = targetDepth;
+  } else if (targetDepth < historyDepthRef.current) {
+   historyDepthRef.current = targetDepth;
+  }
+ });
+
+ useEffect(() => {
+  const handlePopState = () => {
+   if (mustAcceptGdpr || mustSelectMajor) {
+    window.history.pushState({ bgeNavDepth: 1 }, '');
+    return;
+   }
+
+   isHandlingPopStateRef.current = true;
+   historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
+
+   if (excelImportTargetSemCode && !isParsingExcel) { setExcelImportTargetSemCode(null); return; }
+   if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
+   if (itemModal) { setItemModal(null); return; }
+   if (bucketModal) { setBucketModal(null); return; }
+   if (isSubjectModalOpen) { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); return; }
+   if (isTimetableImportModalOpen && !isParsingTimetableExcel && !isSavingTimetableImport) {
+    if (timetableImportStep === 'review') {
+     setTimetableImportStep('upload');
+     setTimetableImportError('');
+     return;
+    }
+    setIsTimetableImportModalOpen(false);
+    return;
+   }
+   if (isJokerModalOpen && !isSavingJoker) {
+    if (jokerModalStep === 'score' && !pendingJokerInfo) {
+     setJokerModalStep('select');
+     return;
+    }
+    setIsJokerModalOpen(false);
+    return;
+   }
+   if (isPastSemestersWizardOpen && !isSavingPastSemesters) {
+    if (wizardStepIndex > 0) {
+     setWizardStepIndex(prev => Math.max(0, prev - 1));
+     return;
+    }
+    setIsPastSemestersWizardOpen(false);
+    return;
+   }
+   if (isMajorSelectModalOpen && !isSavingMajor) { setIsMajorSelectModalOpen(false); return; }
+   if (activeNoticePopup) { handleMarkNoticeAsRead(activeNoticePopup.id); return; }
+   if (isNoticeboardOpen) { setIsNoticeboardOpen(false); setIsAddingNotice(false); return; }
+   if (isGdprModalOpen) { setIsGdprModalOpen(false); return; }
+   if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
+   if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
+   if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
+   if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+   if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
+   if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
+   if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
+   if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
+   if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
+   if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
+   if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
+   if (isChangelogOpen) { handleCloseChangelog(); return; }
+   if (isTutorialOpen) { handleCloseTutorial(); return; }
+   if (isWelcomeOpen) { handleCloseWelcome(); return; }
+   if (activeView === 'menu' && isEditingNickname) { setIsEditingNickname(false); return; }
+
+   if (activeView === 'subject') {
+    closeSubjectPage();
+    return;
+   }
+   if (activeView === 'semester' || activeView === 'calendar' || activeView === 'menu') {
+    navigateWithSlide('home');
+    return;
+   }
+
+   isHandlingPopStateRef.current = false;
+  };
+
+  window.addEventListener('popstate', handlePopState);
+  return () => window.removeEventListener('popstate', handlePopState);
+ });
+
  const overlaySavedScrollPosRef = useRef(0);
  const prevAnyModalOpenRef = useRef(false);
 
@@ -9893,7 +10078,7 @@ export default function App() {
 
   try {
    const buffer = await file.arrayBuffer();
-   const parsed = await parseNeptunTimetableWorkbook(buffer);
+   const parsed = await parseNeptunTimetableWorkbook(buffer, selectedSemester);
 
    if (!parsed || parsed.totalEvents === 0 || parsed.courses.length === 0) {
     setTimetableImportError(

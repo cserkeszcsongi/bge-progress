@@ -9437,6 +9437,7 @@ export default function App() {
  const overlaySavedScrollPosRef = useRef(0);
  const overlayAnchorItemIdRef = useRef(null);
  const prevAnyModalOpenRef = useRef(false);
+ const lastKnownScrollPosByViewRef = useRef({ home: 0, semester: 0, subject: 0, calendar: 0, menu: 0 });
 
  const getCurrentDocumentScrollTop = () => {
  if (typeof window === 'undefined') return 0;
@@ -9448,11 +9449,23 @@ export default function App() {
  );
  };
 
+ useEffect(() => {
+ if (isAnyModalOpen) return;
+ const trackScroll = () => {
+ const y = getCurrentDocumentScrollTop();
+ lastKnownScrollPosByViewRef.current[activeView] = y;
+ };
+ trackScroll();
+ window.addEventListener('scroll', trackScroll, { passive: true });
+ return () => window.removeEventListener('scroll', trackScroll);
+ }, [activeView, isAnyModalOpen]);
+
  const captureScrollBeforeOverlay = (anchorItemId = null) => {
- const currentY = getCurrentDocumentScrollTop();
- if (currentY > 0 || overlaySavedScrollPosRef.current === 0) {
+ const currentY = Math.max(
+ getCurrentDocumentScrollTop(),
+ lastKnownScrollPosByViewRef.current[activeView] || 0
+ );
  overlaySavedScrollPosRef.current = currentY;
- }
  if (anchorItemId) {
  overlayAnchorItemIdRef.current = anchorItemId;
  }
@@ -9467,15 +9480,20 @@ export default function App() {
 
  useEffect(() => {
  if (isAnyModalOpen && !prevAnyModalOpenRef.current) {
- const currentY = getCurrentDocumentScrollTop();
- if (currentY > 0) {
- overlaySavedScrollPosRef.current = currentY;
+ const trackedY = lastKnownScrollPosByViewRef.current[activeView] || 0;
+ const liveY = getCurrentDocumentScrollTop();
+ const bestY = Math.max(overlaySavedScrollPosRef.current || 0, trackedY, liveY);
+ if (bestY > 0) {
+ overlaySavedScrollPosRef.current = bestY;
  }
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  if (document.documentElement) document.documentElement.scrollTop = 0;
  if (document.body) document.body.scrollTop = 0;
  } else if (!isAnyModalOpen && prevAnyModalOpenRef.current) {
- const restoreY = overlaySavedScrollPosRef.current || 0;
+ const restoreY = Math.max(
+ overlaySavedScrollPosRef.current || 0,
+ lastKnownScrollPosByViewRef.current[activeView] || 0
+ );
  const anchorId = overlayAnchorItemIdRef.current;
 
  const performRestore = () => {
@@ -9496,19 +9514,21 @@ export default function App() {
  }
  };
 
+ performRestore();
  requestAnimationFrame(() => {
  performRestore();
  requestAnimationFrame(() => {
  performRestore();
  setTimeout(() => {
  performRestore();
+ overlaySavedScrollPosRef.current = 0;
  overlayAnchorItemIdRef.current = null;
- }, 60);
+ }, 90);
  });
  });
  }
  prevAnyModalOpenRef.current = isAnyModalOpen;
- }, [isAnyModalOpen]);
+ }, [isAnyModalOpen, activeView]);
 
  const handleSaveBucketModal = async (e) => {
  if (e && e.preventDefault) e.preventDefault();

@@ -4255,11 +4255,10 @@ export default function App() {
  const MAX_ACTIVE_COUNTDOWNS = 3;
  const [countdownsList, setCountdownsList] = useState([]);
  const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
- const [collapsedCountdownIds, setCollapsedCountdownIds] = useState(() => {
+ const [expandedCountdownIds, setExpandedCountdownIds] = useState(() => {
  try {
- const raw = localStorage.getItem(COUNTDOWN_COLLAPSED_STORAGE_KEY);
- if (!raw || raw === 'false') return {};
- if (raw === 'true') return { __legacy_all__: true };
+ const raw = localStorage.getItem('bge_countdown_expanded_v1');
+ if (!raw) return {};
  const parsed = JSON.parse(raw);
  return parsed && typeof parsed === 'object' ? parsed : {};
  } catch {
@@ -4302,22 +4301,16 @@ export default function App() {
  }, []);
 
  const isCountdownItemCollapsed = (cId) => {
- if (!cId) return false;
- if (Object.prototype.hasOwnProperty.call(collapsedCountdownIds, cId)) {
- return Boolean(collapsedCountdownIds[cId]);
- }
- return Boolean(collapsedCountdownIds.__legacy_all__);
+ if (!cId) return true;
+ return !Boolean(expandedCountdownIds[cId]);
  };
 
  const toggleCountdownCollapsed = (cId) => {
  if (!cId) return;
- setCollapsedCountdownIds(prev => {
- const currentVal = Object.prototype.hasOwnProperty.call(prev, cId)
- ? Boolean(prev[cId])
- : Boolean(prev.__legacy_all__);
- const next = { ...prev, [cId]: !currentVal };
+ setExpandedCountdownIds(prev => {
+ const next = { ...prev, [cId]: !Boolean(prev[cId]) };
  try {
- localStorage.setItem(COUNTDOWN_COLLAPSED_STORAGE_KEY, JSON.stringify(next));
+ localStorage.setItem('bge_countdown_expanded_v1', JSON.stringify(next));
  } catch {
  // ignore
  }

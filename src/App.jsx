@@ -10529,7 +10529,24 @@ export default function App() {
  const [todayScoreDrafts, setTodayScoreDrafts] = useState({});
  const [savingTodayItemKey, setSavingTodayItemKey] = useState(null);
 
- const todayIso = getTodayIsoLocal();
+ const [todayIso, setTodayIso] = useState(() => getTodayIsoLocal());
+ useEffect(() => {
+  const syncTodayDate = () => {
+   const latestIso = getTodayIsoLocal();
+   setTodayIso(prev => (prev !== latestIso ? latestIso : prev));
+  };
+  const intervalId = setInterval(syncTodayDate, 30 * 1000);
+  const onVis = () => {
+   if (document.visibilityState === 'visible') syncTodayDate();
+  };
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('focus', syncTodayDate);
+  return () => {
+   clearInterval(intervalId);
+   document.removeEventListener('visibilitychange', onVis);
+   window.removeEventListener('focus', syncTodayDate);
+  };
+ }, []);
  const todayDisplayHu = `${getTodayFormattedHu()} (${getTodayWeekdayHu()})`;
 
  const todayDueItems = useMemo(() => {
@@ -10859,26 +10876,57 @@ export default function App() {
  // Sync today's reminder schedule to Firestore (so Firebase Cloud Functions can also send background web-push when the app is closed)
  useEffect(() => {
   if (!user || !userDataLoaded) return;
+  const currentIso = getTodayIsoLocal();
   const untimedMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? (8 * 60);
   const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
   const scheduledEntries = todayDueItems
    .map((it) => {
-   const eventStartMins = (!it.isAwaitingGrading && it.time) ? parseTimeHHMMToMinutes(it.time) : null;
+   const eventDateIso = it.dateIso || currentIso;
+   const isAwaiting = Boolean(
+    it.isAwaitingGrading ||
+    (!it.isCompleted && eventDateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
+   );
+   const eventStartMins = (!isAwaiting && it.time) ? parseTimeHHMMToMinutes(it.time) : null;
    const triggerMins = eventStartMins !== null
     ? Math.max(0, eventStartMins - leadMins)
     : untimedMins;
+   const dateStrHu = eventDateIso ? `${eventDateIso.replace(/-/g, '.')}.` : 'korábbi';
+   const isJoker = it.kind === 'joker_zh';
+   const isExam = it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga';
+   const isBonus = it.kind === 'assessment' && it.category === 'Pluszpont';
+   const isZh = it.kind === 'assessment' && it.category === 'ZH';
+   const notificationTitle = isAwaiting
+    ? (isJoker
+      ? `👑 Joker ZH eredményre vár: ${it.subjectName}`
+      : isExam
+       ? `🎓 Vizsga eredményre vár: ${it.subjectName}`
+       : isZh
+        ? `📝 ZH eredményre vár: ${it.subjectName}`
+        : isBonus
+         ? `⭐ Pluszpont eredményre vár: ${it.subjectName}`
+         : `📌 ${it.badgeLabel || 'Tétel'} eredményre vár: ${it.subjectName}`)
+    : (isJoker
+      ? `👑 Ma esedékes Joker ZH: ${it.subjectName}`
+      : `📅 Ma esedékes: ${it.subjectName}`);
+   const notificationBody = isAwaiting
+    ? `A(z) ${it.title} (${dateStrHu}) eredményét még nem rögzítetted!`
+    : `${it.title} (${it.badgeLabel}) — ma esedékes!`;
+
    return {
     key: it.key,
-    date: todayIso,
-    eventDate: it.dateIso || todayIso,
+    date: currentIso,
+    eventDate: eventDateIso,
     subjectName: it.subjectName,
     title: it.title,
     badgeLabel: it.badgeLabel,
-    eventTime: it.isAwaitingGrading ? '' : (it.time || ''),
+    eventTime: isAwaiting ? '' : (it.time || ''),
     triggerTime: formatMinutesToHHMM(triggerMins),
     triggerMinutesOfDay: triggerMins,
-    isAwaitingGrading: Boolean(it.isAwaitingGrading),
+    isAwaitingGrading: isAwaiting,
+    statusLabel: isAwaiting ? 'Eredményre vár' : 'Ma esedékes',
+    notificationTitle,
+    notificationBody,
     isCompleted: Boolean(it.isCompleted)
    };
   });
@@ -10887,7 +10935,7 @@ export default function App() {
    doc(db, 'users', user.uid, 'settings', 'dailyReminders'),
    {
     uid: user.uid,
-    date: todayIso,
+    date: currentIso,
     enabled: Boolean(notifEnabled),
     untimedReminderTime,
     timedLeadMinutes: leadMins,
@@ -10906,15 +10954,25 @@ export default function App() {
   const checkDueRemindersNow = () => {
    const now = new Date();
    const currentIso = getTodayIsoLocal();
-   if (currentIso !== todayIso) return;
+   if (currentIso !== todayIso) {
+    setTodayIso(currentIso);
+    return;
+   }
 
    const nowMins = now.getHours() * 60 + now.getMinutes();
    const untimedTargetMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? (8 * 60);
    const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
-   // 1) Group untimed items for today at untimedReminderTime (excluding Joker ZH which gets its own dedicated reminder)
+   // Helper: an item is awaiting grading if flagged OR its scheduled date is strictly before todayIso and has no value yet
+   const isItemAwaitingToday = (it) => Boolean(
+    it.isAwaitingGrading ||
+    (!it.isCompleted && it.dateIso && it.dateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
+   );
+
+   // 1) Group untimed items strictly scheduled for TODAY at untimedReminderTime (excluding awaiting items & Joker ZH)
    const untimedDueNow = todayDueItems.filter(it => {
-    if (it.isCompleted || it.isAwaitingGrading || it.kind === 'joker_zh') return false;
+    if (it.isCompleted || isItemAwaitingToday(it) || it.kind === 'joker_zh') return false;
+    if (it.dateIso && it.dateIso !== currentIso) return false;
     const startMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
     return startMins === null;
    });
@@ -10932,11 +10990,11 @@ export default function App() {
     });
    }
 
-   // 1b) Awaiting grading reminders for ALL past ZHs, exams, and Joker ZHs (+ untimed today Joker ZH)
+   // 1b) Awaiting grading reminders for ALL past ZHs, exams, Joker ZHs, Pluszponts, and Egyéb items (+ untimed today Joker ZH)
    todayDueItems.forEach((it) => {
     if (it.isCompleted) return;
 
-    if (it.isAwaitingGrading) {
+    if (isItemAwaitingToday(it)) {
      if (nowMins >= untimedTargetMins) {
       const dateStrHu = it.dateIso ? `${it.dateIso.replace(/-/g, '.')}.` : 'korábbi';
       const isJoker = it.kind === 'joker_zh';
@@ -10975,9 +11033,10 @@ export default function App() {
     }
    });
 
-   // 2) Timed items: fire timedLeadMinutes before start time
+   // 2) Timed items strictly scheduled for TODAY: fire timedLeadMinutes before start time
    todayDueItems.forEach((it) => {
-    if (it.isCompleted || it.isAwaitingGrading || !it.time) return;
+    if (it.isCompleted || isItemAwaitingToday(it) || !it.time) return;
+    if (it.dateIso && it.dateIso !== currentIso) return;
     const startMins = parseTimeHHMMToMinutes(it.time);
     if (startMins === null) return;
     const triggerMins = Math.max(0, startMins - leadMins);

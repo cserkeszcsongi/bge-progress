@@ -11874,6 +11874,22 @@ export default function App() {
   );
  };
 
+ const scrollMobileCalendarToToday = (smooth = true) => {
+  if (typeof window === 'undefined') return;
+  if (window.innerWidth >= 1024) return;
+  const todayEl = document.querySelector('[data-calendar-today="true"]');
+  if (todayEl && typeof todayEl.getBoundingClientRect === 'function') {
+   const rect = todayEl.getBoundingClientRect();
+   const headerOffset = 84;
+   const targetY = Math.max(0, window.scrollY + rect.top - headerOffset);
+   window.scrollTo({
+    top: targetY,
+    left: 0,
+    behavior: smooth ? 'smooth' : 'auto'
+   });
+  }
+ };
+
  const jumpCalendarToCurrentWeek = () => {
   const now = new Date();
   const day = now.getDay();
@@ -11882,7 +11898,22 @@ export default function App() {
   setCalendarWeekStartIso(
    `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`
   );
+  requestAnimationFrame(() => {
+   setTimeout(() => scrollMobileCalendarToToday(true), 80);
+  });
  };
+
+ useEffect(() => {
+  if (activeView !== 'calendar' || isAnyModalOpen) return;
+  if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+
+  const t1 = setTimeout(() => scrollMobileCalendarToToday(true), 120);
+  const t2 = setTimeout(() => scrollMobileCalendarToToday(true), 340);
+  return () => {
+   clearTimeout(t1);
+   clearTimeout(t2);
+  };
+ }, [activeView, isAnyModalOpen, calendarWeekStartIso]);
 
  const weeklyCalendarData = useMemo(() => {
   const baseIso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
@@ -12449,6 +12480,7 @@ export default function App() {
        return (
         <div
          key={day.iso}
+         data-calendar-today={day.isToday ? 'true' : undefined}
          className={`rounded-2xl border flex flex-col min-h-[150px] lg:min-h-[380px] overflow-hidden transition-all ${
           day.isToday
            ? darkMode

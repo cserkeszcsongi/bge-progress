@@ -6786,12 +6786,14 @@ export default function App() {
  }, [semesters, selectedSemester]);
 
  const semesterScrollPosRef = useRef(0);
+ const subjectEntryAnchorRowIdRef = useRef(null);
 
- const openSubjectPage = (subjectId, targetTab = 'points', targetSubTab = null) => {
+ const openSubjectPage = (subjectId, targetTab = 'points', targetSubTab = null, anchorRowId = null) => {
  if (!subjectId) return;
  if (activeView === 'semester') {
  semesterScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
  }
+ subjectEntryAnchorRowIdRef.current = anchorRowId || null;
  closeHomePlusMenuAnimated();
  closeCollectorMenuAnimated();
  setOpenItemSortMenuKey(null);
@@ -6801,10 +6803,48 @@ export default function App() {
  setAttendanceSubTab(targetSubTab);
  }
  setActiveSubjectId(subjectId);
+ if (!anchorRowId) {
  window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+ }
  setViewSlideDir('left');
  setActiveView('subject');
  };
+
+ useEffect(() => {
+ if (activeView !== 'subject' || !activeSubjectId) return;
+ const targetAnchorId = subjectEntryAnchorRowIdRef.current;
+ if (!targetAnchorId) return;
+
+ const scrollToTargetRow = (useSmooth = false) => {
+ const rowEl = document.querySelector(`[data-assessment-row-id="${CSS.escape(String(targetAnchorId))}"]`);
+ if (rowEl && typeof rowEl.scrollIntoView === 'function') {
+ rowEl.scrollIntoView({ behavior: useSmooth ? 'smooth' : 'auto', block: 'center' });
+ return true;
+ }
+ return false;
+ };
+
+ const raf1 = requestAnimationFrame(() => {
+ scrollToTargetRow(false);
+ const raf2 = requestAnimationFrame(() => {
+ scrollToTargetRow(false);
+ });
+ const t1 = setTimeout(() => {
+ scrollToTargetRow(true);
+ }, 140);
+ const t2 = setTimeout(() => {
+ scrollToTargetRow(false);
+ subjectEntryAnchorRowIdRef.current = null;
+ }, 360);
+ return () => {
+ cancelAnimationFrame(raf2);
+ clearTimeout(t1);
+ clearTimeout(t2);
+ };
+ });
+
+ return () => cancelAnimationFrame(raf1);
+ }, [activeView, activeSubjectId, detailTab, attendanceSubTab]);
 
  const closeSubjectPage = () => {
  setOpenItemSortMenuKey(null);
@@ -11916,6 +11956,7 @@ export default function App() {
        title: a.title || typeLabel,
        targetTab: 'points',
        targetSubTab: null,
+       targetAnchorId: a.id,
        isCompleted: hasValue,
        scoreText: hasValue
         ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p`
@@ -11966,6 +12007,7 @@ export default function App() {
       title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
       targetTab: 'points',
       targetSubTab: null,
+      targetAnchorId: autoExamId,
       isCompleted: hasAutoVal,
       scoreText: hasAutoVal ? `${formatHu(Number(effAuto))} / 100 p` : 'Max: 100 p'
      });
@@ -11987,6 +12029,7 @@ export default function App() {
        title: `${sess.index || idx + 1}. gyakorlat`,
        targetTab: 'attendance',
        targetSubTab: 'practice',
+       targetAnchorId: `att_prac_${subj.id}_${idx}`,
        attendanceStatus: sess.status || null,
        isCompleted: sess.status === 'present' || sess.status === 'absent',
        scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
@@ -12008,6 +12051,7 @@ export default function App() {
         title: `${sess.index || idx + 1}. előadás`,
         targetTab: 'attendance',
         targetSubTab: 'lecture',
+        targetAnchorId: `att_lec_${subj.id}_${idx}`,
         attendanceStatus: sess.status || null,
         isCompleted: sess.status === 'present' || sess.status === 'absent',
         scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
@@ -12225,7 +12269,7 @@ export default function App() {
     )}
 
     <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5">
-     {renderCountdownBanner('mb-0')}
+     {renderCountdownBanner('mb-4 sm:mb-5')}
      {/* HETI VEZÉRLŐSÁV + TÍPUS SZŰRŐK */}
      <section className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${bgCard}`}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -12459,7 +12503,7 @@ export default function App() {
                if (ev.targetTab === 'joker') {
                 handleOpenJokerModal();
                } else {
-                openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab);
+                openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab, ev.targetAnchorId || null);
                }
               }}
               className={`relative w-full text-left rounded-xl border p-2.5 pl-3 transition cursor-pointer group overflow-hidden ${
@@ -12895,7 +12939,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={() => setIsGdprModalOpen(true)}
+ onClick={() => { captureScrollBeforeOverlay(); setIsGdprModalOpen(true); }}
  className={`inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
  darkMode
  ? 'bg-slate-900 hover:bg-slate-800 text-emerald-400 border-slate-800 hover:border-emerald-400/50'
@@ -14654,6 +14698,7 @@ export default function App() {
  {sessions.map((sess, idx) => (
  <div
  key={sess.id || idx}
+ data-assessment-row-id={`att_prac_${activeSubject.id}_${idx}`}
  className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
  sess.status === 'present'
  ? darkMode ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-emerald-200 bg-emerald-50/70'
@@ -14832,6 +14877,7 @@ export default function App() {
  {lectureSessions.map((sess, idx) => (
  <div
  key={sess.id || idx}
+ data-assessment-row-id={`att_lec_${activeSubject.id}_${idx}`}
  className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 rounded-xl border ${
  sess.status === 'present'
  ? darkMode ? 'border-sky-500/40 bg-sky-500/10' : 'border-sky-200 bg-sky-50/70'
@@ -14947,7 +14993,16 @@ export default function App() {
  const renderMenuPage = () => (
  <div
  key="view-menu"
- className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+ onAnimationEnd={() => {
+  if (viewSlideDir !== 'none') setViewSlideDir('none');
+ }}
+ className={
+  viewSlideDir === 'left'
+   ? 'bge-view-slide-left'
+   : viewSlideDir === 'right'
+   ? 'bge-view-slide-right'
+   : 'bge-step-enter'
+ }
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
  darkMode
@@ -15015,7 +15070,7 @@ export default function App() {
  </header>
 
  <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-7 space-y-5 overflow-x-clip">
- {renderCountdownBanner('mb-0')}
+ {renderCountdownBanner('mb-5 sm:mb-6')}
  {/* 1. HALLGATÓI PROFIL KÁRTYA */}
  <div className={`rounded-2xl border p-4 sm:p-6 space-y-4 ${bgCard}`}>
  <div className="flex items-center justify-between gap-2">
@@ -15335,7 +15390,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
  <button
  type="button"
- onClick={handleOpenThresholdModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenThresholdModal(); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15353,7 +15408,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={handleOpenDegreeCreditsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15468,7 +15523,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
  <button
  type="button"
- onClick={handleOpenNotifSettingsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenNotifSettingsModal(); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15489,7 +15544,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={handleOpenNotifSettingsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenNotifSettingsModal(); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15513,7 +15568,7 @@ export default function App() {
  <button
  data-no-glass="true"
  type="button"
- onClick={handleOpenNotifSettingsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenNotifSettingsModal(); }}
  className={`bg-transparent text-xs font-bold inline-flex items-center gap-1.5 hover:underline cursor-pointer ${
  darkMode ? 'text-amber-400' : 'text-amber-700'
  }`}
@@ -15567,7 +15622,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={() => setIsStatsModalOpen(true)}
+ onClick={() => { captureScrollBeforeOverlay(); setIsStatsModalOpen(true); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15583,7 +15638,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={handleOpenTutorial}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenTutorial(); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15616,7 +15671,7 @@ export default function App() {
  {latestRelease && (
  <button
  type="button"
- onClick={() => setIsChangelogOpen(true)}
+ onClick={() => { captureScrollBeforeOverlay(); setIsChangelogOpen(true); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -15635,7 +15690,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={() => setIsGdprModalOpen(true)}
+ onClick={() => { captureScrollBeforeOverlay(); setIsGdprModalOpen(true); }}
  className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
  ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
@@ -16653,6 +16708,9 @@ export default function App() {
  {!isAnyModalOpen && (activeView === 'home' ? (
  <div
  key="view-home"
+ onAnimationEnd={() => {
+  if (viewSlideDir !== 'none') setViewSlideDir('none');
+ }}
  className={viewSlideDir === 'right' ? 'bge-view-slide-right' : viewSlideDir === 'left' ? 'bge-view-slide-left' : ''}
  >
  {isAdmin && isMaintenanceMode && (
@@ -16769,7 +16827,7 @@ export default function App() {
  {latestRelease && (
  <button
  type="button"
- onClick={() => setIsChangelogOpen(true)}
+ onClick={() => { captureScrollBeforeOverlay(); setIsChangelogOpen(true); }}
  className={`mt-3.5 px-3.5 py-1.5 rounded-full border text-xs flex items-center gap-2 transition cursor-pointer ${
  darkMode
  ? 'bg-slate-900/90 hover:bg-slate-800 border-slate-800 text-slate-300'
@@ -16801,7 +16859,7 @@ export default function App() {
 
  <button
  type="button"
- onClick={handleOpenDegreeCreditsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
  title="Kötelező és szabadon választott kreditek számának szerkesztése"
  className={`self-start sm:self-auto px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
  darkMode
@@ -16855,7 +16913,7 @@ export default function App() {
 
  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
  <div
- onClick={handleOpenDegreeCreditsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
  title="Kattints a kötelező kreditszám szerkesztéséhez"
  className={`rounded-xl border p-3 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
  darkMode
@@ -16900,7 +16958,7 @@ export default function App() {
  </div>
 
  <div
- onClick={handleOpenDegreeCreditsModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
  title="Kattints a szabadon választott kreditszám szerkesztéséhez"
  className={`rounded-xl border p-3 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
  darkMode
@@ -16963,7 +17021,7 @@ export default function App() {
  </div>
  <button
  type="button"
- onClick={handleOpenThresholdModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenThresholdModal(); }}
  title="Átsorolási súlyozott átlag küszöb módosítása szakod szerint"
  className={`self-start sm:self-auto px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
  darkMode
@@ -17065,7 +17123,7 @@ export default function App() {
  <button
  data-no-glass="true"
  type="button"
- onClick={handleOpenThresholdModal}
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenThresholdModal(); }}
  title="Kattints az átsorolási határ módosításához"
  className="bg-transparent text-right shrink-0 group/th cursor-pointer"
  >
@@ -17308,6 +17366,9 @@ export default function App() {
  ) : (
  <div
  key={`view-semester-${selectedSemester}`}
+ onAnimationEnd={() => {
+  if (viewSlideDir !== 'none') setViewSlideDir('none');
+ }}
  className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
@@ -17511,7 +17572,7 @@ export default function App() {
           <button
            data-no-glass="true"
            type="button"
-           onClick={() => openSubjectPage(item.subjectId, 'attendance', isLec ? 'lecture' : 'practice')}
+           onClick={() => openSubjectPage(item.subjectId, 'attendance', isLec ? 'lecture' : 'practice', `${isLec ? 'att_lec' : 'att_prac'}_${item.subjectId}_${item.sessionIdx}`)}
            title="Tantárgy jelenlét fül megnyitása"
            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
           >

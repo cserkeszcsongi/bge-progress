@@ -15021,7 +15021,7 @@ export default function App() {
    ? 'bge-view-slide-left'
    : viewSlideDir === 'right'
    ? 'bge-view-slide-right'
-   : 'bge-step-enter'
+   : ''
  }
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${

@@ -11666,7 +11666,13 @@ export default function App() {
 
 
  const renderCountdownBanner = (extraMarginClass = 'mb-4 sm:mb-5') => {
-  if (!hasVisibleCountdowns || visibleCountdowns.length === 0) return null;
+  const isAllowedCountdownView =
+   !isAnyModalOpen &&
+   (activeView === 'home' ||
+    activeView === 'calendar' ||
+    (activeView === 'semester' &&
+     (isCurrentSemester(selectedSemester) || selectedSemester === currentTargetSemester)));
+  if (!isAllowedCountdownView || !hasVisibleCountdowns || visibleCountdowns.length === 0) return null;
 
   return (
    <section className={`${extraMarginClass} space-y-2.5`}>
@@ -13616,7 +13622,6 @@ export default function App() {
  </header>
 
  <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-4 sm:pt-6 relative z-0 overflow-x-clip">
- {renderCountdownBanner()}
  <div className={`rounded-2xl border p-4 sm:p-5 mb-4 sm:mb-5 space-y-3 ${bgCard}`}>
  <div className="flex items-start justify-between gap-2">
  <div className="min-w-0 flex-1">
@@ -15185,7 +15190,6 @@ export default function App() {
  </header>
 
  <main className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-7 space-y-5 overflow-x-clip">
- {renderCountdownBanner('mb-5 sm:mb-6')}
  {/* 1. HALLGATÓI PROFIL KÁRTYA */}
  <div className={`rounded-2xl border p-4 sm:p-6 space-y-4 ${bgCard}`}>
  <div className="flex items-center justify-between gap-2">
@@ -17535,7 +17539,7 @@ export default function App() {
  </header>
 
  <main className="max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-6 relative z-0 overflow-x-clip">
- {renderCountdownBanner()}
+ {(isCurrentSemester(selectedSemester) || selectedSemester === currentTargetSemester) && renderCountdownBanner()}
  {isAdmin && semesterSubjects.length > 0 && (
  <div className={`mb-5 px-3.5 sm:px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
  darkMode

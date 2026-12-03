@@ -705,6 +705,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.11.2',
+    date: '2026. 12. 03.',
+    time: '23:19',
+    changes: [
+      'Verziókövető dokumentáció bővítése időponttal: mostantól minden új frissítésnél a dátum mellett a kiadás pontos időpontja (ÓÓ:PP) is megjelenik a Verziótörténetben és a főoldali frissítési jelvényen',
+      'Admin verziórögzítő űrlap bővítése: új verzió közzétételekor az aktuális dátum mellett az aktuális időpont is automatikusan kitöltődik és szabadon szerkeszthető'
+    ]
+  },
+  {
     version: 'v3.11.1',
     date: '2026. 12. 01.',
     changes: [
@@ -2899,6 +2908,36 @@ function getTodayFormattedHu() {
  return `${y}. ${m}. ${d}.`;
 }
 
+function getCurrentTimeHHMM() {
+ const now = new Date();
+ const hh = String(now.getHours()).padStart(2, '0');
+ const mm = String(now.getMinutes()).padStart(2, '0');
+ return `${hh}:${mm}`;
+}
+
+function getReleaseTime(rel) {
+ if (!rel) return '';
+ if (rel.time && String(rel.time).trim()) {
+  return String(rel.time).trim();
+ }
+ if (rel.createdAt) {
+  const dt = new Date(rel.createdAt);
+  if (!isNaN(dt.getTime())) {
+   const hh = String(dt.getHours()).padStart(2, '0');
+   const mm = String(dt.getMinutes()).padStart(2, '0');
+   return `${hh}:${mm}`;
+  }
+ }
+ return '';
+}
+
+function formatReleaseDateTime(rel) {
+ if (!rel) return '';
+ const datePart = rel.date || '';
+ const timePart = getReleaseTime(rel);
+ return timePart ? `${datePart} • ${timePart}` : datePart;
+}
+
 function getTodayIsoLocal() {
  const now = new Date();
  const y = now.getFullYear();
@@ -4488,6 +4527,7 @@ export default function App() {
  const [isAddingRelease, setIsAddingRelease] = useState(false);
  const [newReleaseVersion, setNewReleaseVersion] = useState('');
  const [newReleaseDate, setNewReleaseDate] = useState(() => getTodayFormattedHu());
+ const [newReleaseTime, setNewReleaseTime] = useState(() => getCurrentTimeHHMM());
  const [newReleaseChangesText, setNewReleaseChangesText] = useState('');
  const [isSavingRelease, setIsSavingRelease] = useState(false);
 
@@ -6686,6 +6726,7 @@ export default function App() {
  if (!isAdmin || isSavingRelease) return;
  const versionTrimmed = newReleaseVersion.trim();
  const dateTrimmed = newReleaseDate.trim() || getTodayFormattedHu();
+ const timeTrimmed = newReleaseTime.trim() || getCurrentTimeHHMM();
  const changesList = newReleaseChangesText
  .split('\n')
  .map(line => line.replace(/^[-•*]\s*/, '').trim())
@@ -6698,6 +6739,7 @@ export default function App() {
  await setDoc(doc(db, 'appReleases', safeId), {
  version: versionTrimmed,
  date: dateTrimmed,
+ time: timeTrimmed,
  changes: changesList,
  createdAt: new Date().toISOString()
  });
@@ -6706,6 +6748,7 @@ export default function App() {
  localStorage.setItem('bge_last_seen_version', versionTrimmed);
  setNewReleaseVersion('');
  setNewReleaseDate(getTodayFormattedHu());
+ setNewReleaseTime(getCurrentTimeHHMM());
  setNewReleaseChangesText('');
  setIsAddingRelease(false);
  showToast(`Új verzió (${versionTrimmed}) rögzítve!`);
@@ -16956,7 +16999,7 @@ export default function App() {
  <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[11px]">
  {latestRelease.version}
  </span>
- <span>Frissítve: {latestRelease.date}</span>
+ <span>Frissítve: {formatReleaseDateTime(latestRelease)}</span>
  <span className="text-amber-500 font-semibold">Változások →</span>
  </button>
  )}
@@ -21927,7 +21970,13 @@ export default function App() {
  {isAdmin && (
  <button
  type="button"
- onClick={() => setIsAddingRelease(!isAddingRelease)}
+ onClick={() => {
+  if (!isAddingRelease) {
+   setNewReleaseDate(getTodayFormattedHu());
+   setNewReleaseTime(getCurrentTimeHHMM());
+  }
+  setIsAddingRelease(!isAddingRelease);
+ }}
  className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center gap-1 transition cursor-pointer"
  >
  <Plus className="w-3.5 h-3.5" />
@@ -21956,13 +22005,13 @@ export default function App() {
  <p className={`text-xs font-extrabold uppercase tracking-wide ${textStrong}`}>
  Új verzióbejegyzés közzététele
  </p>
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
  <div>
  <label className={`block text-[11px] font-semibold mb-1 ${textMuted}`}>Verziószám</label>
  <input
  type="text"
  required
- placeholder="Pl. v1.28.0"
+ placeholder="Pl. v3.12.0"
  value={newReleaseVersion}
  onChange={e => setNewReleaseVersion(e.target.value)}
  className={`w-full border rounded-lg px-3 py-1.5 font-semibold focus:outline-none ${inputStyle}`}
@@ -21973,10 +22022,21 @@ export default function App() {
  <input
  type="text"
  required
- placeholder="Pl. 2026. 11. 16."
+ placeholder="Pl. 2026. 12. 03."
  value={newReleaseDate}
  onChange={e => setNewReleaseDate(e.target.value)}
  className={`w-full border rounded-lg px-3 py-1.5 focus:outline-none ${inputStyle}`}
+ />
+ </div>
+ <div>
+ <label className={`block text-[11px] font-semibold mb-1 ${textMuted}`}>Időpont (ÓÓ:PP)</label>
+ <input
+ type="text"
+ required
+ placeholder="Pl. 23:19"
+ value={newReleaseTime}
+ onChange={e => setNewReleaseTime(e.target.value)}
+ className={`w-full border rounded-lg px-3 py-1.5 font-mono focus:outline-none ${inputStyle}`}
  />
  </div>
  </div>
@@ -22045,8 +22105,16 @@ export default function App() {
  )}
  </div>
  <div className="flex items-center gap-2">
- <span className={`text-xs font-medium flex items-center gap-1 ${textMuted}`}>
+ <span className={`text-xs font-medium flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+ <span className="inline-flex items-center gap-1">
  <Calendar className="w-3.5 h-3.5" /> {rel.date}
+ </span>
+ {getReleaseTime(rel) && (
+ <span className="inline-flex items-center gap-1">
+ <span>•</span>
+ <Clock className="w-3.5 h-3.5" /> {getReleaseTime(rel)}
+ </span>
+ )}
  </span>
  {isAdmin && rel.isFirestore && (
  <button

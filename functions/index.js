@@ -29,7 +29,7 @@ function getBudapestTimeParts() {
   const minute = parseInt(map.minute, 10);
   const minutesOfDay = hour * 60 + minute;
 
-  return { dateIso, minutesOfDay };
+  return { dateIso, minutesOfDay, nowMs: now.getTime() };
 }
 
 function normalizeDateToIso(rawDate) {
@@ -74,7 +74,6 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
     const customBuckets = toArraySafe(subj.customBuckets);
     const bucketTitleMap = new Map(customBuckets.map((b) => [b.id, b.title]));
 
-    // Aktív várakozó Joker ZH az adott tárgyhoz
     const pendingJoker = Object.values(jokerPendingBySem).find(
       (p) => p && p.subjectId === subj.id && p.assessmentId
     );
@@ -132,9 +131,10 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
       const pZh = toArraySafe(subj.assessments).find((a) => a && a.id === pendingJoker.assessmentId);
       if (pZh) {
         const isAwaiting = pendingJokerDateIso < todayIso;
-        const eventTime = !isAwaiting && (pendingJoker.time || pZh.jokerTime)
-          ? String(pendingJoker.time || pZh.jokerTime).trim()
-          : '';
+        const eventTime =
+          !isAwaiting && (pendingJoker.time || pZh.jokerTime)
+            ? String(pendingJoker.time || pZh.jokerTime).trim()
+            : '';
         const startMins = eventTime ? parseTimeHHMMToMinutes(eventTime) : null;
         const triggerMinutesOfDay =
           startMins !== null ? Math.max(0, startMins - leadMins) : untimedMins;
@@ -164,7 +164,8 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
       const isAwaiting = autoExamDateIso < todayIso && !hasAutoVal;
 
       if (autoExamDateIso === todayIso || isAwaiting) {
-        const eventTime = !isAwaiting && subj.autoExamTime ? String(subj.autoExamTime).trim() : '';
+        const eventTime =
+          !isAwaiting && subj.autoExamTime ? String(subj.autoExamTime).trim() : '';
         const startMins = eventTime ? parseTimeHHMMToMinutes(eventTime) : null;
         const triggerMinutesOfDay =
           startMins !== null ? Math.max(0, startMins - leadMins) : untimedMins;
@@ -286,7 +287,7 @@ exports.buildDailyRemindersForAllUsers = onSchedule(
   }
 );
 
-// 1. Percenként futó ütemező: napi órák, ZH-k, vizsgák és időpont nélküli tételek kiküldése
+// 1. Percenként futó ütemező: napi teendők + lejáró visszaszámlálók kiküldése
 exports.sendScheduledDailyReminders = onSchedule(
   {
     schedule: 'every 1 minutes',
@@ -294,17 +295,15 @@ exports.sendScheduledDailyReminders = onSchedule(
     region: 'europe-west1'
   },
   async () => {
-    const { dateIso, minutesOfDay } = getBudapestTimeParts();
+    const { dateIso, minutesOfDay, nowMs } = getBudapestTimeParts();
+    const sendTasks = [];
 
+    // --- A) Napi órák, ZH-k, vizsgák, pluszpontok, eredményre váró tételek ---
     const remindersSnap = await db
       .collectionGroup('settings')
       .where('enabled', '==', true)
       .where('date', '==', dateIso)
       .get();
-
-    if (remindersSnap.empty) return;
-
-    const sendTasks = [];
 
     for (const docSnap of remindersSnap.docs) {
       if (docSnap.id !== 'dailyReminders') continue;
@@ -352,7 +351,6 @@ exports.sendScheduledDailyReminders = onSchedule(
       const tokens = tokensSnap.docs.map((d) => d.data()?.token).filter(Boolean);
       if (tokens.length === 0) continue;
 
-      // A) Időpont nélküli napi teendők + eredményre váró tételek csoportosított értesítése
       if (dueUntimed.length > 0) {
         const untimedTag = `bge_untimed_${dateIso}_${data.untimedReminderTime || '08:00'}`;
         const summaryLines = dueUntimed
@@ -370,11 +368,10 @@ exports.sendScheduledDailyReminders = onSchedule(
           })
         );
 
-        newSentKeys[untimedTag] = Date.now();
+        newSentKeys[untimedTag] = nowMs;
         hasNewSent = true;
       }
 
-      // B) Időponttal rendelkező órák, ZH-k, vizsgák értesítése
       for (const { item, tag } of dueTimed) {
         const leadMins = Number(data.timedLeadMinutes) || 0;
         const whenText =
@@ -391,12 +388,59 @@ exports.sendScheduledDailyReminders = onSchedule(
           })
         );
 
-        newSentKeys[tag] = Date.now();
+        newSentKeys[tag] = nowMs;
         hasNewSent = true;
       }
 
       if (hasNewSent) {
         sendTasks.push(docSnap.ref.set({ sentKeys: newSentKeys }, { merge: true }));
+      }
+    }
+
+    // --- B) Lejáró admin visszaszámlálók (appConfig/countdown) ---
+    const countdownRef = db.collection('appConfig').doc('countdown');
+    const countdownSnap = await countdownRef.get();
+    if (countdownSnap.exists) {
+      const cData = countdownSnap.data() || {};
+      const sentCountdowns = cData.sentCountdownIds || {};
+      const newSentCountdowns = { ...sentCountdowns };
+      let hasNewCountdownSent = false;
+
+      const list = Array.isArray(cData.items)
+        ? cData.items.filter(Boolean)
+        : cData.active && typeof cData.targetAtMs === 'number'
+        ? [cData]
+        : [];
+
+      for (const item of list) {
+        const targetMs = Number(item.targetAtMs);
+        if (isNaN(targetMs)) continue;
+        const cId = String(item.id || targetMs);
+        if (sentCountdowns[cId]) continue;
+
+        // Ha épp most járt le (max 5 perces ablakban)
+        if (nowMs >= targetMs && nowMs <= targetMs + 5 * 60 * 1000) {
+          const audience = item.audience || item.targetAudience || 'all';
+          const tokens = await getTokensForAudience(audience);
+          if (tokens.length > 0) {
+            sendTasks.push(
+              sendMulticastWithCleanup(tokens, {
+                tag: `bge_countdown_${cId}`,
+                title: `⏳ Lejárt a visszaszámlálás!`,
+                body: item.title || 'Egy fontos határidő épp most érkezett el.',
+                url: '/'
+              })
+            );
+          }
+          newSentCountdowns[cId] = nowMs;
+          hasNewCountdownSent = true;
+        }
+      }
+
+      if (hasNewCountdownSent) {
+        sendTasks.push(
+          countdownRef.set({ sentCountdownIds: newSentCountdowns }, { merge: true })
+        );
       }
     }
 
@@ -418,17 +462,7 @@ exports.onNewNoticeboardPost = onDocumentCreated(
     const noticeId = event.params.noticeId;
     const audience = notice.targetAudience || 'all';
 
-    let tokensQuery = db.collection('fcmTokens').where('enabled', '==', true);
-    if (audience === 'gazdinfo') {
-      tokensQuery = tokensQuery.where('majorId', '==', 'gazdasaginformatikus');
-    }
-
-    const tokensSnap = await tokensQuery.get();
-    if (tokensSnap.empty) return;
-
-    const tokens = Array.from(
-      new Set(tokensSnap.docs.map((d) => d.data()?.token).filter(Boolean))
-    );
+    const tokens = await getTokensForAudience(audience);
     if (tokens.length === 0) return;
 
     await sendMulticastWithCleanup(tokens, {
@@ -439,6 +473,47 @@ exports.onNewNoticeboardPost = onDocumentCreated(
     });
   }
 );
+
+// 3. Új alkalmazásverzió (appReleases) azonnali kiküldése
+exports.onNewAppRelease = onDocumentCreated(
+  {
+    document: 'appReleases/{releaseId}',
+    region: 'europe-west1'
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const release = snap.data() || {};
+    const releaseId = event.params.releaseId;
+    const tokens = await getTokensForAudience('all');
+    if (tokens.length === 0) return;
+
+    const firstChange = Array.isArray(release.changes) && release.changes[0]
+      ? String(release.changes[0])
+      : 'Új frissítés érhető el a BGE Progress alkalmazásban!';
+
+    await sendMulticastWithCleanup(tokens, {
+      tag: `bge_release_${releaseId}`,
+      title: `✨ Új verzió: BGE Progress ${release.version || ''}`.trim(),
+      body: firstChange.slice(0, 180),
+      url: '/'
+    });
+  }
+);
+
+// Segédfüggvény: aktív tokenek lekérése célközönség ('all' | 'gazdinfo') alapján
+async function getTokensForAudience(audience = 'all') {
+  let tokensQuery = db.collection('fcmTokens').where('enabled', '==', true);
+  if (audience === 'gazdinfo') {
+    tokensQuery = tokensQuery.where('majorId', '==', 'gazdasaginformatikus');
+  }
+  const tokensSnap = await tokensQuery.get();
+  if (tokensSnap.empty) return [];
+  return Array.from(
+    new Set(tokensSnap.docs.map((d) => d.data()?.token).filter(Boolean))
+  );
+}
 
 // Segédfüggvény: WebPush magas prioritással + érvénytelen/lejárt tokenek automatikus törlése
 async function sendMulticastWithCleanup(tokens, payloadData) {

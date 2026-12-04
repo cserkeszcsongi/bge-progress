@@ -16662,16 +16662,16 @@ export default function App() {
 
  <button
  type="button"
- data-no-glass="ghost"
  data-nav-pill="true"
+ data-menu-active={isMenuActive ? 'true' : undefined}
  onClick={() => navigateWithSlide('menu')}
  aria-label="Menü"
  title="Menü és beállítások"
  aria-current={isMenuActive ? 'page' : undefined}
- className={`pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
+ className={`bge-bottom-nav-capsule pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
  isMenuActive
- ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 ring-2 ring-amber-300/75 shadow-lg shadow-amber-400/50 scale-105'
- : `bge-bottom-nav-capsule ${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
+ ? '!bg-amber-400 hover:!bg-amber-300 !border-amber-300 !text-slate-950 ring-2 ring-amber-300/75 shadow-lg shadow-amber-400/50 scale-105'
+ : `${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
  }`}
  >
  <Menu className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isMenuActive ? 'rotate-90 scale-105 text-slate-950' : ''}`} />
@@ -24922,11 +24922,19 @@ export default function App() {
  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.9) !important;
  }
- .bge-oled-mode .bge-bottom-nav-capsule {
+ .bge-oled-mode .bge-bottom-nav-capsule:not([data-menu-active="true"]) {
  background: #000000 !important;
  background-color: #000000 !important;
  border-color: rgba(255, 255, 255, 0.16) !important;
  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.98) !important;
+ }
+ .bge-bottom-nav-capsule[data-menu-active="true"] {
+ background: #fbbf24 !important;
+ background-color: #fbbf24 !important;
+ }
+ .bge-bottom-nav-capsule[data-menu-active="true"]::before {
+ opacity: 0 !important;
+ background: none !important;
  }
  .bge-oled-mode .bge-bottom-nav-capsule::before,
  .bge-oled-mode .bge-liquid-glass-panel::before {

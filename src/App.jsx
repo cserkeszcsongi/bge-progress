@@ -705,6 +705,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.12.0',
+    date: '2026. 12. 04.',
+    time: '14:41',
+    changes: [
+      'Új teljes fekete OLED sötét mód a Menü → Megjelenés és nézet → Téma választóban: a Világos és Sötét mód mellett elérhető az OLED mód (#000000 tiszta fekete háttér és kártyák), amely kihasználja az OLED kijelzők végtelen kontrasztját és energiatakarékosságát'
+    ]
+  },
+  {
     version: 'v3.11.2',
     date: '2026. 12. 03.',
     time: '23:19',
@@ -4105,7 +4113,19 @@ function WavyLogoSplashScreen({ darkMode, targetProgress = 0.2, isDataReady = fa
 }
 
 export default function App() {
- const [darkMode, setDarkMode] = useState(() => localStorage.getItem('bge_theme') === 'dark');
+ const [themeMode, setThemeMode] = useState(() => {
+ const saved = localStorage.getItem('bge_theme');
+ if (saved === 'oled' || saved === 'dark' || saved === 'light') return saved;
+ return 'light';
+ });
+ const darkMode = themeMode === 'dark' || themeMode === 'oled';
+ const isOledMode = themeMode === 'oled';
+ const setDarkMode = (val) => {
+ setThemeMode((prev) => {
+ const nextBool = typeof val === 'function' ? val(prev === 'dark' || prev === 'oled') : Boolean(val);
+ return nextBool ? 'dark' : 'light';
+ });
+ };
  const [monochrome, setMonochrome] = useState(() => localStorage.getItem('bge_palette') === 'monochrome');
  const [simpleView, setSimpleView] = useState(() => localStorage.getItem('bge_card_view') === 'simple');
  const [reduceAnimations, setReduceAnimations] = useState(() => localStorage.getItem('bge_reduce_animations') === 'true');
@@ -4775,8 +4795,12 @@ export default function App() {
  }, [activeView, selectedSemester]);
 
  useEffect(() => {
- localStorage.setItem('bge_theme', darkMode ? 'dark' : 'light');
- }, [darkMode]);
+ localStorage.setItem('bge_theme', themeMode);
+ if (typeof document !== 'undefined') {
+ document.documentElement.dataset.bgeTheme = themeMode;
+ document.body.style.backgroundColor = themeMode === 'oled' ? '#000000' : themeMode === 'dark' ? '#020617' : '#f1f5f9';
+ }
+ }, [themeMode]);
 
  useEffect(() => {
  localStorage.setItem('bge_palette', monochrome ? 'monochrome' : 'colorful');
@@ -11676,22 +11700,34 @@ export default function App() {
  (user && userDataLoaded ? 0.25 : 0)
  );
 
- const bgPage = darkMode
+ const bgPage = isOledMode
+ ? 'bg-black text-slate-100 bge-glass-dark bge-oled-mode'
+ : darkMode
  ? 'bg-slate-950 text-slate-100 bge-glass-dark'
  : 'bg-slate-100 text-slate-800 bge-glass-light';
- const bgCard = darkMode
+ const bgCard = isOledMode
+ ? 'bg-black border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+ : darkMode
  ? 'bg-slate-900/42 border-white/16 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
  : 'bg-white/44 border-white/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
- const bgSubCard = darkMode
+ const bgSubCard = isOledMode
+ ? 'bg-neutral-950 border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+ : darkMode
  ? 'bg-slate-800/36 border-white/12 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
  : 'bg-white/38 border-white/70 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]';
- const modalBackdrop = darkMode
+ const modalBackdrop = isOledMode
+ ? 'bg-black text-slate-100 bge-glass-dark bge-oled-mode'
+ : darkMode
  ? 'bg-slate-950 text-slate-100 bge-glass-dark'
  : 'bg-slate-100 text-slate-800 bge-glass-light';
- const modalCard = darkMode
+ const modalCard = isOledMode
+ ? 'bg-black md:bg-black md:border-white/15 md:shadow-[0_24px_70px_rgba(0,0,0,0.95)] text-slate-100'
+ : darkMode
  ? 'bg-slate-950 md:bg-slate-900/72 md:border-white/15 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_70px_rgba(0,0,0,0.65)] text-slate-100'
  : 'bg-slate-100 md:bg-white/78 md:border-white/85 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_24px_60px_rgba(15,23,42,0.14)] text-slate-800';
- const modalHeader = darkMode
+ const modalHeader = isOledMode
+ ? 'bg-black text-white border-b border-white/12'
+ : darkMode
  ? 'bg-slate-900/58 text-white border-b border-white/12 backdrop-blur-xl'
  : 'bg-white/58 text-slate-900 border-b border-slate-200/80 backdrop-blur-xl';
  const modalCloseBtn = darkMode
@@ -11703,7 +11739,9 @@ export default function App() {
  const modalHeaderCyan = darkMode ? 'text-cyan-300' : 'text-cyan-700';
  const textMuted = darkMode ? 'text-slate-400' : 'text-slate-500';
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
- const inputStyle = darkMode
+ const inputStyle = isOledMode
+ ? 'bg-neutral-950 border-white/15 text-white placeholder-slate-500 focus:border-amber-400 text-base sm:text-sm'
+ : darkMode
  ? 'bg-slate-900/45 border-white/15 text-white placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm'
  : 'bg-white/62 border-slate-300/75 text-slate-900 placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm';
 
@@ -12367,7 +12405,9 @@ export default function App() {
     className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
    >
     <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
-     darkMode
+     isOledMode
+      ? 'bg-black text-white border-white/12'
+      : darkMode
       ? 'bg-slate-900/48 text-white border-white/15'
       : 'bg-white/44 text-slate-900 border-white/75'
     }`}>
@@ -15404,32 +15444,53 @@ export default function App() {
  <p className={`text-[11px] font-bold uppercase tracking-wider px-1 ${textMuted}`}>
  Téma
  </p>
- <div className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${
- darkMode ? 'bg-slate-800/75 border-white/10' : 'bg-slate-100/80 border-slate-200'
+ <div className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${
+ isOledMode
+ ? 'bg-neutral-950 border-white/15'
+ : darkMode
+ ? 'bg-slate-800/75 border-white/10'
+ : 'bg-slate-100/80 border-slate-200'
  }`}>
  <button
  data-no-glass="ghost"
  type="button"
- onClick={() => setDarkMode(false)}
- className={`py-2.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
- !darkMode
+ onClick={() => setThemeMode('light')}
+ className={`py-2.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+ themeMode === 'light'
  ? 'bg-amber-400 text-slate-950 shadow-xs'
  : 'text-slate-300 hover:text-white'
  }`}
  >
- <Sun className="w-3.5 h-3.5" /> Világos
+ <Sun className="w-3.5 h-3.5 shrink-0" /> Világos
  </button>
  <button
  data-no-glass="ghost"
  type="button"
- onClick={() => setDarkMode(true)}
- className={`py-2.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
- darkMode
+ onClick={() => setThemeMode('dark')}
+ className={`py-2.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+ themeMode === 'dark'
  ? 'bg-amber-400 text-slate-950 shadow-xs'
+ : darkMode
+ ? 'text-slate-300 hover:text-white'
  : 'text-slate-600 hover:text-slate-900'
  }`}
  >
- <Moon className="w-3.5 h-3.5" /> Sötét
+ <Moon className="w-3.5 h-3.5 shrink-0" /> Sötét
+ </button>
+ <button
+ data-no-glass="ghost"
+ type="button"
+ onClick={() => setThemeMode('oled')}
+ title="Teljesen fekete (#000000) háttér OLED kijelzőkhöz"
+ className={`py-2.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+ themeMode === 'oled'
+ ? 'bg-amber-400 text-slate-950 shadow-xs'
+ : darkMode
+ ? 'text-slate-300 hover:text-white'
+ : 'text-slate-600 hover:text-slate-900'
+ }`}
+ >
+ <Smartphone className="w-3.5 h-3.5 shrink-0" /> OLED
  </button>
  </div>
  </div>
@@ -24836,6 +24897,44 @@ export default function App() {
  </div>
  )}
  </AnimatedPresence>
+ {isOledMode && (
+ <style>{`
+ .bge-oled-mode,
+ .bge-oled-mode.bge-glass-dark {
+ background: #000000 !important;
+ background-image: none !important;
+ }
+ .bge-oled-mode .bge-dashboard-header {
+ background-color: rgba(0, 0, 0, 0.94) !important;
+ border-color: rgba(255, 255, 255, 0.12) !important;
+ }
+ .bge-oled-mode .bg-slate-950,
+ .bge-oled-mode .bg-slate-900,
+ .bge-oled-mode .bg-slate-900\/95,
+ .bge-oled-mode .bg-slate-900\/90,
+ .bge-oled-mode .bg-slate-900\/85,
+ .bge-oled-mode .bg-slate-900\/80,
+ .bge-oled-mode .bg-slate-900\/75,
+ .bge-oled-mode .bg-slate-900\/72,
+ .bge-oled-mode .bg-slate-900\/65,
+ .bge-oled-mode .bg-slate-900\/58,
+ .bge-oled-mode .bg-slate-900\/55,
+ .bge-oled-mode .bg-slate-900\/48,
+ .bge-oled-mode .bg-slate-900\/45,
+ .bge-oled-mode .bg-slate-900\/42,
+ .bge-oled-mode .bg-slate-900\/32 {
+ background-color: #000000 !important;
+ }
+ .bge-oled-mode .bg-slate-800,
+ .bge-oled-mode .bg-slate-800\/80,
+ .bge-oled-mode .bg-slate-800\/75,
+ .bge-oled-mode .bg-slate-800\/60,
+ .bge-oled-mode .bg-slate-800\/50,
+ .bge-oled-mode .bg-slate-800\/36 {
+ background-color: #080808 !important;
+ }
+ `}</style>
+ )}
  </div>
  );
 }

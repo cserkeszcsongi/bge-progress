@@ -709,7 +709,7 @@ const APP_RELEASES = [
     date: '2026. 12. 04.',
     time: '14:41',
     changes: [
-      'Új teljes fekete OLED sötét mód a Menü → Megjelenés és nézet → Téma választóban: a Világos és Sötét mód mellett elérhető az OLED mód (#000000 tiszta fekete háttér és kártyák), amely kihasználja az OLED kijelzők végtelen kontrasztját és energiatakarékosságát'
+      'Új teljes fekete OLED sötét mód a Menü → Megjelenés és nézet → Téma választóban: a Világos és Sötét mód mellett elérhető az OLED mód (#000000 tiszta fekete háttér, kártyák, alsó navigációs kapszula, legördülő menük, köszönő kártya, kreditdobozok és minden ablak), amely maximálisan kihasználja az OLED kijelzők végtelen kontrasztját és energiatakarékosságát'
     ]
   },
   {
@@ -3267,7 +3267,7 @@ function AttendanceTimeInput({ value, onCommit, darkMode, inputStyle }) {
  );
 }
 
-function DinoRunnerGame({ darkMode }) {
+function DinoRunnerGame({ darkMode, isOledMode = false }) {
  const canvasRef = useRef(null);
  const [score, setScore] = useState(0);
  const [highScore, setHighScore] = useState(() => {
@@ -3472,7 +3472,7 @@ function DinoRunnerGame({ darkMode }) {
 
  const loop = () => {
  const st = stateRef.current;
- const bgFill = darkMode ? '#0f172a' : '#f8fafc';
+ const bgFill = isOledMode ? '#000000' : darkMode ? '#0f172a' : '#f8fafc';
  const fgColor = darkMode ? '#e2e8f0' : '#334155';
  const mutedColor = darkMode ? '#475569' : '#cbd5e1';
  const accentColor = '#fbbf24';
@@ -3622,7 +3622,7 @@ function DinoRunnerGame({ darkMode }) {
 
  animId = requestAnimationFrame(loop);
  return () => cancelAnimationFrame(animId);
- }, [darkMode]);
+ }, [darkMode, isOledMode]);
 
  return (
  <div className={`w-full max-w-xl mx-auto rounded-2xl border p-3.5 sm:p-4 shadow-lg select-none ${
@@ -3896,7 +3896,7 @@ function AnimatedPresence({
  );
 }
 
-function WavyLogoSplashScreen({ darkMode, targetProgress = 0.2, isDataReady = false, reduceAnimations = false, onComplete }) {
+function WavyLogoSplashScreen({ darkMode, isOledMode = false, targetProgress = 0.2, isDataReady = false, reduceAnimations = false, onComplete }) {
  useEffect(() => {
  if (reduceAnimations && isDataReady && onComplete) {
  onComplete();
@@ -4008,7 +4008,9 @@ function WavyLogoSplashScreen({ darkMode, targetProgress = 0.2, isDataReady = fa
  return (
  <div
  className={`fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 overflow-hidden transition-all duration-400 ${
- darkMode
+ isOledMode
+ ? 'bg-black text-slate-100'
+ : darkMode
  ? 'bg-slate-950 text-slate-100'
  : 'bg-slate-100 text-slate-900'
  } ${isExiting ? 'opacity-0 scale-105 blur-md pointer-events-none' : 'opacity-100 scale-100'}`}
@@ -12804,6 +12806,7 @@ export default function App() {
  return (
  <WavyLogoSplashScreen
  darkMode={darkMode}
+ isOledMode={isOledMode}
  targetProgress={loadingTargetProgress}
  isDataReady={isDataReady}
  reduceAnimations={reduceAnimations}
@@ -12847,7 +12850,7 @@ export default function App() {
  </p>
  </div>
 
- <DinoRunnerGame darkMode={darkMode} />
+ <DinoRunnerGame darkMode={darkMode} isOledMode={isOledMode} />
 
  <div className="pt-1 flex flex-col items-center gap-2">
  {!user ? (
@@ -16298,6 +16301,7 @@ export default function App() {
  border-bottom: 1px solid rgba(255, 255, 255, 0.72) !important;
  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.55) !important;
  }
+ html[data-bge-theme="oled"] .bge-frosted-dropdown,
  .bge-fluid-app.bge-glass-dark .bge-frosted-dropdown {
  background-color: rgba(15, 23, 42, 0.82) !important;
  backdrop-filter: blur(28px) saturate(190%) !important;
@@ -24899,39 +24903,87 @@ export default function App() {
  </AnimatedPresence>
  {isOledMode && (
  <style>{`
+ html,
+ body,
  .bge-oled-mode,
  .bge-oled-mode.bge-glass-dark {
  background: #000000 !important;
+ background-color: #000000 !important;
  background-image: none !important;
  }
- .bge-oled-mode .bge-dashboard-header {
- background-color: rgba(0, 0, 0, 0.94) !important;
- border-color: rgba(255, 255, 255, 0.12) !important;
+ .bge-oled-mode header,
+ .bge-oled-mode header.bge-dashboard-header,
+ .bge-fluid-app.bge-glass-dark.bge-oled-mode header,
+ .bge-fluid-app.bge-glass-dark.bge-oled-mode header.bge-dashboard-header {
+ background: #000000 !important;
+ background-color: #000000 !important;
+ border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+ box-shadow: 0 4px 20px rgba(0, 0, 0, 0.9) !important;
  }
- .bge-oled-mode .bg-slate-950,
- .bge-oled-mode .bg-slate-900,
- .bge-oled-mode .bg-slate-900\/95,
- .bge-oled-mode .bg-slate-900\/90,
- .bge-oled-mode .bg-slate-900\/85,
- .bge-oled-mode .bg-slate-900\/80,
- .bge-oled-mode .bg-slate-900\/75,
- .bge-oled-mode .bg-slate-900\/72,
- .bge-oled-mode .bg-slate-900\/65,
- .bge-oled-mode .bg-slate-900\/58,
- .bge-oled-mode .bg-slate-900\/55,
- .bge-oled-mode .bg-slate-900\/48,
- .bge-oled-mode .bg-slate-900\/45,
- .bge-oled-mode .bg-slate-900\/42,
- .bge-oled-mode .bg-slate-900\/32 {
+ .bge-oled-mode .bge-bottom-nav-capsule {
+ background: #000000 !important;
+ background-color: #000000 !important;
+ border-color: rgba(255, 255, 255, 0.16) !important;
+ box-shadow: 0 12px 36px rgba(0, 0, 0, 0.98) !important;
+ }
+ .bge-oled-mode .bge-bottom-nav-capsule::before,
+ .bge-oled-mode .bge-liquid-glass-panel::before {
+ background: none !important;
+ opacity: 0 !important;
+ }
+ .bge-oled-mode .bge-liquid-glass-panel {
+ background: #000000 !important;
+ background-color: #000000 !important;
+ border-color: rgba(251, 191, 36, 0.4) !important;
+ box-shadow: 0 20px 50px rgba(0, 0, 0, 0.98) !important;
+ }
+ .bge-oled-mode .bge-frosted-dropdown,
+ .bge-fluid-app.bge-glass-dark.bge-oled-mode .bge-frosted-dropdown {
+ background: #000000 !important;
+ background-color: #000000 !important;
+ border-color: rgba(255, 255, 255, 0.16) !important;
+ box-shadow: 0 20px 48px rgba(0, 0, 0, 0.98) !important;
+ }
+ .bge-oled-mode .fixed.inset-0 {
+ background-color: #000000 !important;
+ background-image: none !important;
+ }
+ /* All slate-950 and slate-900 variants -> pure #000000 */
+ .bge-oled-mode [class*="bg-slate-950"],
+ .bge-oled-mode [class*="bg-slate-900"] {
  background-color: #000000 !important;
  }
- .bge-oled-mode .bg-slate-800,
- .bge-oled-mode .bg-slate-800\/80,
- .bge-oled-mode .bg-slate-800\/75,
- .bge-oled-mode .bg-slate-800\/60,
- .bge-oled-mode .bg-slate-800\/50,
- .bge-oled-mode .bg-slate-800\/36 {
+ /* All slate-800 and custom dark blue-slate variants -> pure #000000 or subtle #0a0a0a */
+ .bge-oled-mode [class*="bg-slate-800"],
+ .bge-oled-mode [class*="bg-[#1a2533]"] {
  background-color: #080808 !important;
+ }
+ .bge-oled-mode [class*="bg-slate-700"] {
+ background-color: #121212 !important;
+ }
+ /* Slate gradients (greeting banner, maintenance box, tutorial preview) -> pure #000000 */
+ .bge-oled-mode [class*="from-slate-900"],
+ .bge-oled-mode [class*="from-slate-800"],
+ .bge-oled-mode [class*="via-slate-900"],
+ .bge-oled-mode [class*="to-slate-950"],
+ .bge-oled-mode [class*="to-slate-900"] {
+ --tw-gradient-from: #000000 !important;
+ --tw-gradient-via: #000000 !important;
+ --tw-gradient-to: #000000 !important;
+ background-color: #000000 !important;
+ }
+ /* Hover states in OLED mode */
+ .bge-oled-mode [class*="hover:bg-slate-800"]:hover,
+ .bge-oled-mode [class*="hover:bg-slate-700"]:hover {
+ background-color: #121212 !important;
+ }
+ /* Subtle neutral borders instead of bluish slate borders */
+ .bge-oled-mode .border-slate-800,
+ .bge-oled-mode .border-slate-700,
+ .bge-oled-mode .border-slate-700\/90,
+ .bge-oled-mode .border-slate-700\/80,
+ .bge-oled-mode .border-slate-700\/70 {
+ border-color: rgba(255, 255, 255, 0.14) !important;
  }
  `}</style>
  )}

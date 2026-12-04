@@ -11798,8 +11798,8 @@ export default function App() {
       return (
        <div
         key={cId}
-        className={`relative rounded-2xl border overflow-hidden backdrop-blur-xl transition-all ${
-         darkMode ? 'bg-slate-900/55' : 'bg-white/62'
+        className={`relative rounded-2xl border overflow-hidden transition-all ${
+         isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
         } ${borderTone}`}
        >
         <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
@@ -11885,8 +11885,8 @@ export default function App() {
      return (
       <div
        key={cId}
-       className={`rounded-2xl border p-3.5 sm:p-4 backdrop-blur-xl transition-all space-y-3 ${
-        darkMode ? 'bg-slate-900/55' : 'bg-white/62'
+       className={`rounded-2xl border p-3.5 sm:p-4 transition-all space-y-3 ${
+        isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
        } ${borderTone}`}
       >
        <div className="flex items-start justify-between gap-2.5">
@@ -17485,7 +17485,9 @@ export default function App() {
  onClick={() => navigateWithSlide('semester', sem)}
  className={`rounded-2xl p-5 sm:p-6 transition-all duration-200 cursor-pointer flex flex-col justify-between group ${
  isCurrent
- ? darkMode
+ ? isOledMode
+ ? 'bg-black border-2 border-amber-400 shadow-lg shadow-amber-400/10 ring-2 ring-amber-400/20'
+ : darkMode
  ? 'bg-slate-900 border-2 border-amber-400 shadow-lg shadow-amber-400/10 ring-2 ring-amber-400/20'
  : 'bg-white border-2 border-amber-400 shadow-lg shadow-amber-400/15 ring-2 ring-amber-400/25'
  : `border shadow-sm hover:shadow-lg ${bgCard} ${
@@ -24953,6 +24955,11 @@ export default function App() {
  background-color: #000000 !important;
  border-color: rgba(255, 255, 255, 0.16) !important;
  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.98) !important;
+ }
+ .bge-oled-mode .rounded-2xl,
+ .bge-oled-mode .rounded-3xl {
+ backdrop-filter: none !important;
+ -webkit-backdrop-filter: none !important;
  }
  .bge-oled-mode .fixed.inset-0 {
  background-color: #000000 !important;

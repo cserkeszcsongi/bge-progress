@@ -16662,17 +16662,19 @@ export default function App() {
 
  <button
  type="button"
+ data-no-glass="ghost"
+ data-nav-pill="true"
  onClick={() => navigateWithSlide('menu')}
  aria-label="Menü"
  title="Menü és beállítások"
  aria-current={isMenuActive ? 'page' : undefined}
- className={`bge-bottom-nav-capsule pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
+ className={`pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
  isMenuActive
- ? 'bg-amber-400 border-amber-300 text-slate-950 ring-2 ring-amber-300/60 shadow-lg shadow-amber-400/40 scale-105'
- : `${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
+ ? 'bg-amber-400 hover:bg-amber-300 border-amber-300 text-slate-950 ring-2 ring-amber-300/75 shadow-lg shadow-amber-400/50 scale-105'
+ : `bge-bottom-nav-capsule ${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
  }`}
  >
- <Menu className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isMenuActive ? 'rotate-90 scale-105' : ''}`} />
+ <Menu className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isMenuActive ? 'rotate-90 scale-105 text-slate-950' : ''}`} />
  </button>
  </div>
  );
@@ -19168,14 +19170,14 @@ export default function App() {
  <X className="w-6 h-6 stroke-[2.75] my-2" />
  ) : (
  <>
- <span className="w-6 h-6 rounded-full bg-slate-950/12 flex items-center justify-center">
- <JokerIcon className="w-3.5 h-3.5" />
+ <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <JokerIcon className="w-3.5 h-3.5 text-slate-950" />
  </span>
- <span className="w-6 h-6 rounded-full bg-slate-950/12 flex items-center justify-center">
- <Calculator className="w-3.5 h-3.5 stroke-[2.3]" />
+ <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Calculator className="w-3.5 h-3.5 stroke-[2.3] text-slate-950" />
  </span>
- <span className="w-6 h-6 rounded-full bg-slate-950/12 flex items-center justify-center">
- <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+ <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Plus className="w-3.5 h-3.5 stroke-[2.75] text-slate-950" />
  </span>
  </>
  )}
@@ -24948,9 +24950,9 @@ export default function App() {
  background-color: #000000 !important;
  background-image: none !important;
  }
- /* All slate-950 and slate-900 variants -> pure #000000 */
- .bge-oled-mode [class*="bg-slate-950"],
- .bge-oled-mode [class*="bg-slate-900"] {
+ /* All solid/heavy slate-950 and slate-900 variants -> pure #000000 (keep subtle /5-/15 icon tints intact) */
+ .bge-oled-mode [class*="bg-slate-950"]:not([class*="/12"]):not([class*="/15"]),
+ .bge-oled-mode [class*="bg-slate-900"]:not([class*="/5"]):not([class*="/10"]) {
  background-color: #000000 !important;
  }
  /* All slate-800 and custom dark blue-slate variants -> pure #000000 or subtle #0a0a0a */

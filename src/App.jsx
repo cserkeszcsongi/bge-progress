@@ -24400,14 +24400,27 @@ export default function App() {
  5. Tárgyteljesítési feltételek
  </h3>
  <p className={`text-xs mt-0.5 ${textMuted}`}>
- Állítsd be az aláíráshoz és a megajánlott jegyhez szükséges ponthatárokat{editingSubject.hasPractice !== false ? ' és gyakorlati jelenléti minimumokat' : ''}!
+ Állítsd be az aláíráshoz és a megajánlott jegyhez szükséges minimumokat!
  </p>
  </div>
 
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+ {/* ALÁÍRÁSHOZ SZÜKSÉGES FELTÉTELEK */}
+ <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${
+ darkMode ? 'bg-sky-950/20 border-sky-500/35' : 'bg-sky-50/70 border-sky-200'
+ }`}>
+ <div className="flex items-center gap-2">
+ <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+ <h4 className={`text-xs sm:text-sm font-extrabold uppercase tracking-wide ${
+ darkMode ? 'text-sky-300' : 'text-sky-700'
+ }`}>
+ Aláíráshoz
+ </h4>
+ </div>
+
+ <div className={`grid grid-cols-1 ${editingSubject.hasPractice !== false ? 'sm:grid-cols-2' : ''} gap-3`}>
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
- Aláíráshoz min. összpont
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ Összpontszám minimum
  </label>
  <input
  type="number"
@@ -24420,42 +24433,10 @@ export default function App() {
  <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 40 pont</p>
  </div>
 
+ {editingSubject.hasPractice !== false && (
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
- Megajánlott jegyhez min. összpont
- </label>
- <input
- type="number"
- step="1"
- min="0"
- value={editingSubject.megajanlottMin ?? 60}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMin: e.target.value })}
- className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
- />
- <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 60 pont</p>
- </div>
-
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
- Aláíráshoz min. ZH összpontszám
- </label>
- <input
- type="number"
- step="1"
- min="0"
- value={editingSubject.megajanlottMinZH ?? 50}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
- className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
- />
- <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
- </div>
- </div>
-
- {editingSubject.hasPractice !== false ? (
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
- <div className={`p-3.5 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- Aláíráshoz min. gyakorlati jelenlét (%)
+ Gyakorlati jelenlét minimum (%)
  </label>
  <div className="relative">
  <input
@@ -24484,10 +24465,58 @@ export default function App() {
  </p>
  )}
  </div>
+ )}
+ </div>
+ </div>
 
- <div className={`p-3.5 rounded-xl border ${bgSubCard}`}>
+ {/* MEGAJÁNLOTT JEGYHEZ SZÜKSÉGES FELTÉTELEK */}
+ <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${
+ darkMode ? 'bg-emerald-950/20 border-emerald-500/35' : 'bg-emerald-50/70 border-emerald-200'
+ }`}>
+ <div className="flex items-center gap-2">
+ <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+ <h4 className={`text-xs sm:text-sm font-extrabold uppercase tracking-wide ${
+ darkMode ? 'text-emerald-300' : 'text-emerald-700'
+ }`}>
+ Megajánlott jegyhez
+ </h4>
+ </div>
+
+ <div className={`grid grid-cols-1 ${editingSubject.hasPractice !== false ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- Megajánlott jegyhez min. gyakorlati jelenlét (%)
+ Összpontszám minimum
+ </label>
+ <input
+ type="number"
+ step="1"
+ min="0"
+ value={editingSubject.megajanlottMin ?? 60}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMin: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 60 pont</p>
+ </div>
+
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ ZH pontok minimum
+ </label>
+ <input
+ type="number"
+ step="1"
+ min="0"
+ value={editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
+ </div>
+
+ {editingSubject.hasPractice !== false && (
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ Gyakorlati jelenlét minimum (%)
  </label>
  <div className="relative">
  <input
@@ -24516,10 +24545,13 @@ export default function App() {
  </p>
  )}
  </div>
+ )}
  </div>
- ) : (
+ </div>
+
+ {editingSubject.hasPractice === false && (
  <div className={`p-3 rounded-xl border text-xs ${bgSubCard} ${textMuted}`}>
- A 4. lépésben azt választottad, hogy <strong>nincs gyakorlat</strong> ehhez a tárgyhoz, ezért jelenléti minimum nem kerül beállításra.
+ A 4. lépésben azt választottad, hogy <strong>nincs gyakorlat</strong> ehhez a tárgyhoz, ezért gyakorlati jelenléti minimum nem kerül beállításra.
  </div>
  )}
  </div>

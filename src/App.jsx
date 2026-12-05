@@ -62,7 +62,7 @@ const FIREBASE_VAPID_KEY = (typeof import.meta !== 'undefined' && import.meta.en
   : '';
 
 const TEMPLATE_CONDITIONS_WARNING_TEXT =
-  'Figyelem: Ha nem az adminnal megegyező jelenlegi félévben/évfolyamon jársz (akár alacsonyabb, akár magasabb évfolyamon), a tárgyteljesítési feltételek eltérhetnek vagy azóta változhattak. Sablonból felvett tárgynál mindig ellenőrizd a feltételeket a tantárgyleírás / tárgyteljesítési feltételek alapján, és szükség esetén módosítsd a tárgy beállításaiban!';
+  'Figyelem: Ha alacsonyabb évfolyamon tanulsz (1 évvel később), a tárgyteljesítési feltételek azóta változhattak. Sablonból felvett tárgynál mindig ellenőrizd a feltételeket a tantárgyleírás / tárgyteljesítési feltételek alapján, és szükség esetén módosítsd a tárgy beállításaiban!';
 
 function normalizeTimeHHMM(rawTime, fallback = '08:00') {
   const str = String(rawTime || '').trim();
@@ -2201,12 +2201,8 @@ export default function App() {
     setSelectedSemester(targetSemester);
     const targetCanonicalSem = getCanonicalSemesterCode(targetSemester);
     setAddedTemplateIds(prev => ({ ...prev, [`${targetCanonicalSem || targetSemester}__${tpl.id}`]: true }));
-    const adminCurrentSem = getCurrentSemesterCode();
-    const isAdminCurrentSemester = getCanonicalSemesterCode(targetSemester) === getCanonicalSemesterCode(adminCurrentSem);
     setTemplateConditionsWarning(
-      isAdminCurrentSemester
-        ? `„${tpl.name}” sablonból felvéve! Ellenőrizd a tárgyteljesítési feltételeket a tantárgyleírás alapján, és ha szükséges, módosítsd a tárgy beállításaiban.`
-        : `„${tpl.name}” sablonból felvéve (${formatSemesterLabel(targetSemester)} — eltér a(z) ${adminCurrentSem} admin jelenlegi félévtől)! ${TEMPLATE_CONDITIONS_WARNING_TEXT}`
+      `„${tpl.name}” sablonból felvéve! ${TEMPLATE_CONDITIONS_WARNING_TEXT}`
     );
     showToast(`„${tpl.name}” felvéve — ellenőrizd a tárgyteljesítési feltételeket a beállításokban!`);
   };

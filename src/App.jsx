@@ -705,6 +705,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.13.0',
+    date: '2026. 12. 05.',
+    time: '18:15',
+    changes: [
+      'Új lépésenkénti tárgyfelvétel varázsló (wizard): a tárgyfelvétel megnyitásakor elsőként 2 gomb közül választhatsz („Tallózás a sablonok közül” vagy „Új tárgy felvétele”), az egyedi tárgy létrehozásakor pedig 5 átlátható lépés kísér végig (1. Név és kreditszám, 2. Kötelező vagy szabadon választott / intenzív heti tárgy, 3. Pontszámítás ki/be, 4. Van-e gyakorlat, 5. Tárgyteljesítési feltételek)',
+      'Figyelmeztető tájékoztató a sablonból történő tárgyfelvételnél: minden sablonböngészésnél és sablonfelvételnél megjelenik egy figyelmeztető üzenet, hogy a tárgyteljesítési feltételek azóta változhattak (különösen más szakon vagy félévben), ezért érdemes áttekinteni a tantárgyleírást és szükség esetén módosítani a tárgy Beállítások menüjében'
+    ]
+  },
+  {
     version: 'v3.12.0',
     date: '2026. 12. 04.',
     time: '14:41',
@@ -4654,7 +4663,8 @@ export default function App() {
  const [editingSubject, setEditingSubject] = useState(null);
  const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
  const [selectedSubjectMajorId, setSelectedSubjectMajorId] = useState(null);
- const [subjectModalMode, setSubjectModalMode] = useState('template');
+ const [subjectModalMode, setSubjectModalMode] = useState('choice');
+ const [subjectWizardStep, setSubjectWizardStep] = useState(1);
  const [templateSemesterScope, setTemplateSemesterScope] = useState('current');
  const [templateSearch, setTemplateSearch] = useState('');
  const [addedTemplateIds, setAddedTemplateIds] = useState({});
@@ -7751,6 +7761,7 @@ export default function App() {
  setSelectedSemester(targetSemester);
  const targetCanonicalSem = getCanonicalSemesterCode(targetSemester);
  setAddedTemplateIds(prev => ({ ...prev, [`${targetCanonicalSem || targetSemester}__${tpl.id}`]: true }));
+ showToast(`„${tpl.name}” felvéve! Ellenőrizd a tárgyteljesítési feltételeket a tantárgyleírás alapján, és ha kell, módosítsd a tárgy Beállítások menüjében.`);
  };
 
  const handleToggleCourseType = async (subj) => {
@@ -8746,6 +8757,7 @@ export default function App() {
  alairasMin: 40,
  megajanlottMin: 60,
  megajanlottMinZH: 50,
+ hasPractice: true,
  totalClasses: '',
  minAttendanceAlairas: '',
  minAttendanceAlairasPct: '',
@@ -8763,14 +8775,15 @@ export default function App() {
  setTemplateSearch('');
  setTemplateSemesterScope('current');
  setSelectedSubjectMajorId(userMajorId || null);
- setSubjectModalMode('template');
+ setSubjectModalMode('choice');
+ setSubjectWizardStep(1);
  setIsSubjectModalOpen(true);
  };
 
  const handleSubjectCreditsChange = (rawCredits) => {
  setEditingSubject(prev => {
  if (!prev) return prev;
- if (prev.id) {
+ if (prev.id || prev.hasPractice === false) {
  return { ...prev, credits: rawCredits };
  }
  const trimmed = String(rawCredits).trim();
@@ -9086,7 +9099,8 @@ export default function App() {
 
  const isExam = editingSubject.courseKind === 'exam';
  const disablePointCalc = Boolean(editingSubject.disablePointCalc);
- const noAttendance = isExam || disablePointCalc;
+ const hasPractice = editingSubject.hasPractice !== false;
+ const noAttendance = isExam || disablePointCalc || !hasPractice;
  const hasLectures = !noAttendance && editingSubject.hasLectures !== false;
  const totalClasses = noAttendance ? 0 : Math.max(0, Number(editingSubject.totalClasses) || 0);
  const sessions = noAttendance ? [] : createDefaultSessions(totalClasses, editingSubject.attendanceSessions || []);
@@ -9186,6 +9200,8 @@ export default function App() {
  setIsSubjectModalOpen(false);
  setEditingSubject(null);
  setSelectedSubjectMajorId(null);
+ setSubjectWizardStep(1);
+ setSubjectModalMode('choice');
  };
 
  const handleDeleteSubject = async (subjId) => {
@@ -9279,6 +9295,8 @@ export default function App() {
  if (isSubjectModalOpen) {
  setIsSubjectModalOpen(false);
  setSelectedSubjectMajorId(null);
+ setSubjectWizardStep(1);
+ setSubjectModalMode('choice');
  return;
  }
  if (isJokerModalOpen && !isSavingJoker) { setIsJokerModalOpen(false); return; }
@@ -9374,10 +9392,12 @@ export default function App() {
  handleCloseWelcome();
  return;
  }
- if (isSubjectModalOpen && !editingSubject?.id && selectedSubjectMajorId && subjectModalMode === 'template') {
+ if (isSubjectModalOpen && !editingSubject?.id && subjectModalMode === 'template' && selectedSubjectMajorId) {
  e.preventDefault();
  setIsSubjectModalOpen(false);
  setSelectedSubjectMajorId(null);
+ setSubjectWizardStep(1);
+ setSubjectModalMode('choice');
  return;
  }
  if (activeView === 'subject' && activeSubject && !isAnyModalOpen) {
@@ -9459,7 +9479,27 @@ export default function App() {
    if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
    if (itemModal) { setItemModal(null); return; }
    if (bucketModal) { setBucketModal(null); return; }
-   if (isSubjectModalOpen) { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); return; }
+   if (isSubjectModalOpen) {
+    if (!editingSubject?.id) {
+     if (subjectModalMode === 'wizard') {
+      if (subjectWizardStep > 1) {
+       setSubjectWizardStep(prev => Math.max(1, prev - 1));
+       return;
+      }
+      setSubjectModalMode('choice');
+      return;
+     }
+     if (subjectModalMode === 'template') {
+      setSubjectModalMode('choice');
+      return;
+     }
+    }
+    setIsSubjectModalOpen(false);
+    setSelectedSubjectMajorId(null);
+    setSubjectWizardStep(1);
+    setSubjectModalMode('choice');
+    return;
+   }
    if (isTimetableImportModalOpen && !isParsingTimetableExcel && !isSavingTimetableImport) {
     if (timetableImportStep === 'review') {
      setTimetableImportStep('upload');
@@ -23316,12 +23356,12 @@ export default function App() {
  )}
  </AnimatedPresence>
 
- {/* TANTÁRGY LÉTREHOZÁSA (SZAKVÁLASZTÓ + SABLONOK / KÉZI) ÉS BEÁLLÍTÁSAI MODAL */}
+ {/* TANTÁRGY LÉTREHOZÁSA (LÉPÉSENKÉNTI WIZARD + SABLONOK) ÉS BEÁLLÍTÁSAI MODAL */}
  <AnimatedPresence show={Boolean(isSubjectModalOpen && editingSubject)} variant="modal" duration={240}>
  {isSubjectModalOpen && editingSubject && (
  <div
  data-top-modal="true"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -23335,24 +23375,120 @@ export default function App() {
  ? isSim
  ? 'Szimulált jegy beállítása'
  : 'Tantárgy beállításai'
- : 'Új tantárgy felvétele'}
+ : subjectModalMode === 'template'
+ ? 'Tallózás a sablonok közül'
+ : subjectModalMode === 'wizard'
+ ? `Új tárgy felvétele (${subjectWizardStep} / ${editingSubject.disablePointCalc || editingSubject.courseKind === 'exam' ? 3 : 5}. lépés)`
+ : 'Tárgyfelvétel'}
  </h2>
- {!editingSubject.id && activeMajorObject && (
+ {!editingSubject.id && subjectModalMode === 'template' && activeMajorObject && (
  <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
  Szak: {activeMajorObject.label}
+ </p>
+ )}
+ {!editingSubject.id && subjectModalMode === 'wizard' && editingSubject.name.trim() && (
+ <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ {editingSubject.name.trim()}{editingSubject.credits !== '' ? ` • ${editingSubject.credits} kredit` : ''}
  </p>
  )}
  </div>
  <button
   data-no-glass="true"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
  className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
  >
  <X className="w-5 h-5" />
  </button>
  </div>
 
- {!editingSubject.id && !selectedSubjectMajorId ? (
+ {!editingSubject.id && subjectModalMode === 'choice' ? (
+ <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0 max-w-3xl w-full mx-auto">
+ <div className="space-y-1">
+ <h3 className={`font-extrabold text-base sm:text-lg ${textStrong}`}>
+ Hogyan szeretnéd felvenni a tantárgyat?
+ </h3>
+ <p className={`text-xs sm:text-sm leading-relaxed ${textMuted}`}>
+ Választhatsz az előre elkészített BGE tárgysablonok közül, vagy a lépésenkénti varázslóval létrehozhatsz egy teljesen új tárgyat a <strong className={textStrong}>{formatSemesterLabel(editingSubject.semester || selectedSemester)}</strong> félévbe.
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+ <button
+ type="button"
+ onClick={() => {
+ setSubjectModalMode('template');
+ setTemplateSemesterScope('current');
+ setTemplateSearch('');
+ if (!selectedSubjectMajorId && userMajorId) {
+ setSelectedSubjectMajorId(userMajorId);
+ }
+ if (templates.length === 0) {
+ fetchTemplates(true);
+ }
+ }}
+ className={`p-5 rounded-2xl border-2 text-left flex flex-col justify-between gap-4 transition cursor-pointer group ${
+ darkMode
+ ? 'bg-amber-400/10 hover:bg-amber-400/20 border-amber-400/50 text-amber-100'
+ : 'bg-amber-50/90 hover:bg-amber-100/80 border-amber-400 text-slate-900'
+ }`}
+ >
+ <div className="flex items-start justify-between gap-3">
+ <div className="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+ <Layers className="w-6 h-6" />
+ </div>
+ <ChevronRight className="w-5 h-5 text-amber-500 shrink-0 transition-transform group-hover:translate-x-0.5" />
+ </div>
+ <div>
+ <span className={`text-sm sm:text-base font-extrabold block ${textStrong}`}>
+ Tallózás a sablonok közül
+ </span>
+ <span className={`text-xs block mt-1 leading-relaxed ${textMuted}`}>
+ BGE szakok mintatanterve és előre beállított ZH-, pont- és jelenléti sablonok egy kattintással.
+ </span>
+ </div>
+ </button>
+
+ <button
+ type="button"
+ onClick={() => {
+ setSubjectWizardStep(1);
+ setSubjectModalMode('wizard');
+ }}
+ className={`p-5 rounded-2xl border-2 text-left flex flex-col justify-between gap-4 transition cursor-pointer group ${
+ darkMode
+ ? 'bg-sky-500/10 hover:bg-sky-500/20 border-sky-400/45 text-sky-100'
+ : 'bg-sky-50/90 hover:bg-sky-100/80 border-sky-400 text-slate-900'
+ }`}
+ >
+ <div className="flex items-start justify-between gap-3">
+ <div className="w-12 h-12 rounded-2xl bg-sky-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+ <Plus className="w-6 h-6" />
+ </div>
+ <ChevronRight className="w-5 h-5 text-sky-500 shrink-0 transition-transform group-hover:translate-x-0.5" />
+ </div>
+ <div>
+ <span className={`text-sm sm:text-base font-extrabold block ${textStrong}`}>
+ Új tárgy felvétele
+ </span>
+ <span className={`text-xs block mt-1 leading-relaxed ${textMuted}`}>
+ Lépésenkénti varázsló: név, kredit, besorolás, pontszámítás, gyakorlatok és tárgyteljesítési feltételek.
+ </span>
+ </div>
+ </button>
+ </div>
+
+ <div className="flex justify-end pt-2">
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
+ className={`px-4 py-2 text-xs sm:text-sm rounded-lg cursor-pointer ${textMuted}`}
+ >
+ Mégse
+ </button>
+ </div>
+ </div>
+ ) : !editingSubject.id && subjectModalMode === 'template' && !selectedSubjectMajorId ? (
  <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
  <div className="flex items-start gap-3">
  <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
@@ -23363,7 +23499,7 @@ export default function App() {
  Milyen szakon tanulsz?
  </h3>
  <p className={`text-xs mt-0.5 leading-relaxed ${textMuted}`}>
- Válaszd ki a BGE alapszakodat a mintatanterv szerinti tárgysablonok betöltéséhez, vagy vegyél fel saját tárgyat kézzel:
+ Válaszd ki a BGE alapszakodat a mintatanterv szerinti tárgysablonok böngészéséhez:
  </p>
  </div>
  </div>
@@ -23375,7 +23511,6 @@ export default function App() {
  type="button"
  onClick={() => {
  setSelectedSubjectMajorId(major.id);
- setSubjectModalMode('template');
  setTemplateSemesterScope('current');
  setTemplateSearch('');
  if (major.isGazdinfo && templates.length === 0) {
@@ -23412,37 +23547,47 @@ export default function App() {
  }`}>
  <button
  type="button"
- onClick={() => {
- setSelectedSubjectMajorId('gazdasaginformatikus');
- setSubjectModalMode('manual');
- }}
+ onClick={() => setSubjectModalMode('choice')}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition cursor-pointer ${
  darkMode
- ? 'bg-slate-800 hover:bg-slate-700 text-amber-400 border-slate-700'
- : 'bg-white hover:bg-amber-50 text-slate-800 border-slate-300'
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
  }`}
  >
- <Pencil className="w-3.5 h-3.5" /> Kézi tárgyfelvétel szakválasztás nélkül
+ <ArrowLeft className="w-3.5 h-3.5" /> Vissza
  </button>
 
  <button
  data-no-glass="true"
  type="button"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
  className={`px-4 py-2 text-xs sm:text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
  Mégse
  </button>
  </div>
  </div>
- ) : !editingSubject.id ? (
+ ) : !editingSubject.id && subjectModalMode === 'template' && selectedSubjectMajorId ? (
  <>
  <div className={`px-4 sm:px-6 pt-3 pb-2 border-b flex items-center justify-between gap-2 shrink-0 ${
  darkMode ? 'border-slate-800 bg-slate-900/80' : 'border-slate-200 bg-slate-50'
  }`}>
+ <div className="flex items-center gap-2 min-w-0">
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => setSubjectModalMode('choice')}
+ className={`p-1 rounded-lg transition cursor-pointer shrink-0 ${
+ darkMode ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-200 text-slate-700'
+ }`}
+ title="Vissza a választáshoz"
+ >
+ <ArrowLeft className="w-4 h-4" />
+ </button>
  <span className={`text-xs font-semibold truncate ${textMuted}`}>
  Szak: <strong className={textStrong}>{activeMajorObject?.label || 'Egyedi'}</strong>
  </span>
+ </div>
  <button
  data-no-glass="true"
  type="button"
@@ -23453,38 +23598,23 @@ export default function App() {
  </button>
  </div>
 
- <div className={`flex border-b px-3 sm:px-6 shrink-0 bg-transparent ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
- <button
- type="button"
- data-no-glass="true"
- onClick={() => setSubjectModalMode('template')}
- className={`bg-transparent py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer flex items-center gap-1.5 ${
- subjectModalMode === 'template'
- ? 'border-amber-400 text-amber-500'
- : `border-transparent ${textMuted}`
- }`}
- >
- <Layers className="w-3.5 h-3.5" />
- Sablonok ({templateSemesterScope === 'current' ? semesterMatchingTemplates.length : activeMajorTemplates.length})
- </button>
- <button
- type="button"
- data-no-glass="true"
- onClick={() => setSubjectModalMode('manual')}
- className={`bg-transparent py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
- subjectModalMode === 'manual'
- ? 'border-amber-400 text-amber-500'
- : `border-transparent ${textMuted}`
- }`}
- >
- Üres tárgy létrehozása
- </button>
- </div>
- </>
- ) : null}
-
- {!editingSubject.id && selectedSubjectMajorId && subjectModalMode === 'template' ? (
  <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
+ <div className={`p-3.5 rounded-xl border-2 flex items-start gap-2.5 text-xs leading-relaxed ${
+ darkMode
+ ? 'bg-amber-500/10 border-amber-400/50 text-amber-100'
+ : 'bg-amber-50 border-amber-400 text-amber-950'
+ }`}>
+ <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+ <div>
+ <p className="font-extrabold text-amber-500 mb-0.5">
+ Figyelem! Ellenőrizd a tárgyteljesítési feltételeket!
+ </p>
+ <p>
+ Ha nem Gazdaságinformatikus szakon és az aktuális félévben vagy (vagy egy tárgy követelményei azóta változtak), a sablonban szereplő ponthatárok és jelenléti minimumok eltérhetnek. Minden sablonból felvett tárgynál nézd át a hivatalos <strong>tantárgyleírás / tárgyteljesítési feltételek</strong> dokumentumot, és ha szükséges, módosítsd őket a tárgy <strong>Beállítások</strong> menüjén belül!
+ </p>
+ </div>
+ </div>
+
  <div className={`p-3 rounded-xl border text-xs leading-relaxed ${bgSubCard} ${textMuted}`}>
  Válassz a(z) <strong className={textStrong}>{activeMajorObject?.label}</strong> szak{' '}
  <strong className={textStrong}>{formatSemesterLabel(editingSubject.semester || selectedSemester)}</strong> félévének sablonjaiból:
@@ -23564,10 +23694,10 @@ export default function App() {
  )}
  <button
  type="button"
- onClick={() => setSubjectModalMode('manual')}
+ onClick={() => { setSubjectWizardStep(1); setSubjectModalMode('wizard'); }}
  className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-400 text-slate-950 cursor-pointer ml-2"
  >
- Üres tárgy létrehozása
+ Új tárgy felvétele
  </button>
  </div>
  ) : (
@@ -23665,10 +23795,19 @@ export default function App() {
  </div>
  )}
 
- <div className="flex justify-end pt-2">
+ <div className="flex items-center justify-between pt-2">
  <button
  type="button"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
+ onClick={() => { setSubjectWizardStep(1); setSubjectModalMode('wizard'); }}
+ className={`px-3.5 py-2 text-xs font-bold rounded-lg border cursor-pointer flex items-center gap-1.5 ${
+ darkMode ? 'bg-slate-800 text-amber-400 border-slate-700 hover:bg-slate-700' : 'bg-white text-slate-800 border-slate-300 hover:bg-amber-50'
+ }`}
+ >
+ <Plus className="w-3.5 h-3.5" /> Új tárgy felvétele kézzel
+ </button>
+ <button
+ type="button"
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
  className={`px-4 py-2 text-sm font-semibold rounded-lg cursor-pointer ${
  darkMode ? 'bg-slate-800 text-slate-200 hover:bg-slate-700' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
  }`}
@@ -23677,7 +23816,685 @@ export default function App() {
  </button>
  </div>
  </div>
- ) : (editingSubject.id || (selectedSubjectMajorId && subjectModalMode === 'manual')) ? (
+ </>
+ ) : !editingSubject.id && subjectModalMode === 'wizard' ? (
+ (() => {
+ const isShortWizard = Boolean(editingSubject.disablePointCalc || editingSubject.courseKind === 'exam');
+ const totalWizardSteps = isShortWizard ? 3 : 5;
+ const stepLabels = isShortWizard
+ ? ['Név & kredit', 'Besorolás', 'Pontszámítás']
+ : ['Név & kredit', 'Besorolás', 'Pontszámítás', 'Gyakorlat', 'Feltételek'];
+ const canGoStep1Next = Boolean(
+ String(editingSubject.name || '').trim().length > 0 &&
+ editingSubject.credits !== '' &&
+ editingSubject.credits !== null &&
+ editingSubject.credits !== undefined &&
+ !isNaN(Number(editingSubject.credits)) &&
+ Number(editingSubject.credits) >= 0
+ );
+ const isLastWizardStep = subjectWizardStep >= totalWizardSteps;
+
+ const handleWizardSubmitOrNext = (e) => {
+ e.preventDefault();
+ if (subjectWizardStep === 1 && !canGoStep1Next) return;
+ if (!isLastWizardStep) {
+ setSubjectWizardStep(prev => Math.min(totalWizardSteps, prev + 1));
+ return;
+ }
+ handleSaveSubject(e);
+ };
+
+ return (
+ <form
+ onSubmit={handleWizardSubmitOrNext}
+ className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0 max-w-3xl w-full mx-auto flex flex-col"
+ >
+ {/* Progress stepper */}
+ <div className="space-y-2 shrink-0">
+ <div className="flex items-center gap-1.5">
+ {stepLabels.map((lbl, idx) => {
+ const stepNum = idx + 1;
+ const isActive = subjectWizardStep === stepNum;
+ const isDone = subjectWizardStep > stepNum;
+ return (
+ <div key={lbl} className="flex-1 flex flex-col gap-1 min-w-0">
+ <div className={`h-1.5 rounded-full transition-all ${
+ isActive
+ ? 'bg-amber-400'
+ : isDone
+ ? 'bg-emerald-500'
+ : darkMode
+ ? 'bg-slate-800'
+ : 'bg-slate-200'
+ }`} />
+ <span className={`text-[10px] font-bold truncate text-center ${
+ isActive
+ ? 'text-amber-500'
+ : isDone
+ ? 'text-emerald-500'
+ : textMuted
+ }`}>
+ {stepNum}. {lbl}
+ </span>
+ </div>
+ );
+ })}
+ </div>
+ </div>
+
+ {/* Step body */}
+ <div className="space-y-4 flex-1">
+ {subjectWizardStep === 1 && (
+ <div className="space-y-4 bge-step-enter">
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 1. Név és kreditszám
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Add meg a tantárgy nevét és a hozzá tartozó kreditszámot!
+ </p>
+ </div>
+
+ <div>
+ <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>Tantárgy neve *</label>
+ <input
+ type="text"
+ required
+ autoFocus
+ placeholder="Pl. Statisztika I."
+ value={editingSubject.name}
+ onChange={e => setEditingSubject({ ...editingSubject, name: e.target.value })}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+ <div>
+ <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>Kreditszám *</label>
+ <input
+ type="number"
+ min="0"
+ max="30"
+ required
+ placeholder="Pl. 3 vagy 6"
+ value={editingSubject.credits}
+ onChange={e => handleSubjectCreditsChange(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+ {[2, 3, 4, 6].map(c => (
+ <button
+ key={c}
+ type="button"
+ onClick={() => handleSubjectCreditsChange(String(c))}
+ className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+ String(editingSubject.credits) === String(c)
+ ? 'bg-amber-400 text-slate-950 border-amber-400'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+ }`}
+ >
+ {c} kr
+ </button>
+ ))}
+ </div>
+ <p className={`text-[10px] mt-1.5 ${textMuted}`}>
+ 3 kr → automatikusan 6 gyak. (3 / 4) • 6 kr → 12 gyak. (6 / 9) előtöltés
+ </p>
+ </div>
+
+ <div>
+ <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>Félév</label>
+ {semesters.length > 0 ? (
+ <select
+ value={editingSubject.semester}
+ onChange={e => setEditingSubject({ ...editingSubject, semester: e.target.value })}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none ${inputStyle}`}
+ >
+ {semesters.map(sem => (
+ <option key={sem} value={sem}>{formatSemesterLabel(sem)}</option>
+ ))}
+ </select>
+ ) : (
+ <input
+ type="text"
+ required
+ value={editingSubject.semester}
+ onChange={e => setEditingSubject({ ...editingSubject, semester: e.target.value })}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none ${inputStyle}`}
+ />
+ )}
+ </div>
+ </div>
+ </div>
+ )}
+
+ {subjectWizardStep === 2 && (
+ <div className="space-y-4 bge-step-enter">
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 2. Kötelező vagy szabadon választott / intenzív heti tárgy?
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Válaszd ki a tantárgy besorolását a képzési kreditjeid pontos követéséhez!
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <button
+ type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory' })}
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ (editingSubject.courseType || 'mandatory') === 'mandatory'
+ ? 'bg-sky-600 text-white border-sky-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Kötelező tárgy</span>
+ {(editingSubject.courseType || 'mandatory') === 'mandatory' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${(editingSubject.courseType || 'mandatory') === 'mandatory' ? 'text-sky-100' : textMuted}`}>
+ A mintatanterv szerinti kötelező vagy kötelezően választott szakmai tantárgy.
+ </p>
+ </button>
+
+ <button
+ type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'elective' })}
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ editingSubject.courseType === 'elective'
+ ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Szabadon választott / Intenzív heti</span>
+ {editingSubject.courseType === 'elective' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${editingSubject.courseType === 'elective' ? 'text-emerald-100' : textMuted}`}>
+ Szabadon választott kurzus vagy intenzív heti tantárgy (a szabadon választott keretbe számít).
+ </p>
+ </button>
+ </div>
+
+ <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
+ <label className={`block text-xs font-bold ${textStrong}`}>Kurzus típusa</label>
+ <div className="grid grid-cols-2 gap-2">
+ <button
+ type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular' })}
+ className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ (editingSubject.courseKind || 'regular') === 'regular'
+ ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ Sima kurzus
+ </button>
+ <button
+ type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam' })}
+ className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ editingSubject.courseKind === 'exam'
+ ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ Vizsgakurzus
+ </button>
+ </div>
+ {editingSubject.courseKind === 'exam' && (
+ <p className={`text-[11px] ${textMuted}`}>
+ Vizsgakurzusnál egyetlen 100 pontos Vizsga tétel jön létre (2-es határ: 59,5 pont), jelenlét nélkül.
+ </p>
+ )}
+ </div>
+ </div>
+ )}
+
+ {subjectWizardStep === 3 && (
+ <div className="space-y-4 bge-step-enter">
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 3. Pontszámítás ki / be
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Döntsd el, hogy pontok alapján (ZH-k, pluszpontok, jelenlét) vagy csak végleges jegy alapján szeretnéd követni ezt a tárgyat!
+ </p>
+ </div>
+
+ <div className={`p-4 rounded-2xl border-2 space-y-3.5 transition ${
+ !editingSubject.disablePointCalc
+ ? darkMode
+ ? 'bg-emerald-950/25 border-emerald-500/45'
+ : 'bg-emerald-50/70 border-emerald-300'
+ : bgSubCard
+ }`}>
+ <div className="flex items-center justify-between gap-4">
+ <div className="min-w-0">
+ <p className={`text-sm font-extrabold ${textStrong}`}>
+ Pontszámítás {!editingSubject.disablePointCalc ? 'BEKAPCSOLVA' : 'KIKAPCSOLVA'}
+ </p>
+ <p className={`text-xs mt-1 leading-relaxed ${textMuted}`}>
+ {!editingSubject.disablePointCalc
+ ? 'ZH-k, pluszpontok, egyéni gyűjtők és jelenlétek alapján számolja a rendszer az aláírást és a megajánlott jegyet.'
+ : 'Nincs pontszámítás és jelenlét — elég közvetlenül megadni a végleges jegyet (pl. intenzív heti kurzusnál). A 4–5. lépés automatikusan kihagyásra kerül.'}
+ </p>
+ </div>
+ <button
+ type="button"
+ role="switch"
+ aria-checked={!editingSubject.disablePointCalc}
+ onClick={() =>
+ setEditingSubject(prev => ({
+ ...prev,
+ disablePointCalc: !prev.disablePointCalc
+ }))
+ }
+ className={`w-14 h-8 rounded-full transition-colors p-1 cursor-pointer shrink-0 ${
+ !editingSubject.disablePointCalc
+ ? 'bg-emerald-500'
+ : darkMode
+ ? 'bg-slate-700'
+ : 'bg-slate-300'
+ }`}
+ >
+ <span
+ className={`block w-6 h-6 rounded-full bg-white shadow-sm transform transition-transform ${
+ !editingSubject.disablePointCalc ? 'translate-x-6' : 'translate-x-0'
+ }`}
+ />
+ </button>
+ </div>
+
+ {editingSubject.disablePointCalc && (
+ <div className={`pt-3 border-t space-y-2 ${
+ darkMode ? 'border-slate-700/80' : 'border-slate-200'
+ }`}>
+ <label className={`block text-xs font-bold ${textStrong}`}>
+ Végleges jegy kiválasztása (opcionális, később is beállítható)
+ </label>
+ <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+ {[
+ { val: '', label: 'Nincs' },
+ { val: '1', label: '1' },
+ { val: '2', label: '2' },
+ { val: '3', label: '3' },
+ { val: '4', label: '4' },
+ { val: '5', label: '5' }
+ ].map(opt => {
+ const effectiveVal = editingSubject.isFailed && !(editingSubject.manualGrade || '') ? '1' : (editingSubject.manualGrade || '');
+ const isSelected = effectiveVal === opt.val;
+ return (
+ <button
+ key={opt.val || 'none'}
+ type="button"
+ onClick={() => setEditingSubject({
+ ...editingSubject,
+ manualGrade: opt.val,
+ isFailed: opt.val === '1'
+ })}
+ className={`py-2.5 px-1.5 sm:px-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer ${
+ isSelected
+ ? opt.val === '1'
+ ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+ : 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ {opt.label}
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ )}
+ </div>
+ </div>
+ )}
+
+ {subjectWizardStep === 4 && !isShortWizard && (
+ <div className="space-y-4 bge-step-enter">
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 4. Van gyakorlat a tárgyhoz?
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Ha van gyakorlati óra, megadhatod az alkalmak számát, és a következő lépésben a jelenléti minimumokat is beállíthatod.
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <button
+ type="button"
+ onClick={() => {
+ const credNum = Number(editingSubject.credits);
+ const fallbackTotal = editingSubject.totalClasses !== '' && Number(editingSubject.totalClasses) > 0
+ ? editingSubject.totalClasses
+ : credNum === 3
+ ? 6
+ : credNum === 6
+ ? 12
+ : 12;
+ const fallbackAlairasPct = editingSubject.minAttendanceAlairasPct !== '' && editingSubject.minAttendanceAlairasPct !== null && editingSubject.minAttendanceAlairasPct !== undefined
+ ? editingSubject.minAttendanceAlairasPct
+ : 50;
+ const fallbackMegajPct = editingSubject.minAttendanceMegajanlottPct !== '' && editingSubject.minAttendanceMegajanlottPct !== null && editingSubject.minAttendanceMegajanlottPct !== undefined
+ ? editingSubject.minAttendanceMegajanlottPct
+ : (credNum === 3 ? 67 : 75);
+ setEditingSubject(prev => ({
+ ...prev,
+ hasPractice: true,
+ totalClasses: fallbackTotal,
+ minAttendanceAlairasPct: fallbackAlairasPct,
+ minAttendanceAlairas: calcMinAttendanceFromPct(fallbackTotal, fallbackAlairasPct),
+ minAttendanceMegajanlottPct: fallbackMegajPct,
+ minAttendanceMegajanlott: calcMinAttendanceFromPct(fallbackTotal, fallbackMegajPct)
+ }));
+ }}
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ editingSubject.hasPractice !== false
+ ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Igen, van gyakorlat</span>
+ {editingSubject.hasPractice !== false && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${editingSubject.hasPractice !== false ? 'text-slate-900/80' : textMuted}`}>
+ A Jelenlét fülön követheted a gyakorlati alkalmakat és a hiányzási limiteket.
+ </p>
+ </button>
+
+ <button
+ type="button"
+ onClick={() =>
+ setEditingSubject(prev => ({
+ ...prev,
+ hasPractice: false,
+ totalClasses: 0,
+ minAttendanceAlairas: 0,
+ minAttendanceAlairasPct: 0,
+ minAttendanceMegajanlott: 0,
+ minAttendanceMegajanlottPct: 0,
+ hasLectures: false
+ }))
+ }
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ editingSubject.hasPractice === false
+ ? 'bg-slate-700 text-white border-slate-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Nem, nincs gyakorlat</span>
+ {editingSubject.hasPractice === false && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${editingSubject.hasPractice === false ? 'text-slate-200' : textMuted}`}>
+ Nem lesz kötelező gyakorlati jelenléti feltétel a tárgynál.
+ </p>
+ </button>
+ </div>
+
+ {editingSubject.hasPractice !== false && (
+ <div className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+ <div>
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ Összes gyakorlati alkalom száma a félévben
+ </label>
+ <input
+ type="number"
+ min="1"
+ max="40"
+ placeholder="Pl. 6 vagy 12"
+ value={editingSubject.totalClasses}
+ onChange={e => {
+ const nextTotal = e.target.value;
+ setEditingSubject(prev => ({
+ ...prev,
+ totalClasses: nextTotal,
+ minAttendanceAlairas: prev.minAttendanceAlairasPct !== '' && prev.minAttendanceAlairasPct !== null && prev.minAttendanceAlairasPct !== undefined
+ ? calcMinAttendanceFromPct(nextTotal, prev.minAttendanceAlairasPct)
+ : prev.minAttendanceAlairas,
+ minAttendanceMegajanlott: prev.minAttendanceMegajanlottPct !== '' && prev.minAttendanceMegajanlottPct !== null && prev.minAttendanceMegajanlottPct !== undefined
+ ? calcMinAttendanceFromPct(nextTotal, prev.minAttendanceMegajanlottPct)
+ : prev.minAttendanceMegajanlott
+ }));
+ }}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition ${
+ editingSubject.hasLectures !== false
+ ? darkMode
+ ? 'bg-sky-950/25 border-sky-500/45'
+ : 'bg-sky-50/75 border-sky-300'
+ : bgSubCard
+ }`}>
+ <input
+ type="checkbox"
+ checked={editingSubject.hasLectures !== false}
+ onChange={e =>
+ setEditingSubject(prev => ({
+ ...prev,
+ hasLectures: e.target.checked
+ }))
+ }
+ className="mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer shrink-0"
+ />
+ <div className="min-w-0">
+ <span className={`block text-xs sm:text-sm font-bold ${textStrong}`}>
+ Van előadás is a tárgyhoz
+ </span>
+ <span className={`block text-[11px] mt-0.5 ${textMuted}`}>
+ Bekapcsolva a gyakorlatok mellett az előadások jelenlétét is külön naplózhatod (kötelező minimum nélkül).
+ </span>
+ </div>
+ </label>
+ </div>
+ )}
+ </div>
+ )}
+
+ {subjectWizardStep === 5 && !isShortWizard && (
+ <div className="space-y-4 bge-step-enter">
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 5. Tárgyteljesítési feltételek
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Állítsd be az aláíráshoz és a megajánlott jegyhez szükséges ponthatárokat{editingSubject.hasPractice !== false ? ' és gyakorlati jelenléti minimumokat' : ''}!
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
+ Aláíráshoz min. összpont
+ </label>
+ <input
+ type="number"
+ step="1"
+ min="0"
+ value={editingSubject.alairasMin}
+ onChange={e => setEditingSubject({ ...editingSubject, alairasMin: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 40 pont</p>
+ </div>
+
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
+ Megajánlott jegyhez min. összpont
+ </label>
+ <input
+ type="number"
+ step="1"
+ min="0"
+ value={editingSubject.megajanlottMin ?? 60}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMin: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 60 pont</p>
+ </div>
+
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-[11px] font-bold mb-1.5 ${textStrong}`}>
+ Aláíráshoz min. ZH összpontszám
+ </label>
+ <input
+ type="number"
+ step="1"
+ min="0"
+ value={editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
+ </div>
+ </div>
+
+ {editingSubject.hasPractice !== false ? (
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div className={`p-3.5 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ Aláíráshoz min. gyakorlati jelenlét (%)
+ </label>
+ <div className="relative">
+ <input
+ type="number"
+ min="0"
+ max="100"
+ placeholder="pl. 50"
+ value={editingSubject.minAttendanceAlairasPct ?? ''}
+ onChange={e => {
+ const nextPct = e.target.value;
+ setEditingSubject({
+ ...editingSubject,
+ minAttendanceAlairasPct: nextPct,
+ minAttendanceAlairas: calcMinAttendanceFromPct(editingSubject.totalClasses, nextPct)
+ });
+ }}
+ className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
+ %
+ </span>
+ </div>
+ {Number(editingSubject.totalClasses) > 0 && editingSubject.minAttendanceAlairasPct !== '' && editingSubject.minAttendanceAlairasPct !== null && editingSubject.minAttendanceAlairasPct !== undefined && (
+ <p className={`text-[11px] font-semibold mt-1.5 ${textMuted}`}>
+ → Min. <strong className={textStrong}>{calcMinAttendanceFromPct(editingSubject.totalClasses, editingSubject.minAttendanceAlairasPct)}</strong> / {editingSubject.totalClasses} gyakorlat
+ </p>
+ )}
+ </div>
+
+ <div className={`p-3.5 rounded-xl border ${bgSubCard}`}>
+ <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
+ Megajánlott jegyhez min. gyakorlati jelenlét (%)
+ </label>
+ <div className="relative">
+ <input
+ type="number"
+ min="0"
+ max="100"
+ placeholder="pl. 75"
+ value={editingSubject.minAttendanceMegajanlottPct ?? ''}
+ onChange={e => {
+ const nextPct = e.target.value;
+ setEditingSubject({
+ ...editingSubject,
+ minAttendanceMegajanlottPct: nextPct,
+ minAttendanceMegajanlott: calcMinAttendanceFromPct(editingSubject.totalClasses, nextPct)
+ });
+ }}
+ className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
+ />
+ <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
+ %
+ </span>
+ </div>
+ {Number(editingSubject.totalClasses) > 0 && editingSubject.minAttendanceMegajanlottPct !== '' && editingSubject.minAttendanceMegajanlottPct !== null && editingSubject.minAttendanceMegajanlottPct !== undefined && (
+ <p className={`text-[11px] font-semibold mt-1.5 ${textMuted}`}>
+ → Min. <strong className={textStrong}>{calcMinAttendanceFromPct(editingSubject.totalClasses, editingSubject.minAttendanceMegajanlottPct)}</strong> / {editingSubject.totalClasses} gyakorlat
+ </p>
+ )}
+ </div>
+ </div>
+ ) : (
+ <div className={`p-3 rounded-xl border text-xs ${bgSubCard} ${textMuted}`}>
+ A 4. lépésben azt választottad, hogy <strong>nincs gyakorlat</strong> ehhez a tárgyhoz, ezért jelenléti minimum nem kerül beállításra.
+ </div>
+ )}
+ </div>
+ )}
+ </div>
+
+ {/* Wizard navigation footer */}
+ <div className={`pt-3.5 border-t flex items-center justify-between gap-2 shrink-0 ${
+ darkMode ? 'border-slate-800' : 'border-slate-200'
+ }`}>
+ <button
+ type="button"
+ onClick={() => {
+ if (subjectWizardStep > 1) {
+ setSubjectWizardStep(prev => Math.max(1, prev - 1));
+ } else {
+ setSubjectModalMode('choice');
+ }
+ }}
+ className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+ }`}
+ >
+ <ArrowLeft className="w-4 h-4" /> Vissza
+ </button>
+
+ <button
+ type="submit"
+ disabled={subjectWizardStep === 1 && !canGoStep1Next}
+ className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition ${
+ subjectWizardStep === 1 && !canGoStep1Next
+ ? 'bg-slate-400/40 text-slate-500 cursor-not-allowed'
+ : isLastWizardStep
+ ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-md cursor-pointer'
+ : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm cursor-pointer'
+ }`}
+ >
+ {isLastWizardStep ? (
+ <>
+ <Check className="w-4 h-4" /> Tárgy létrehozása
+ </>
+ ) : (
+ <>
+ Tovább <ChevronRight className="w-4 h-4" />
+ </>
+ )}
+ </button>
+ </div>
+ </form>
+ );
+ })()
+ ) : editingSubject.id ? (
  <form onSubmit={handleSaveSubject} className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
  {isSim && editingSubject.id ? (
  <>
@@ -24113,7 +24930,7 @@ export default function App() {
  <button
  data-no-glass="true"
  type="button"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); }}
+ onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
  className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
  Mégse

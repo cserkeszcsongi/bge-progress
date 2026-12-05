@@ -32,6 +32,7 @@ const DEFAULT_DEGREE_MANDATORY_CREDITS = 198;
 const DEFAULT_DEGREE_ELECTIVE_CREDITS = 12;
 
 const ADMIN_EMAILS = ['csongorcserkesz@gmail.com'];
+const ADMIN_COHORT_START_SEMESTER = '2025/2026/1';
 const CREATOR_EMAIL = 'csongorcserkesz@gmail.com';
 const INSTAGRAM_URL = 'https://www.instagram.com/cserkeszcsongi/';
 const FACEBOOK_URL = 'https://www.facebook.com/cserkeszcsongi';
@@ -4284,6 +4285,24 @@ export default function App() {
  return () => unsubMaint();
  }, []);
 
+ const [adminSemesterConfig, setAdminSemesterConfig] = useState(null);
+
+ useEffect(() => {
+ const adminSemDocRef = doc(db, 'appConfig', 'adminSemester');
+ const unsubAdminSem = onSnapshot(
+ adminSemDocRef,
+ (snap) => {
+ if (snap.exists()) {
+ setAdminSemesterConfig(snap.data() || null);
+ }
+ },
+ () => {
+ // fallback to cohort calculation
+ }
+ );
+ return () => unsubAdminSem();
+ }, []);
+
  useEffect(() => {
  if (!maintenanceLoaded) return;
  if (isMaintenanceMode && !isAdmin) {
@@ -6849,6 +6868,60 @@ export default function App() {
  return map;
  }, [semesters]);
 
+ useEffect(() => {
+ if (!isAdmin || !userDataLoaded || semesters.length === 0) return;
+ const currentCode = getCurrentSemesterCode();
+ const matchingSem = semesters.find(s => getCanonicalSemesterCode(s) === currentCode);
+ if (!matchingSem) return;
+ const adminOrd = semesterOrdinalMap[matchingSem] ?? parseExplicitSemesterOrdinal(matchingSem);
+ if (!adminOrd) return;
+ if (
+ adminSemesterConfig &&
+ getCanonicalSemesterCode(adminSemesterConfig.semesterCode) === currentCode &&
+ Number(adminSemesterConfig.semesterOrdinal) === Number(adminOrd)
+ ) {
+ return;
+ }
+ setDoc(
+ doc(db, 'appConfig', 'adminSemester'),
+ {
+ semesterCode: currentCode,
+ semesterOrdinal: Number(adminOrd),
+ updatedAtMs: Date.now()
+ },
+ { merge: true }
+ ).catch(() => {});
+ }, [isAdmin, userDataLoaded, semesters, semesterOrdinalMap, adminSemesterConfig]);
+
+ const adminReferenceSemester = useMemo(() => {
+ const fallbackCode = getCurrentSemesterCode();
+ const startLin = getSemesterLinearIndex(ADMIN_COHORT_START_SEMESTER);
+ const currLin = getSemesterLinearIndex(fallbackCode);
+ const fallbackOrdinal = (startLin !== null && currLin !== null)
+ ? Math.max(1, currLin - startLin + 1)
+ : null;
+ return {
+ semesterCode: getCanonicalSemesterCode(adminSemesterConfig?.semesterCode || fallbackCode),
+ semesterOrdinal: (typeof adminSemesterConfig?.semesterOrdinal === 'number' && adminSemesterConfig.semesterOrdinal > 0)
+ ? adminSemesterConfig.semesterOrdinal
+ : fallbackOrdinal
+ };
+ }, [adminSemesterConfig]);
+
+ const isSameSemesterAndOrdinalAsAdmin = useMemo(() => {
+ const targetSem = editingSubject?.semester || selectedSemester;
+ const userSemCode = getCanonicalSemesterCode(targetSem);
+ const userSemOrd = semesterOrdinalMap[targetSem] ?? parseExplicitSemesterOrdinal(targetSem);
+ if (!userSemCode || !adminReferenceSemester.semesterCode) return false;
+ if (!userSemOrd || !adminReferenceSemester.semesterOrdinal) return false;
+ return (
+ userSemCode === adminReferenceSemester.semesterCode &&
+ Number(userSemOrd) === Number(adminReferenceSemester.semesterOrdinal)
+ );
+ }, [editingSubject, selectedSemester, semesterOrdinalMap, adminReferenceSemester]);
+
+ const shouldShowTemplateWarning = !isSameSemesterAndOrdinalAsAdmin;
+
  const formatSemesterLabel = (semName) => {
  if (!semName) return '';
  const canonical = getCanonicalSemesterCode(semName);
@@ -7761,7 +7834,11 @@ export default function App() {
  setSelectedSemester(targetSemester);
  const targetCanonicalSem = getCanonicalSemesterCode(targetSemester);
  setAddedTemplateIds(prev => ({ ...prev, [`${targetCanonicalSem || targetSemester}__${tpl.id}`]: true }));
- showToast(`„${tpl.name}” felvéve! Ellenőrizd a tárgyteljesítési feltételeket a tantárgyleírás alapján, és ha kell, módosítsd a tárgy Beállítások menüjében.`);
+ showToast(
+ shouldShowTemplateWarning
+ ? `„${tpl.name}” felvéve! Nézd át a hivatalos, jelenlegi félévedre vonatkozó tantárgyleírás / tárgyteljesítési feltételeket, és ha szükséges, módosítsd a tárgy Beállítások menüjén belül!`
+ : `„${tpl.name}” sikeresen felvéve!`
+ );
  };
 
  const handleToggleCourseType = async (subj) => {
@@ -23599,6 +23676,7 @@ export default function App() {
  </div>
 
  <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
+ {shouldShowTemplateWarning && (
  <div className={`p-3.5 rounded-xl border-2 flex items-start gap-2.5 text-xs leading-relaxed ${
  darkMode
  ? 'bg-amber-500/10 border-amber-400/50 text-amber-100'
@@ -23610,10 +23688,11 @@ export default function App() {
  Figyelem! Ellenőrizd a tárgyteljesítési feltételeket!
  </p>
  <p>
- Ha nem Gazdaságinformatikus szakon és az aktuális félévben vagy (vagy egy tárgy követelményei azóta változtak), a sablonban szereplő ponthatárok és jelenléti minimumok eltérhetnek. Minden sablonból felvett tárgynál nézd át a hivatalos <strong>tantárgyleírás / tárgyteljesítési feltételek</strong> dokumentumot, és ha szükséges, módosítsd őket a tárgy <strong>Beállítások</strong> menüjén belül!
+ A sablonban szereplő ponthatárok és jelenléti minimumok eltérhetnek. Minden sablonból felvett tárgynál nézd át a hivatalos, jelenlegi félévedre vonatkozó <strong>tantárgyleírás / tárgyteljesítési feltételek</strong> dokumentumot, és ha szükséges, módosítsd őket a tárgy <strong>Beállítások</strong> menüjén belül!
  </p>
  </div>
  </div>
+ )}
 
  <div className={`p-3 rounded-xl border text-xs leading-relaxed ${bgSubCard} ${textMuted}`}>
  Válassz a(z) <strong className={textStrong}>{activeMajorObject?.label}</strong> szak{' '}

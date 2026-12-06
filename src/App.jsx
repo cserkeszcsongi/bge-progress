@@ -12450,8 +12450,8 @@ export default function App() {
 
   (visibleCountdowns || []).forEach((cfg) => {
    const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
-   if (!cDateIso) return;
-   pushEvent(cDateIso, {
+   if (!cDateIso || !dayByIso.has(cDateIso)) return;
+   dayByIso.get(cDateIso).events.push({
     id: `cal_countdown_${cfg.id || cfg.targetAtMs}`,
     typeKey: 'countdown',
     typeLabel: 'Visszaszámláló',

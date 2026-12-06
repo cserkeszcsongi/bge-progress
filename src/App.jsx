@@ -11221,6 +11221,7 @@ export default function App() {
   const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
   const scheduledEntries = todayDueItems
+   .filter((it) => it && it.kind !== 'countdown')
    .map((it) => {
    const eventDateIso = it.dateIso || currentIso;
    const isAwaiting = Boolean(
@@ -11271,6 +11272,84 @@ export default function App() {
    };
   });
 
+  // Add today's active countdown milestones (1d, 1h, 15m, 0m) so the background push worker sends them even when the app is closed
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  const ONE_HOUR_MS = 60 * 60 * 1000;
+  const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+
+  (visibleCountdowns || []).forEach((cfg) => {
+   const targetAtMs = Number(cfg.targetAtMs);
+   const startedAtMs = Number(cfg.startedAtMs) || targetAtMs;
+   if (isNaN(targetAtMs)) return;
+
+   const totalDurationMs = Math.max(0, targetAtMs - startedAtMs);
+   const cId = cfg.id || String(targetAtMs);
+   const title = cfg.title || 'Visszaszámláló';
+   const targetLabel = formatCountdownTargetHu(cfg);
+   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+
+   const milestones = [];
+   if (totalDurationMs >= ONE_DAY_MS - 60000) {
+    milestones.push({
+     tag: `bge_countdown_1d_${cId}`,
+     atMs: targetAtMs - ONE_DAY_MS,
+     subTitle: '1 nap múlva lejár',
+     notifTitle: `⏳ 1 nap múlva lejár: ${title}`,
+     notifBody: `Kevesebb mint 24 óra van hátra (${targetLabel}).`
+    });
+   }
+   if (totalDurationMs >= ONE_HOUR_MS - 60000) {
+    milestones.push({
+     tag: `bge_countdown_1h_${cId}`,
+     atMs: targetAtMs - ONE_HOUR_MS,
+     subTitle: '1 óra múlva lejár',
+     notifTitle: `⏰ 1 óra múlva lejár: ${title}`,
+     notifBody: `Kevesebb mint 1 óra van hátra (${targetLabel}).`
+    });
+   }
+   if (totalDurationMs >= FIFTEEN_MIN_MS - 60000) {
+    milestones.push({
+     tag: `bge_countdown_15m_${cId}`,
+     atMs: targetAtMs - FIFTEEN_MIN_MS,
+     subTitle: '15 perc múlva lejár',
+     notifTitle: `🔔 15 perc múlva: ${title}`,
+     notifBody: `Mindjárt itt az idő! Lejárat: ${targetLabel}.`
+    });
+   }
+   milestones.push({
+    tag: `bge_countdown_0m_${cId}`,
+    atMs: targetAtMs,
+    subTitle: 'Visszaszámláló lejárta',
+    notifTitle: `🚨 Elérkezett az idő: ${title}`,
+    notifBody: `A visszaszámláló lejárt (${targetLabel})!`
+   });
+
+   milestones.forEach((msItem) => {
+    const dt = new Date(msItem.atMs);
+    if (isNaN(dt.getTime())) return;
+    const msIso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    if (msIso !== currentIso) return;
+
+    const triggerMins = dt.getHours() * 60 + dt.getMinutes();
+    scheduledEntries.push({
+     key: msItem.tag,
+     date: currentIso,
+     eventDate: cDateIso || currentIso,
+     subjectName: title,
+     title: msItem.subTitle,
+     badgeLabel: 'Visszaszámláló',
+     eventTime: cTime || formatMinutesToHHMM(triggerMins),
+     triggerTime: formatMinutesToHHMM(triggerMins),
+     triggerMinutesOfDay: triggerMins,
+     isAwaitingGrading: false,
+     statusLabel: 'Ma esedékes',
+     notificationTitle: msItem.notifTitle,
+     notificationBody: msItem.notifBody,
+     isCompleted: false
+    });
+   });
+  });
+
   setDoc(
    doc(db, 'users', user.uid, 'settings', 'dailyReminders'),
    {
@@ -11284,7 +11363,7 @@ export default function App() {
    },
    { merge: true }
   ).catch(() => {});
- }, [user, userDataLoaded, todayDueItems, todayIso, notifEnabled, untimedReminderTime, timedLeadMinutes]);
+ }, [user, userDataLoaded, todayDueItems, visibleCountdowns, todayIso, notifEnabled, untimedReminderTime, timedLeadMinutes]);
 
  // Live client-side reminder scheduler (fires exact notifications while app/tab/PWA is open)
  useEffect(() => {

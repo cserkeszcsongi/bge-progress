@@ -5326,8 +5326,8 @@ export default function App() {
 
   const options = {
    body,
-   icon: '/logo.png',
-   badge: '/logo.png',
+   icon: '/icon-512.png',
+   badge: '/icon-512.png',
    tag: tag || `bge_notif_${Date.now()}`,
    renotify: true,
    data: { url }

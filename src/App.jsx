@@ -13532,10 +13532,10 @@ export default function App() {
  const eff = getEffectiveScore(item);
  const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
  const hasMax = item.max !== null && item.max !== undefined && item.max !== '' && Number(item.max) > 0;
- const bonusVal = (!st.isExamCourse && item.category === 'ZH' && item.bonusPoints !== null && item.bonusPoints !== undefined && item.bonusPoints !== '' && !isNaN(item.bonusPoints))
+ const bonusVal = (item.category === 'ZH' && item.bonusPoints !== null && item.bonusPoints !== undefined && item.bonusPoints !== '' && !isNaN(item.bonusPoints))
  ? Number(item.bonusPoints)
  : 0;
- const totalItemScore = hasScore ? Number(eff) + bonusVal : null;
+ const totalItemScore = hasScore ? +(Number(eff) + bonusVal).toFixed(2) : null;
  const itemPct = hasMax ? formatPct(totalItemScore, item.max) : null;
  const isRewrittenExamAttempt = Boolean(st.isExamCourse && (rowIdx > 0 || item.isRewrittenExamAttempt));
  const isDimmed = Boolean(capMeta?.isExceedingCap || isRewrittenExamAttempt);
@@ -13660,7 +13660,16 @@ export default function App() {
  ? 'bg-slate-900/80 border-slate-700 text-white'
  : 'bg-slate-50 border-slate-200 text-slate-900'
  }`}>
- {hasScore ? formatHu(eff) : '?'}
+ {hasScore && bonusVal > 0 ? (
+ <>
+ <span className={darkMode ? 'text-white' : 'text-slate-900'}>{formatHu(eff)}</span>
+ <span className={darkMode ? 'text-emerald-400' : 'text-emerald-600'}>+{formatHu(bonusVal)}</span>
+ <span className={`font-normal ${textMuted}`}>=</span>
+ <span className={darkMode ? 'text-amber-400' : 'text-amber-600'}>{formatHu(totalItemScore)}</span>
+ </>
+ ) : (
+ hasScore ? formatHu(eff) : '?'
+ )}
  <span className={`font-medium text-xs ${textMuted}`}>
  {hasMax ? ` / ${formatHu(item.max)} p` : ' p'}
  </span>

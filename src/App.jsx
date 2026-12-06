@@ -10814,6 +10814,57 @@ export default function App() {
  }, []);
  const todayDisplayHu = `${getTodayFormattedHu()} (${getTodayWeekdayHu()})`;
 
+ const activeCountdowns = useMemo(() => {
+  return (countdownsList || [])
+   .filter(
+    (c) =>
+     c &&
+     c.active === true &&
+     !c.acknowledgedByAdmin &&
+     typeof c.targetAtMs === 'number' &&
+     !isNaN(c.targetAtMs)
+   )
+   .sort((a, b) => Number(a.targetAtMs) - Number(b.targetAtMs))
+   .slice(0, MAX_ACTIVE_COUNTDOWNS);
+ }, [countdownsList]);
+
+ const visibleCountdowns = useMemo(() => {
+  return activeCountdowns.filter((c) => {
+   if (isAdmin) return true;
+   const audience = c.targetAudience || 'all';
+   if (audience === 'gazdinfo') return isUserGazdinfo;
+   return true;
+  });
+ }, [activeCountdowns, isAdmin, isUserGazdinfo]);
+
+ const hasActiveCountdowns = activeCountdowns.length > 0;
+ const hasVisibleCountdowns = visibleCountdowns.length > 0;
+
+ useEffect(() => {
+  if (!hasVisibleCountdowns) return;
+  setCountdownNowMs(Date.now());
+  const timerId = setInterval(() => {
+   setCountdownNowMs(Date.now());
+  }, 1000);
+  return () => clearInterval(timerId);
+ }, [hasVisibleCountdowns, visibleCountdowns.length]);
+
+ const getCountdownDateAndTime = (cfg) => {
+  if (!cfg) return { dateIso: '', time: '' };
+  let dateIso = normalizeDateToIso(cfg.targetDate);
+  let time = normalizeTimeHHMM(cfg.targetTime, '');
+  if ((!dateIso || !time) && typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
+   const d = new Date(cfg.targetAtMs);
+   if (!dateIso) {
+    dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+   }
+   if (!time) {
+    time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+   }
+  }
+  return { dateIso, time };
+ };
+
  const todayDueItems = useMemo(() => {
   const items = [];
 
@@ -11116,8 +11167,32 @@ export default function App() {
    orderedItems.push(...unattachedBonusItems);
   }
 
+  (visibleCountdowns || []).forEach((cfg) => {
+   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+   if (!cDateIso || cDateIso !== todayIso) return;
+   orderedItems.unshift({
+    key: `countdown_${cfg.id || cfg.targetAtMs}`,
+    kind: 'countdown',
+    priority: -2,
+    subjectId: null,
+    subjectName: cfg.title || 'Visszaszámláló',
+    title: (cfg.targetAudience === 'gazdinfo') ? 'Csak Gazdaságinformatikusoknak' : 'Minden hallgatónak',
+    dateIso: cDateIso,
+    isAwaitingGrading: false,
+    time: cTime,
+    targetAtMs: cfg.targetAtMs,
+    countdownId: cfg.id,
+    badgeLabel: 'Visszaszámláló',
+    badgeTone: 'cyan',
+    max: null,
+    achieved: null,
+    hasValue: false,
+    isCompleted: true
+   });
+  });
+
   return orderedItems;
- }, [semesterSubjects, subjectStatsMap, pendingJokerInfo, jokerPendingBySem, todayIso, isSim, simScores]);
+ }, [semesterSubjects, subjectStatsMap, pendingJokerInfo, jokerPendingBySem, visibleCountdowns, todayIso, isSim, simScores]);
 
  const todayCompletedCount = useMemo(
   () => todayDueItems.filter(it => it.isCompleted).length,
@@ -11333,40 +11408,7 @@ export default function App() {
   };
  }, [user, notifEnabled, notifPermissionState, todayDueItems, todayIso, untimedReminderTime, timedLeadMinutes]);
 
- const activeCountdowns = useMemo(() => {
-  return (countdownsList || [])
-   .filter(
-    (c) =>
-     c &&
-     c.active === true &&
-     !c.acknowledgedByAdmin &&
-     typeof c.targetAtMs === 'number' &&
-     !isNaN(c.targetAtMs)
-   )
-   .sort((a, b) => Number(a.targetAtMs) - Number(b.targetAtMs))
-   .slice(0, MAX_ACTIVE_COUNTDOWNS);
- }, [countdownsList]);
 
- const visibleCountdowns = useMemo(() => {
-  return activeCountdowns.filter((c) => {
-   if (isAdmin) return true;
-   const audience = c.targetAudience || 'all';
-   if (audience === 'gazdinfo') return isUserGazdinfo;
-   return true;
-  });
- }, [activeCountdowns, isAdmin, isUserGazdinfo]);
-
- const hasActiveCountdowns = activeCountdowns.length > 0;
- const hasVisibleCountdowns = visibleCountdowns.length > 0;
-
- useEffect(() => {
-  if (!hasVisibleCountdowns) return;
-  setCountdownNowMs(Date.now());
-  const timerId = setInterval(() => {
-   setCountdownNowMs(Date.now());
-  }, 1000);
-  return () => clearInterval(timerId);
- }, [hasVisibleCountdowns, visibleCountdowns.length]);
 
  const formatCountdownTargetHu = (cfg) => {
   if (!cfg) return '';
@@ -12406,9 +12448,39 @@ export default function App() {
    });
   });
 
+  (visibleCountdowns || []).forEach((cfg) => {
+   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+   if (!cDateIso) return;
+   pushEvent(cDateIso, {
+    id: `cal_countdown_${cfg.id || cfg.targetAtMs}`,
+    typeKey: 'countdown',
+    typeLabel: 'Visszaszámláló',
+    subjectId: null,
+    subjectName: cfg.title || 'Visszaszámláló',
+    title: (cfg.targetAudience === 'gazdinfo') ? 'Csak Gazdaságinformatikusoknak' : 'Minden hallgatónak',
+    time: cTime,
+    scoreText: '',
+    isCompleted: false,
+    targetTab: 'countdown',
+    targetSubTab: null,
+    priority: 0
+   });
+  });
+
+  days.forEach(d => {
+   d.events.sort((a, b) => {
+    const tA = a.time || '99:99';
+    const tB = b.time || '99:99';
+    if (tA !== tB) return tA.localeCompare(tB);
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    return (a.subjectName || '').localeCompare(b.subjectName || '', 'hu');
+   });
+  });
+
   const allWeekEvents = days.flatMap(d => d.events);
   const countsByType = {
    all: allWeekEvents.length,
+   countdown: allWeekEvents.filter(e => e.typeKey === 'countdown').length,
    practice: allWeekEvents.filter(e => e.typeKey === 'practice').length,
    lecture: allWeekEvents.filter(e => e.typeKey === 'lecture').length,
    zh: allWeekEvents.filter(e => e.typeKey === 'zh').length,
@@ -12442,11 +12514,21 @@ export default function App() {
   selectedSemester,
   jokerPendingBySem,
   subjectStatsMap,
+  visibleCountdowns,
   isSim,
   simScores
  ]);
 
  const CALENDAR_TYPE_META = {
+  countdown: {
+   label: 'Visszaszámláló',
+   dot: 'bg-cyan-400',
+   pillDark: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/45',
+   pillLight: 'bg-cyan-100 text-cyan-900 border-cyan-300',
+   cardDark: 'bg-cyan-500/12 border-cyan-400/40 hover:bg-cyan-500/20',
+   cardLight: 'bg-cyan-50/90 border-cyan-300/90 hover:bg-cyan-100/80',
+   accentBar: 'bg-cyan-400'
+  },
   practice: {
    label: 'Gyakorlat',
    dot: 'bg-amber-400',
@@ -12823,7 +12905,9 @@ export default function App() {
               type="button"
               data-no-glass="true"
               onClick={() => {
-               if (ev.targetTab === 'joker') {
+               if (ev.targetTab === 'countdown') {
+                navigateWithSlide('home');
+               } else if (ev.targetTab === 'joker') {
                 handleOpenJokerModal();
                } else {
                 openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab, ev.targetAnchorId || null);
@@ -17903,7 +17987,8 @@ export default function App() {
       {todayDueItems.map((item) => {
        const isSavingThis = savingTodayItemKey === item.key;
        const calendarMetaKey =
-        item.kind === 'joker_zh' ? 'joker'
+        item.kind === 'countdown' ? 'countdown'
+        : item.kind === 'joker_zh' ? 'joker'
         : (item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga') ? 'exam'
         : item.kind === 'attendance_practice' ? 'practice'
         : item.kind === 'attendance_lecture' ? 'lecture'
@@ -17912,6 +17997,47 @@ export default function App() {
         : 'other';
        const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
        const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
+
+       if (item.kind === 'countdown') {
+        const isExpired = typeof item.targetAtMs === 'number' && countdownNowMs >= item.targetAtMs;
+        return (
+         <div
+          key={item.key}
+          className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
+           isExpired
+            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/80 border-emerald-300'
+            : darkMode ? 'bg-cyan-500/10 border-cyan-400/35' : 'bg-cyan-50/80 border-cyan-300'
+          }`}
+         >
+          <div className="flex items-center gap-2 min-w-0">
+           <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 ${toneClasses}`}>
+            {item.badgeLabel}
+           </span>
+           <div className="min-w-0">
+            <p className={`text-xs sm:text-sm font-bold truncate ${textStrong}`}>
+             {item.subjectName}
+            </p>
+            <p className={`text-[11px] truncate flex items-center gap-1.5 ${textMuted}`}>
+             <span>{item.title}</span>
+             {item.time && (
+              <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
+               • <Clock className="w-3 h-3 shrink-0" /> {item.time}
+              </span>
+             )}
+            </p>
+           </div>
+          </div>
+
+          <span className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 self-start sm:self-center ${
+           isExpired
+            ? darkMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            : darkMode ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40' : 'bg-cyan-100 text-cyan-900 border-cyan-300'
+          }`}>
+           {isExpired ? 'Elérkezett' : 'Ma esedékes'}
+          </span>
+         </div>
+        );
+       }
 
        if (item.kind === 'attendance_practice' || item.kind === 'attendance_lecture') {
         const isLec = item.kind === 'attendance_lecture';

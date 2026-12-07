@@ -887,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.5',
+    date: '2026. 12. 07.',
+    time: '14:15',
+    changes: [
+      'A „Vannak már korábbi féléveid?” felugró kérdés mostantól minden olyan felhasználónál is megjelenik, akinek még egyetlen felvett féléve sincs',
+      'Új, nagy kiemelt „Kezdés” gomb a főoldalon üres félévlista esetén, amellyel egyetlen kattintással elindítható az első félév létrehozása vagy a korábbi félévek feltöltése'
+    ]
+  },
+  {
     version: 'v3.14.4',
     date: '2026. 12. 07.',
     time: '14:05',
@@ -5036,6 +5045,7 @@ export default function App() {
  const [isPastSemestersPromptOpen, setIsPastSemestersPromptOpen] = useState(false);
  const [hasCompletedPastSemestersOnboarding, setHasCompletedPastSemestersOnboarding] = useState(false);
  const [isSavingPastSemestersChoice, setIsSavingPastSemestersChoice] = useState(false);
+ const [hasAnsweredPastSemestersThisSession, setHasAnsweredPastSemestersThisSession] = useState(false);
  const [wizardCurrentOrdinal, setWizardCurrentOrdinal] = useState(2);
  const [wizardStepIndex, setWizardStepIndex] = useState(0);
  const [wizardEntriesBySem, setWizardEntriesBySem] = useState({});
@@ -6143,6 +6153,7 @@ export default function App() {
  setHasCompletedPastSemestersOnboarding(false);
  setIsPastSemestersPromptOpen(false);
  setIsPastSemestersWizardMandatory(false);
+ setHasAnsweredPastSemestersThisSession(false);
  setUserNickname('');
  setIsEditingNickname(false);
  setNicknameDraft('');
@@ -6850,6 +6861,7 @@ export default function App() {
  // ignore
  }
  setHasCompletedPastSemestersOnboarding(true);
+ setHasAnsweredPastSemestersThisSession(true);
  setIsPastSemestersPromptOpen(false);
  setIsPastSemestersWizardMandatory(false);
  } catch (err) {
@@ -6864,6 +6876,7 @@ export default function App() {
  if (mustAcceptGdpr || mustSelectMajor) return;
 
  const hasExistingData = subjects.length > 0 || savedSemesterDocs.length > 0;
+ const hasNoSemestersYet = savedSemesterDocs.length === 0 && subjects.length === 0;
  const pastSemSeenLocal = (() => {
  try {
  return localStorage.getItem(`bge_past_sem_onboarding_done_${user.uid}`) === 'true';
@@ -6872,20 +6885,20 @@ export default function App() {
  }
  })();
 
- if (!hasCompletedPastSemestersOnboarding && !pastSemSeenLocal) {
- if (hasExistingData) {
+ if (hasNoSemestersYet && !hasAnsweredPastSemestersThisSession) {
+ if (!isPastSemestersWizardOpen) {
+ setIsPastSemestersPromptOpen(true);
+ }
+ return;
+ }
+
+ if (!hasCompletedPastSemestersOnboarding && !pastSemSeenLocal && hasExistingData) {
  try {
  localStorage.setItem(`bge_past_sem_onboarding_done_${user.uid}`, 'true');
  } catch {
  // ignore
  }
  setHasCompletedPastSemestersOnboarding(true);
- } else {
- if (!isPastSemestersWizardOpen) {
- setIsPastSemestersPromptOpen(true);
- }
- return;
- }
  }
 
  if (isPastSemestersPromptOpen || isPastSemestersWizardOpen || isPastSemestersWizardMandatory) return;
@@ -6935,6 +6948,7 @@ export default function App() {
  subjects.length,
  savedSemesterDocs.length,
  hasCompletedPastSemestersOnboarding,
+ hasAnsweredPastSemestersThisSession,
  isPastSemestersPromptOpen,
  isPastSemestersWizardOpen,
  isPastSemestersWizardMandatory,
@@ -7776,6 +7790,7 @@ export default function App() {
  // ignore
  }
  setHasCompletedPastSemestersOnboarding(true);
+ setHasAnsweredPastSemestersThisSession(true);
  setIsPastSemestersWizardMandatory(false);
  setIsPastSemestersPromptOpen(false);
  }
@@ -18573,11 +18588,45 @@ export default function App() {
  </div>
 
  {semesters.length === 0 ? (
- <div className={`border rounded-2xl p-6 sm:p-8 text-center max-w-xl mx-auto my-8 shadow-sm space-y-3 ${bgCard}`}>
- <h3 className={`text-base font-bold ${textStrong}`}>Még nincs felvett féléved</h3>
- <p className={`text-xs sm:text-sm ${textMuted}`}>
- Kattints a jobb alsó sarokban lévő lebegő <strong>„+”</strong> gombra új félév létrehozásához vagy a korábbi féléveid gyors feltöltéséhez!
+ <div className={`border rounded-3xl p-6 sm:p-10 text-center max-w-xl mx-auto my-8 shadow-md space-y-5 ${bgCard}`}>
+ <div className="w-14 h-14 rounded-2xl bg-amber-400/20 text-amber-500 border border-amber-400/40 flex items-center justify-center mx-auto shadow-sm">
+ <GraduationCap className="w-7 h-7" />
+ </div>
+ <div className="space-y-2">
+ <h3 className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>Még nincs felvett féléved</h3>
+ <p className={`text-xs sm:text-sm leading-relaxed ${textMuted}`}>
+ Indítsd el a tanulmányi nyilvántartásodat! Kattints az alábbi <strong>Kezdés</strong> gombra az első féléved létrehozásához vagy a korábbi féléveid gyors feltöltéséhez.
  </p>
+ </div>
+ <div className="pt-1 flex flex-col items-center gap-3">
+ <button
+ type="button"
+ onClick={() => {
+ if (!hasAnsweredPastSemestersThisSession) {
+ setIsPastSemestersPromptOpen(true);
+ } else {
+ setNewSemesterStartYear(String(new Date().getFullYear()));
+ setNewSemesterSeason(new Date().getMonth() + 1 >= 7 ? 'osz' : 'tavasz');
+ setIsSemesterModalOpen(true);
+ }
+ }}
+ className="w-full sm:w-auto min-w-[220px] px-8 py-4 rounded-2xl text-base sm:text-lg font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg shadow-amber-400/25 inline-flex items-center justify-center gap-2.5 transition cursor-pointer"
+ >
+ <Sparkles className="w-5 h-5 shrink-0" />
+ <span>Kezdés</span>
+ <ChevronRight className="w-5 h-5 shrink-0" />
+ </button>
+ <button
+ type="button"
+ data-no-glass="true"
+ onClick={() => setIsPastSemestersPromptOpen(true)}
+ className={`text-xs font-semibold underline underline-offset-4 transition cursor-pointer ${
+ darkMode ? 'text-slate-400 hover:text-amber-300' : 'text-slate-500 hover:text-amber-600'
+ }`}
+ >
+ Korábbi félévek feltöltése (Neptun Excel import)
+ </button>
+ </div>
  </div>
  ) : (
  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">

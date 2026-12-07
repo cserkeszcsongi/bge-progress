@@ -59,6 +59,187 @@ const FIRED_NOTIFS_STORAGE_KEY = 'bge_fired_notifs_v1';
 const COUNTDOWN_COLLAPSED_STORAGE_KEY = 'bge_countdown_collapsed_v1';
 const DEFAULT_UNTIMED_REMINDER_TIME = '08:00';
 const DEFAULT_TIMED_LEAD_MINUTES = 20;
+const CALENDAR_SYNC_PREFS_STORAGE_KEY = 'bge_calendar_sync_prefs_v1';
+const CALENDAR_SYNC_EVENT_TYPES = ['zh', 'practice', 'lecture', 'bonus', 'exam', 'joker', 'other', 'countdown'];
+const DEFAULT_CALENDAR_SYNC_TYPES = {
+ zh: true,
+ practice: true,
+ lecture: true,
+ bonus: true,
+ exam: true,
+ joker: true,
+ other: true,
+ countdown: true
+};
+
+function escapeIcsText(raw) {
+ return String(raw || '')
+  .replace(/\\/g, '\\\\')
+  .replace(/\r\n|\r|\n/g, '\\n')
+  .replace(/;/g, '\\;')
+  .replace(/,/g, '\\,');
+}
+
+function foldIcsLine(line) {
+ const str = String(line || '');
+ if (str.length <= 73) return str;
+ const parts = [];
+ let idx = 0;
+ while (idx < str.length) {
+  const chunkLen = idx === 0 ? 73 : 72;
+  parts.push((idx === 0 ? '' : ' ') + str.slice(idx, idx + chunkLen));
+  idx += chunkLen;
+ }
+ return parts.join('\r\n');
+}
+
+function addDaysToIso(isoDate, deltaDays) {
+ const [y, m, d] = String(isoDate).split('-').map(Number);
+ const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+ return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function formatIsoToIcsDate(isoDate) {
+ return String(isoDate || '').replace(/-/g, '');
+}
+
+function buildIcsDateTimeLocal(isoDate, timeHHMM, addMinutes = 0) {
+ const [y, m, d] = String(isoDate).split('-').map(Number);
+ const [hh, mm] = String(timeHHMM).split(':').map(Number);
+ const totalMins = hh * 60 + mm + addMinutes;
+ const dayOffset = Math.floor(totalMins / 1440);
+ const remMins = ((totalMins % 1440) + 1440) % 1440;
+ const endH = Math.floor(remMins / 60);
+ const endM = remMins % 60;
+ const targetIso = dayOffset !== 0 ? addDaysToIso(isoDate, dayOffset) : isoDate;
+ return `${formatIsoToIcsDate(targetIso)}T${String(endH).padStart(2, '0')}${String(endM).padStart(2, '0')}00`;
+}
+
+function buildIcsCalendarContent({ events, calendarName = 'BGE Progress', durationMinutes = 90, reminderMinutes = 30 }) {
+ const now = new Date();
+ const dtStamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}T${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}${String(now.getUTCSeconds()).padStart(2, '0')}Z`;
+
+ const lines = [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//BGE Progress//Kulso Naptar Szinkronizalas//HU',
+  'CALSCALE:GREGORIAN',
+  'METHOD:PUBLISH',
+  `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
+  'X-WR-TIMEZONE:Europe/Budapest',
+  'BEGIN:VTIMEZONE',
+  'TZID:Europe/Budapest',
+  'X-LIC-LOCATION:Europe/Budapest',
+  'BEGIN:DAYLIGHT',
+  'TZOFFSETFROM:+0100',
+  'TZOFFSETTO:+0200',
+  'TZNAME:CEST',
+  'DTSTART:19700329T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+  'END:DAYLIGHT',
+  'BEGIN:STANDARD',
+  'TZOFFSETFROM:+0200',
+  'TZOFFSETTO:+0100',
+  'TZNAME:CET',
+  'DTSTART:19701025T030000',
+  'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+  'END:STANDARD',
+  'END:VTIMEZONE'
+ ];
+
+ (events || []).forEach((ev) => {
+  if (!ev || !ev.dateIso) return;
+  const uidSafe = String(ev.id || `${ev.dateIso}_${Math.random().toString(36).slice(2, 8)}`).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const normTime = ev.time ? normalizeTimeHHMM(ev.time, '') : '';
+  const summaryRaw = ev.typeKey === 'countdown'
+   ? `[${ev.typeLabel}] ${ev.subjectName}`
+   : `[${ev.typeLabel}] ${ev.subjectName} — ${ev.title}`;
+
+  const descParts = [
+   `Típus: ${ev.typeLabel}`,
+   ev.subjectName ? `Tantárgy: ${ev.subjectName}` : '',
+   ev.title ? `Megnevezés: ${ev.title}` : '',
+   ev.scoreText ? `Állapot / Pont: ${ev.scoreText}` : '',
+   ev.semesterLabel ? `Félév: ${ev.semesterLabel}` : '',
+   'Forrás: BGE Progress (bge-progress.web.app)'
+  ].filter(Boolean);
+
+  lines.push('BEGIN:VEVENT');
+  lines.push(`UID:bge-progress-${uidSafe}@bge-progress.web.app`);
+  lines.push(`DTSTAMP:${dtStamp}`);
+
+  if (normTime) {
+   const startStr = buildIcsDateTimeLocal(ev.dateIso, normTime, 0);
+   const endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+   lines.push(`DTSTART;TZID=Europe/Budapest:${startStr}`);
+   lines.push(`DTEND;TZID=Europe/Budapest:${endStr}`);
+  } else {
+   const startDate = formatIsoToIcsDate(ev.dateIso);
+   const endDate = formatIsoToIcsDate(addDaysToIso(ev.dateIso, 1));
+   lines.push(`DTSTART;VALUE=DATE:${startDate}`);
+   lines.push(`DTEND;VALUE=DATE:${endDate}`);
+  }
+
+  lines.push(`SUMMARY:${escapeIcsText(summaryRaw)}`);
+  lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
+  lines.push(`CATEGORIES:${escapeIcsText(ev.typeLabel || 'BGE Progress')}`);
+  lines.push('STATUS:CONFIRMED');
+
+  const remMins = Number(reminderMinutes) || 0;
+  if (remMins > 0) {
+   lines.push('BEGIN:VALARM');
+   lines.push('ACTION:DISPLAY');
+   lines.push(`DESCRIPTION:${escapeIcsText(summaryRaw)}`);
+   if (remMins >= 1440 && remMins % 1440 === 0) {
+    lines.push(`TRIGGER:-P${Math.round(remMins / 1440)}D`);
+   } else {
+    lines.push(`TRIGGER:-PT${remMins}M`);
+   }
+   lines.push('END:VALARM');
+  }
+
+  lines.push('END:VEVENT');
+ });
+
+ lines.push('END:VCALENDAR');
+ return lines.map(foldIcsLine).join('\r\n') + '\r\n';
+}
+
+function buildGoogleCalendarSingleEventUrl(ev, durationMinutes = 90) {
+ if (!ev || !ev.dateIso) return 'https://calendar.google.com/calendar/render';
+ const normTime = ev.time ? normalizeTimeHHMM(ev.time, '') : '';
+ const title = ev.typeKey === 'countdown'
+  ? `[${ev.typeLabel}] ${ev.subjectName}`
+  : `[${ev.typeLabel}] ${ev.subjectName} — ${ev.title}`;
+
+ let datesParam = '';
+ if (normTime) {
+  const startStr = buildIcsDateTimeLocal(ev.dateIso, normTime, 0);
+  const endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+  datesParam = `${startStr}/${endStr}`;
+ } else {
+  const startDate = formatIsoToIcsDate(ev.dateIso);
+  const endDate = formatIsoToIcsDate(addDaysToIso(ev.dateIso, 1));
+  datesParam = `${startDate}/${endDate}`;
+ }
+
+ const descParts = [
+  `Típus: ${ev.typeLabel}`,
+  ev.subjectName ? `Tantárgy: ${ev.subjectName}` : '',
+  ev.title ? `Megnevezés: ${ev.title}` : '',
+  ev.scoreText ? `Állapot / Pont: ${ev.scoreText}` : '',
+  'Forrás: BGE Progress'
+ ].filter(Boolean);
+
+ const params = new URLSearchParams({
+  action: 'TEMPLATE',
+  text: title,
+  dates: datesParam,
+  ctz: 'Europe/Budapest',
+  details: descParts.join('\n')
+ });
+ return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 const FIREBASE_VAPID_KEY = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_FIREBASE_VAPID_KEY)
  ? import.meta.env.VITE_FIREBASE_VAPID_KEY
  : '';
@@ -705,6 +886,17 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.14.0',
+    date: '2026. 12. 07.',
+    time: '09:50',
+    changes: [
+      'Új „Külső naptár szinkronizálás” funkció a Naptár oldalon: szinkronizáld az egyetemi eseményeidet Apple / iOS Naptárral vagy Google Naptárral',
+      'Testreszabható eseménytípus-választó: külön ki- és bekapcsolható, mely típusok kerüljenek át a külső naptárba (ZH-k, Gyakorlatok, Előadások, Pluszpontok, Vizsgák, Joker ZH-k, Egyéb tételek, Visszaszámlálók), élő darabszámmal minden kategóriánál',
+      'Rugalmas szinkronizálási beállítások: választható időszak (teljes félév, csak jövőbeli események vagy csak a jelenleg nézett hét), alapértelmezett óra-időtartam (45–120 perc) és külső naptári emlékeztető (15 perc – 1 nap)',
+      'Duplikáció-védett RFC 5545 (.ics) export Europe/Budapest időzónával iOS Naptárhoz és Google Naptár importáláshoz, valamint 1-kattintásos egyedi Google Naptár hozzáadás eseményenként'
+    ]
+  },
   {
     version: 'v3.13.0',
     date: '2026. 12. 05.',
@@ -4534,6 +4726,63 @@ export default function App() {
   return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
  });
  const [calendarTypeFilter, setCalendarTypeFilter] = useState('all');
+ const [isCalendarSyncModalOpen, setIsCalendarSyncModalOpen] = useState(false);
+ const [calendarSyncPlatform, setCalendarSyncPlatform] = useState(() => (mobilePlatform.isIOS ? 'ios' : 'google'));
+ const [calendarSyncSelectedTypes, setCalendarSyncSelectedTypes] = useState(() => {
+  try {
+   const raw = localStorage.getItem(CALENDAR_SYNC_PREFS_STORAGE_KEY);
+   if (raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.selectedTypes && typeof parsed.selectedTypes === 'object') {
+     return { ...DEFAULT_CALENDAR_SYNC_TYPES, ...parsed.selectedTypes };
+    }
+   }
+  } catch {
+   // ignore
+  }
+  return { ...DEFAULT_CALENDAR_SYNC_TYPES };
+ });
+ const [calendarSyncScope, setCalendarSyncScope] = useState(() => {
+  try {
+   const raw = localStorage.getItem(CALENDAR_SYNC_PREFS_STORAGE_KEY);
+   if (raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed?.scope === 'semester' || parsed?.scope === 'upcoming' || parsed?.scope === 'week') {
+     return parsed.scope;
+    }
+   }
+  } catch {
+   // ignore
+  }
+  return 'semester';
+ });
+ const [calendarSyncDurationMins, setCalendarSyncDurationMins] = useState(() => {
+  try {
+   const raw = localStorage.getItem(CALENDAR_SYNC_PREFS_STORAGE_KEY);
+   if (raw) {
+    const parsed = JSON.parse(raw);
+    const n = parseInt(parsed?.durationMinutes, 10);
+    if (!isNaN(n) && n >= 15 && n <= 360) return n;
+   }
+  } catch {
+   // ignore
+  }
+  return 90;
+ });
+ const [calendarSyncReminderMins, setCalendarSyncReminderMins] = useState(() => {
+  try {
+   const raw = localStorage.getItem(CALENDAR_SYNC_PREFS_STORAGE_KEY);
+   if (raw) {
+    const parsed = JSON.parse(raw);
+    const n = parseInt(parsed?.reminderMinutes, 10);
+    if (!isNaN(n) && n >= 0 && n <= 10080) return n;
+   }
+  } catch {
+   // ignore
+  }
+  return 30;
+ });
+ const [showCalendarSyncPreviewList, setShowCalendarSyncPreviewList] = useState(false);
  const [viewSlideDir, setViewSlideDir] = useState('none'); // 'none' | 'left' | 'right'
  const [subjects, setSubjects] = useState([]);
  const [savedSemesterDocs, setSavedSemesterDocs] = useState([]);
@@ -6002,6 +6251,33 @@ export default function App() {
  } catch {
  // ignore
  }
+ }
+ if (data.calendarSyncPrefs && typeof data.calendarSyncPrefs === 'object') {
+  const csp = data.calendarSyncPrefs;
+  const mergedTypes = (csp.selectedTypes && typeof csp.selectedTypes === 'object')
+   ? { ...DEFAULT_CALENDAR_SYNC_TYPES, ...csp.selectedTypes }
+   : { ...DEFAULT_CALENDAR_SYNC_TYPES };
+  const nextScope = (csp.scope === 'semester' || csp.scope === 'upcoming' || csp.scope === 'week') ? csp.scope : 'semester';
+  const nextDur = (!isNaN(parseInt(csp.durationMinutes, 10)) && parseInt(csp.durationMinutes, 10) >= 15)
+   ? parseInt(csp.durationMinutes, 10)
+   : 90;
+  const nextRem = (!isNaN(parseInt(csp.reminderMinutes, 10)) && parseInt(csp.reminderMinutes, 10) >= 0)
+   ? parseInt(csp.reminderMinutes, 10)
+   : 30;
+  setCalendarSyncSelectedTypes(mergedTypes);
+  setCalendarSyncScope(nextScope);
+  setCalendarSyncDurationMins(nextDur);
+  setCalendarSyncReminderMins(nextRem);
+  try {
+   localStorage.setItem(CALENDAR_SYNC_PREFS_STORAGE_KEY, JSON.stringify({
+    selectedTypes: mergedTypes,
+    scope: nextScope,
+    durationMinutes: nextDur,
+    reminderMinutes: nextRem
+   }));
+  } catch {
+   // ignore
+  }
  }
  if (typeof data.notificationsEnabled === 'boolean') {
   const permGranted = typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
@@ -9338,7 +9614,8 @@ export default function App() {
  isMajorSelectModalOpen ||
  isNoticeboardOpen ||
  Boolean(activeNoticePopup) ||
- isCountdownModalOpen
+ isCountdownModalOpen ||
+ isCalendarSyncModalOpen
  );
 
  useEffect(() => {
@@ -9381,6 +9658,7 @@ export default function App() {
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
  if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
  if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+ if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
  if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
  if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
  if (isPastSemestersWizardOpen && !isSavingPastSemesters) { setIsPastSemestersWizardOpen(false); return; }
@@ -9511,6 +9789,7 @@ export default function App() {
   if (semesterToDelete) depth += 1;
   if (isDegreeCreditsModalOpen) depth += 1;
   if (isThresholdModalOpen) depth += 1;
+  if (isCalendarSyncModalOpen) depth += 1;
   if (isCountdownModalOpen) depth += 1;
   if (isNotifSettingsModalOpen) depth += 1;
   if (isStatsModalOpen) depth += 1;
@@ -9610,6 +9889,7 @@ export default function App() {
    if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
    if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
    if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+   if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
    if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
    if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
    if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
@@ -12448,7 +12728,7 @@ export default function App() {
       title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
       targetTab: 'points',
       targetSubTab: null,
-      targetAnchorId: autoExamId,
+      targetAnchorId: `auto_exam_${subj.id}`,
       isCompleted: hasAutoVal,
       scoreText: hasAutoVal ? `${formatHu(Number(effAuto))} / 100 p` : 'Max: 100 p'
      });
@@ -12673,6 +12953,313 @@ export default function App() {
   }
  };
 
+ const persistCalendarSyncPrefs = (overrides = {}) => {
+  const nextSelectedTypes = overrides.selectedTypes ?? calendarSyncSelectedTypes;
+  const nextScope = overrides.scope ?? calendarSyncScope;
+  const nextDur = overrides.durationMinutes ?? calendarSyncDurationMins;
+  const nextRem = overrides.reminderMinutes ?? calendarSyncReminderMins;
+
+  if (overrides.selectedTypes) setCalendarSyncSelectedTypes(nextSelectedTypes);
+  if (overrides.scope) setCalendarSyncScope(nextScope);
+  if (overrides.durationMinutes !== undefined) setCalendarSyncDurationMins(nextDur);
+  if (overrides.reminderMinutes !== undefined) setCalendarSyncReminderMins(nextRem);
+
+  const payload = {
+   selectedTypes: nextSelectedTypes,
+   scope: nextScope,
+   durationMinutes: nextDur,
+   reminderMinutes: nextRem
+  };
+
+  try {
+   localStorage.setItem(CALENDAR_SYNC_PREFS_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+   // ignore
+  }
+
+  if (user) {
+   setDoc(
+    doc(db, 'users', user.uid, 'settings', 'preferences'),
+    { calendarSyncPrefs: payload },
+    { merge: true }
+   ).catch(() => {});
+  }
+ };
+
+ const toggleCalendarSyncType = (typeKey) => {
+  const nextTypes = {
+   ...calendarSyncSelectedTypes,
+   [typeKey]: !calendarSyncSelectedTypes[typeKey]
+  };
+  persistCalendarSyncPrefs({ selectedTypes: nextTypes });
+ };
+
+ const setAllCalendarSyncTypes = (enabled) => {
+  const nextTypes = {};
+  CALENDAR_SYNC_EVENT_TYPES.forEach(k => {
+   nextTypes[k] = Boolean(enabled);
+  });
+  persistCalendarSyncPrefs({ selectedTypes: nextTypes });
+ };
+
+ const allSemesterCalendarEvents = useMemo(() => {
+  const events = [];
+  const targetSubjects = semesterSubjects.length > 0 ? semesterSubjects : subjects;
+  const activeSemLabel = formatSemesterLabel(selectedSemester || currentTargetSemester);
+  const pendingEntry =
+   (selectedSemester && jokerPendingBySem[selectedSemester]) ||
+   (getCanonicalSemesterCode(selectedSemester) && jokerPendingBySem[getCanonicalSemesterCode(selectedSemester)]) ||
+   null;
+
+  targetSubjects.forEach((subj) => {
+   if (!subj) return;
+   const isExamCourse = subj.courseKind === 'exam';
+   const disablePointCalc = Boolean(subj.disablePointCalc);
+   const customBuckets = toArraySafe(subj.customBuckets);
+   const bucketTitleMap = new Map(customBuckets.map(b => [b.id, b.title]));
+   const st = subjectStatsMap[subj.id];
+
+   if (!disablePointCalc) {
+    toArraySafe(subj.assessments).forEach((a, aIdx) => {
+     if (!a) return;
+     if (isExamCourse && (aIdx > 0 || a.isRewrittenExamAttempt)) return;
+
+     const itemDateIso = normalizeDateToIso(a.date);
+     if (itemDateIso) {
+      const eff = getEffectiveScore(a);
+      const hasValue = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+      const bucketTitle = a.category === 'Egyeb' && a.bucketId ? bucketTitleMap.get(a.bucketId) : '';
+
+      let typeKey = 'other';
+      let typeLabel = bucketTitle || 'Egyéb';
+      if (isExamCourse) {
+       typeKey = 'exam';
+       typeLabel = 'Vizsga';
+      } else if (a.category === 'ZH') {
+       typeKey = 'zh';
+       typeLabel = 'ZH';
+      } else if (a.category === 'Pluszpont') {
+       typeKey = 'bonus';
+       typeLabel = 'Pluszpont';
+      }
+
+      events.push({
+       id: `cal_assess_${subj.id}_${a.id}`,
+       dateIso: itemDateIso,
+       time: a.time || '',
+       typeKey,
+       typeLabel,
+       subjectId: subj.id,
+       subjectName: subj.name || 'Névtelen tárgy',
+       title: a.title || typeLabel,
+       semesterLabel: activeSemLabel,
+       scoreText: hasValue
+        ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p`
+        : (a.max ? `Max: ${formatHu(a.max)} p` : '')
+      });
+     }
+
+     if (!isExamCourse && a.category === 'ZH') {
+      const isPendingThis = Boolean(pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
+      const rawJokerDate = isPendingThis ? (pendingEntry.date || a.jokerDate) : (a.isJokerRewritten ? a.jokerDate : '');
+      const rawJokerTime = isPendingThis ? (pendingEntry.time || a.jokerTime) : (a.isJokerRewritten ? a.jokerTime : '');
+      const jDateIso = normalizeDateToIso(rawJokerDate);
+      if (jDateIso) {
+       const eff = getEffectiveScore(a);
+       const hasValue = !isPendingThis && eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+       events.push({
+        id: `cal_joker_${subj.id}_${a.id}`,
+        dateIso: jDateIso,
+        time: rawJokerTime || '',
+        typeKey: 'joker',
+        typeLabel: 'Joker ZH',
+        subjectId: subj.id,
+        subjectName: subj.name || 'Névtelen tárgy',
+        title: `${a.title || 'ZH'} (Joker újraírás)`,
+        semesterLabel: activeSemLabel,
+        scoreText: hasValue ? `${formatHu(Number(eff))}${a.max ? ` / ${formatHu(a.max)}` : ''} p` : 'Várakozik'
+       });
+      }
+     }
+    });
+
+    const autoExamDateIso = normalizeDateToIso(subj.autoExamDate);
+    if (!isExamCourse && st?.needsAutoExam && autoExamDateIso) {
+     const effAuto = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
+     const hasAutoVal = effAuto !== null && effAuto !== undefined && effAuto !== '' && !isNaN(Number(effAuto));
+     events.push({
+      id: `cal_autoexam_${subj.id}`,
+      dateIso: autoExamDateIso,
+      time: subj.autoExamTime || '',
+      typeKey: 'exam',
+      typeLabel: 'Vizsga',
+      subjectId: subj.id,
+      subjectName: subj.name || 'Névtelen tárgy',
+      title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
+      semesterLabel: activeSemLabel,
+      scoreText: hasAutoVal ? `${formatHu(Number(effAuto))} / 100 p` : 'Max: 100 p'
+     });
+    }
+
+    if (!isExamCourse) {
+     toArraySafe(subj.attendanceSessions).forEach((sess, idx) => {
+      const sIso = normalizeDateToIso(sess?.date);
+      if (!sIso) return;
+      events.push({
+       id: `cal_prac_${subj.id}_${idx}`,
+       dateIso: sIso,
+       time: sess.time || '',
+       typeKey: 'practice',
+       typeLabel: 'Gyakorlat',
+       subjectId: subj.id,
+       subjectName: subj.name || 'Névtelen tárgy',
+       title: `${sess.index || idx + 1}. gyakorlat`,
+       semesterLabel: activeSemLabel,
+       scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
+      });
+     });
+
+     if (subj.hasLectures !== false) {
+      toArraySafe(subj.lectureAttendanceSessions).forEach((sess, idx) => {
+       const sIso = normalizeDateToIso(sess?.date);
+       if (!sIso) return;
+       events.push({
+        id: `cal_lec_${subj.id}_${idx}`,
+        dateIso: sIso,
+        time: sess.time || '',
+        typeKey: 'lecture',
+        typeLabel: 'Előadás',
+        subjectId: subj.id,
+        subjectName: subj.name || 'Névtelen tárgy',
+        title: `${sess.index || idx + 1}. előadás`,
+        semesterLabel: activeSemLabel,
+        scoreText: sess.status === 'present' ? 'Jelen voltál' : sess.status === 'absent' ? 'Hiányzás' : ''
+       });
+      });
+     }
+    }
+   }
+  });
+
+  (visibleCountdowns || []).forEach((cfg) => {
+   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+   if (!cDateIso) return;
+   events.push({
+    id: `cal_countdown_${cfg.id || cfg.targetAtMs}`,
+    dateIso: cDateIso,
+    time: cTime || '',
+    typeKey: 'countdown',
+    typeLabel: 'Visszaszámláló',
+    subjectId: null,
+    subjectName: cfg.title || 'Visszaszámláló',
+    title: (cfg.targetAudience === 'gazdinfo') ? 'Csak Gazdaságinformatikusoknak' : 'Minden hallgatónak',
+    semesterLabel: activeSemLabel,
+    scoreText: ''
+   });
+  });
+
+  events.sort((a, b) => {
+   if (a.dateIso !== b.dateIso) return a.dateIso.localeCompare(b.dateIso);
+   const tA = a.time || '99:99';
+   const tB = b.time || '99:99';
+   if (tA !== tB) return tA.localeCompare(tB);
+   return (a.subjectName || '').localeCompare(b.subjectName || '', 'hu');
+  });
+
+  return events;
+ }, [
+  semesterSubjects,
+  subjects,
+  selectedSemester,
+  currentTargetSemester,
+  jokerPendingBySem,
+  subjectStatsMap,
+  visibleCountdowns,
+  isSim,
+  simScores
+ ]);
+
+ const calendarSyncScopeEvents = useMemo(() => {
+  if (calendarSyncScope === 'upcoming') {
+   return allSemesterCalendarEvents.filter(ev => ev.dateIso >= todayIso);
+  }
+  if (calendarSyncScope === 'week') {
+   return allSemesterCalendarEvents.filter(
+    ev => ev.dateIso >= weeklyCalendarData.startIso && ev.dateIso <= weeklyCalendarData.endIso
+   );
+  }
+  return allSemesterCalendarEvents;
+ }, [allSemesterCalendarEvents, calendarSyncScope, todayIso, weeklyCalendarData.startIso, weeklyCalendarData.endIso]);
+
+ const calendarSyncCountsByType = useMemo(() => {
+  const counts = {};
+  CALENDAR_SYNC_EVENT_TYPES.forEach(k => {
+   counts[k] = 0;
+  });
+  calendarSyncScopeEvents.forEach(ev => {
+   if (Object.prototype.hasOwnProperty.call(counts, ev.typeKey)) {
+    counts[ev.typeKey] += 1;
+   }
+  });
+  return counts;
+ }, [calendarSyncScopeEvents]);
+
+ const calendarSyncFilteredEvents = useMemo(() => {
+  return calendarSyncScopeEvents.filter(ev => Boolean(calendarSyncSelectedTypes[ev.typeKey]));
+ }, [calendarSyncScopeEvents, calendarSyncSelectedTypes]);
+
+ const handleExportCalendarIcs = async ({ useNativeShare = false } = {}) => {
+  if (calendarSyncFilteredEvents.length === 0) {
+   showToast('Nincs exportálható esemény a kiválasztott szűrőkkel.');
+   return;
+  }
+
+  const semCode = getCanonicalSemesterCode(selectedSemester || currentTargetSemester).replace(/[^0-9a-zA-Z_-]/g, '_');
+  const fileName = `bge-progress-${semCode || 'naptar'}.ics`;
+  const calName = `BGE Progress (${formatSemesterLabel(selectedSemester || currentTargetSemester)})`;
+  const icsText = buildIcsCalendarContent({
+   events: calendarSyncFilteredEvents,
+   calendarName: calName,
+   durationMinutes: calendarSyncDurationMins,
+   reminderMinutes: calendarSyncReminderMins
+  });
+
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+
+  if (useNativeShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+   try {
+    const file = new File([blob], fileName, { type: 'text/calendar;charset=utf-8' });
+    if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+     await navigator.share({
+      title: calName,
+      text: `${calendarSyncFilteredEvents.length} egyetemi esemény a BGE Progress alkalmazásból`,
+      files: [file]
+     });
+     showToast(`${calendarSyncFilteredEvents.length} esemény megosztva a naptárral!`);
+     return;
+    }
+   } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    // fallback to direct download below
+   }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', fileName);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  showToast(
+   calendarSyncPlatform === 'ios'
+    ? `${calendarSyncFilteredEvents.length} esemény exportálva (.ics)! Nyisd meg a fájlt az iOS Naptárba való felvételhez.`
+    : `${calendarSyncFilteredEvents.length} esemény letöltve (.ics)! Importáld a Google Naptárban.`
+  );
+ };
+
  const renderCalendarPage = () => {
   const filterTypes = ['practice', 'lecture', 'zh', 'joker', 'exam', 'bonus', 'other'];
   const filteredTotalCount = calendarTypeFilter === 'all'
@@ -12799,6 +13386,29 @@ export default function App() {
           ))}
          </select>
         )}
+
+        <button
+         type="button"
+         onClick={() => {
+          setShowCalendarSyncPreviewList(false);
+          setIsCalendarSyncModalOpen(true);
+         }}
+         className={`px-3 py-2 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
+          darkMode
+           ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/40'
+           : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+         }`}
+        >
+         <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+         <span>Szinkronizálás</span>
+         {allSemesterCalendarEvents.length > 0 && (
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+           darkMode ? 'bg-emerald-400/25 text-emerald-200' : 'bg-emerald-200/90 text-emerald-900'
+          }`}>
+           {calendarSyncFilteredEvents.length}
+          </span>
+         )}
+        </button>
 
         <div className="inline-flex items-center gap-1">
          <button
@@ -25927,6 +26537,419 @@ export default function App() {
  )}
  </AnimatedPresence>
 
+
+ {/* KÜLSŐ NAPTÁR SZINKRONIZÁLÁS (iOS / GOOGLE CALENDAR) ABLAK */}
+ <AnimatedPresence show={Boolean(isCalendarSyncModalOpen)} variant="modal" duration={240}>
+ {isCalendarSyncModalOpen && (() => {
+  const selectedTypeCount = CALENDAR_SYNC_EVENT_TYPES.filter(k => Boolean(calendarSyncSelectedTypes[k])).length;
+  const allTypesSelected = selectedTypeCount === CALENDAR_SYNC_EVENT_TYPES.length;
+  const canUseNativeFileShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  return (
+  <div
+  data-top-modal="true"
+  onClick={() => setIsCalendarSyncModalOpen(false)}
+  className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+  >
+  <div
+  onClick={(e) => e.stopPropagation()}
+  className={`w-full h-[100dvh] md:h-auto md:max-h-[92dvh] md:max-w-2xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+  >
+  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
+  <div className="flex items-center gap-2.5 min-w-0">
+  <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+  <CalendarDays className="w-4 h-4" />
+  </div>
+  <div className="min-w-0">
+  <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+  Külső naptár szinkronizálás
+  </h2>
+  <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+  Apple / iOS Naptár & Google Naptár • {formatSemesterLabel(selectedSemester || currentTargetSemester)}
+  </p>
+  </div>
+  </div>
+  <button
+  data-no-glass="true"
+  type="button"
+  onClick={() => setIsCalendarSyncModalOpen(false)}
+  className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
+  >
+  <X className="w-5 h-5" />
+  </button>
+  </div>
+
+  <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
+  {/* 1. PLATFORM VÁLASZTÓ */}
+  <div className="space-y-2">
+  <label className={`block text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
+  1. Válaszd ki a külső naptárat
+  </label>
+  <div className="grid grid-cols-2 gap-2">
+  <button
+  type="button"
+  onClick={() => setCalendarSyncPlatform('ios')}
+  className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
+   calendarSyncPlatform === 'ios'
+    ? darkMode
+     ? 'bg-amber-400/20 border-amber-400 text-white ring-2 ring-amber-400/35'
+     : 'bg-amber-50 border-amber-400 text-slate-900 ring-2 ring-amber-400/35'
+    : darkMode
+     ? 'bg-slate-800/60 border-white/10 text-slate-300 hover:bg-slate-800'
+     : 'bg-white/75 border-slate-200 text-slate-700 hover:bg-slate-50'
+  }`}
+  >
+  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+   calendarSyncPlatform === 'ios'
+    ? 'bg-amber-400 text-slate-950'
+    : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-100 text-slate-700'
+  }`}>
+  <Smartphone className="w-4 h-4" />
+  </div>
+  <div className="min-w-0">
+  <span className="block text-xs sm:text-sm font-extrabold truncate">Apple / iOS Naptár</span>
+  <span className={`block text-[10px] truncate ${textMuted}`}>iPhone, iPad, Mac (.ics)</span>
+  </div>
+  </button>
+
+  <button
+  type="button"
+  onClick={() => setCalendarSyncPlatform('google')}
+  className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
+   calendarSyncPlatform === 'google'
+    ? darkMode
+     ? 'bg-sky-500/20 border-sky-400 text-white ring-2 ring-sky-400/35'
+     : 'bg-sky-50 border-sky-400 text-slate-900 ring-2 ring-sky-400/35'
+    : darkMode
+     ? 'bg-slate-800/60 border-white/10 text-slate-300 hover:bg-slate-800'
+     : 'bg-white/75 border-slate-200 text-slate-700 hover:bg-slate-50'
+  }`}
+  >
+  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+   calendarSyncPlatform === 'google'
+    ? 'bg-sky-500 text-white'
+    : darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-100 text-slate-700'
+  }`}>
+  <Calendar className="w-4 h-4" />
+  </div>
+  <div className="min-w-0">
+  <span className="block text-xs sm:text-sm font-extrabold truncate">Google Naptár</span>
+  <span className={`block text-[10px] truncate ${textMuted}`}>Android, Web, iOS</span>
+  </div>
+  </button>
+  </div>
+  </div>
+
+  {/* 2. ESEMÉNYTÍPUSOK KIVÁLASZTÁSA */}
+  <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+  <div className="flex flex-wrap items-center justify-between gap-2">
+  <div>
+  <h3 className={`text-xs sm:text-sm font-extrabold ${textStrong}`}>
+  2. Mely eseménytípusok szinkronizálódjanak?
+  </h3>
+  <p className={`text-[11px] ${textMuted}`}>
+  {selectedTypeCount} / {CALENDAR_SYNC_EVENT_TYPES.length} kategória aktív • {calendarSyncFilteredEvents.length} esemény kiválasztva
+  </p>
+  </div>
+  <div className="flex items-center gap-1.5">
+  <button
+  type="button"
+  onClick={() => setAllCalendarSyncTypes(!allTypesSelected)}
+  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/12'
+    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+  }`}
+  >
+  {allTypesSelected ? 'Kijelölés törlése' : 'Összes kijelölése'}
+  </button>
+  </div>
+  </div>
+
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+  {CALENDAR_SYNC_EVENT_TYPES.map((tKey) => {
+   const meta = CALENDAR_TYPE_META[tKey] || CALENDAR_TYPE_META.other;
+   const isChecked = Boolean(calendarSyncSelectedTypes[tKey]);
+   const typeCount = calendarSyncCountsByType[tKey] || 0;
+   return (
+   <button
+   key={tKey}
+   type="button"
+   onClick={() => toggleCalendarSyncType(tKey)}
+   className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+    isChecked
+     ? (darkMode ? meta.cardDark : meta.cardLight) + ' ring-1 ring-inset ring-white/15'
+     : darkMode
+      ? 'bg-slate-900/45 border-white/8 opacity-60 hover:opacity-90'
+      : 'bg-white/50 border-slate-200/80 opacity-65 hover:opacity-95'
+   }`}
+   >
+   <div className="flex items-center gap-2 min-w-0">
+   <span className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${
+    isChecked
+     ? 'bg-emerald-500 border-emerald-500 text-white'
+     : darkMode ? 'border-slate-600 bg-slate-800' : 'border-slate-300 bg-white'
+   }`}>
+   {isChecked && <Check className="w-3 h-3" />}
+   </span>
+   <div className="min-w-0">
+   <span className="flex items-center gap-1.5">
+   <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
+   <span className={`text-xs font-extrabold truncate ${textStrong}`}>{meta.label}</span>
+   </span>
+   <span className={`text-[10px] font-semibold block ${textMuted}`}>
+   {typeCount} db
+   </span>
+   </div>
+   </div>
+   </button>
+   );
+  })}
+  </div>
+  </div>
+
+  {/* 3. IDŐSZAK, IDŐTARTAM ÉS EMLÉKEZTETŐ */}
+  <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3.5 ${bgSubCard}`}>
+  <h3 className={`text-xs sm:text-sm font-extrabold ${textStrong}`}>
+  3. Szinkronizálási beállítások
+  </h3>
+
+  <div className="space-y-1.5">
+  <span className={`block text-[11px] font-bold ${textMuted}`}>Időszak (mely dátumok kerüljenek bele)</span>
+  <div className="grid grid-cols-3 gap-1.5">
+  {[
+   { id: 'semester', label: 'Teljes félév' },
+   { id: 'upcoming', label: 'Csak jövőbeli' },
+   { id: 'week', label: 'Jelenlegi hét' }
+  ].map(opt => (
+  <button
+  key={opt.id}
+  type="button"
+  onClick={() => persistCalendarSyncPrefs({ scope: opt.id })}
+  className={`py-2 px-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+   calendarSyncScope === opt.id
+    ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs'
+    : darkMode
+     ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/10'
+     : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+  }`}
+  >
+  {opt.label}
+  </button>
+  ))}
+  </div>
+  </div>
+
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+  <div className="space-y-1.5">
+  <span className={`block text-[11px] font-bold ${textMuted}`}>Alapértelmezett időtartam (időpontos órákhoz)</span>
+  <div className="grid grid-cols-4 gap-1.5">
+  {[45, 60, 90, 120].map(mins => (
+  <button
+  key={mins}
+  type="button"
+  onClick={() => persistCalendarSyncPrefs({ durationMinutes: mins })}
+  className={`py-1.5 px-1 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+   calendarSyncDurationMins === mins
+    ? 'bg-sky-500 text-white border-sky-500 shadow-xs'
+    : darkMode
+     ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/10'
+     : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+  }`}
+  >
+  {mins} p
+  </button>
+  ))}
+  </div>
+  </div>
+
+  <div className="space-y-1.5">
+  <span className={`block text-[11px] font-bold ${textMuted}`}>Emlékeztető a külső naptárban</span>
+  <div className="grid grid-cols-5 gap-1">
+  {[
+   { mins: 0, label: 'Nincs' },
+   { mins: 15, label: '15p' },
+   { mins: 30, label: '30p' },
+   { mins: 60, label: '1ó' },
+   { mins: 1440, label: '1n' }
+  ].map(opt => (
+  <button
+  key={opt.mins}
+  type="button"
+  onClick={() => persistCalendarSyncPrefs({ reminderMinutes: opt.mins })}
+  className={`py-1.5 px-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${
+   calendarSyncReminderMins === opt.mins
+    ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs'
+    : darkMode
+     ? 'bg-slate-800/75 hover:bg-slate-800 text-slate-200 border-white/10'
+     : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+  }`}
+  >
+  {opt.label}
+  </button>
+  ))}
+  </div>
+  </div>
+  </div>
+  </div>
+
+  {/* 4. SZINKRONIZÁLÁS INDÍTÁSA (PLATFORMRA SZABVA) */}
+  {calendarSyncFilteredEvents.length === 0 ? (
+  <div className={`p-4 rounded-2xl border text-center space-y-1 ${
+   darkMode ? 'bg-amber-950/25 border-amber-500/35' : 'bg-amber-50 border-amber-300'
+  }`}>
+  <p className={`text-xs sm:text-sm font-extrabold ${textStrong}`}>
+  Nincs szinkronizálható esemény a jelenlegi kijelöléssel
+  </p>
+  <p className={`text-[11px] ${textMuted}`}>
+  Jelölj be legalább egy olyan eseménykategóriát, amelyben van dátummal rögzített tétel, vagy válts „Teljes félév” időszakra.
+  </p>
+  </div>
+  ) : calendarSyncPlatform === 'ios' ? (
+  <div className={`p-4 rounded-2xl border space-y-3 ${
+   darkMode ? 'bg-amber-500/10 border-amber-400/35' : 'bg-amber-50/80 border-amber-300'
+  }`}>
+  <div className="flex flex-col sm:flex-row gap-2">
+  <button
+  type="button"
+  onClick={() => handleExportCalendarIcs({ useNativeShare: false })}
+  className="flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+  >
+  <Download className="w-4 h-4 shrink-0" />
+  <span>Megnyitás iOS Naptárban / .ics letöltés ({calendarSyncFilteredEvents.length} db)</span>
+  </button>
+
+  {canUseNativeFileShare && (
+  <button
+  type="button"
+  onClick={() => handleExportCalendarIcs({ useNativeShare: true })}
+  className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold border inline-flex items-center justify-center gap-2 transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-800 hover:bg-slate-700 text-white border-white/15'
+    : 'bg-white hover:bg-slate-100 text-slate-900 border-slate-300'
+  }`}
+  >
+  <Share className="w-4 h-4 shrink-0" />
+  <span>Megosztás</span>
+  </button>
+  )}
+  </div>
+
+  <div className={`text-[11px] space-y-1 leading-relaxed ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+  <p className="font-extrabold">Így működik iPhone / iPad / Mac eszközön:</p>
+  <p>1. Koppints a fenti gombra — Safari / iOS esetén a rendszer közvetlenül felajánlja az <strong>Összes hozzáadása</strong> gombot az Apple Naptárban.</p>
+  <p>2. Ha letöltésként mentődik, nyisd meg a letöltött <code>.ics</code> fájlt a Letöltések közül.</p>
+  <p>3. Későbbi frissítéskor az újraimportálás <strong>nem duplikálja</strong> az eseményeket, hanem az azonosítójuk alapján frissíti őket.</p>
+  </div>
+  </div>
+  ) : (
+  <div className={`p-4 rounded-2xl border space-y-3 ${
+   darkMode ? 'bg-sky-500/10 border-sky-400/35' : 'bg-sky-50/80 border-sky-300'
+  }`}>
+  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+  <button
+  type="button"
+  onClick={() => handleExportCalendarIcs({ useNativeShare: false })}
+  className="py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-500 hover:bg-sky-400 text-white inline-flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+  >
+  <Download className="w-4 h-4 shrink-0" />
+  <span>1. .ics letöltése ({calendarSyncFilteredEvents.length} db)</span>
+  </button>
+
+  <a
+  href="https://calendar.google.com/calendar/u/0/r/settings/export"
+  target="_blank"
+  rel="noopener noreferrer"
+  className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold border inline-flex items-center justify-center gap-2 transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-sky-400/40'
+    : 'bg-white hover:bg-sky-50 text-sky-800 border-sky-300'
+  }`}
+  >
+  <ExternalLink className="w-4 h-4 shrink-0" />
+  <span>2. Google Naptár importálás</span>
+  </a>
+  </div>
+
+  <div className={`text-[11px] space-y-1 leading-relaxed ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+  <p className="font-extrabold">Tömeges szinkronizálás Google Naptárral:</p>
+  <p>1. Töltsd le az <code>.ics</code> fájlt az <strong>1. gombbal</strong>.</p>
+  <p>2. Nyisd meg a <strong>Google Naptár importálás</strong> oldalt (2. gomb), válaszd ki a letöltött fájlt és a cél naptárt (akár külön „BGE Progress” naptárt is létrehozhatsz), majd kattints az <strong>Importálás</strong> gombra.</p>
+  <p>3. Az események egyedi azonosítóval rendelkeznek, így későbbi frissítéskor nem keletkeznek duplikátumok.</p>
+  </div>
+  </div>
+  )}
+
+  {/* 5. ESEMÉNYEK ELŐNÉZETE & EGYENKÉNTI 1-KATTINTÁSOS GOOGLE HOZZÁADÁS */}
+  {calendarSyncFilteredEvents.length > 0 && (
+  <div className={`rounded-2xl border overflow-hidden ${bgSubCard}`}>
+  <button
+  type="button"
+  onClick={() => setShowCalendarSyncPreviewList(prev => !prev)}
+  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+  >
+  <div className="min-w-0">
+  <span className={`text-xs font-extrabold block ${textStrong}`}>
+  Szinkronizálandó események listája ({calendarSyncFilteredEvents.length} db)
+  </span>
+  <span className={`text-[10px] block ${textMuted}`}>
+  Előnézet és egyenkénti 1-kattintásos hozzáadás Google Naptárhoz
+  </span>
+  </div>
+  <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${showCalendarSyncPreviewList ? 'rotate-180' : ''} ${textMuted}`} />
+  </button>
+
+  {showCalendarSyncPreviewList && (
+  <div className={`border-t max-h-60 overflow-y-auto divide-y ${
+   darkMode ? 'border-white/10 divide-white/8' : 'border-slate-200 divide-slate-200/70'
+  }`}>
+  {calendarSyncFilteredEvents.map((ev) => {
+   const meta = CALENDAR_TYPE_META[ev.typeKey] || CALENDAR_TYPE_META.other;
+   return (
+   <div key={ev.id} className="px-3.5 py-2 flex items-center justify-between gap-2">
+   <div className="min-w-0 flex-1">
+   <div className="flex items-center gap-1.5 flex-wrap">
+   <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
+   <span className={`text-[10px] font-mono font-bold ${textMuted}`}>
+   {ev.dateIso}{ev.time ? ` • ${ev.time}` : ' • Egész nap'}
+   </span>
+   <span className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold border ${
+    darkMode ? meta.pillDark : meta.pillLight
+   }`}>
+   {ev.typeLabel}
+   </span>
+   </div>
+   <p className={`text-xs font-bold truncate mt-0.5 ${textStrong}`}>
+   {ev.subjectName} — {ev.title}
+   </p>
+   </div>
+   <a
+   href={buildGoogleCalendarSingleEventUrl(ev, calendarSyncDurationMins)}
+   target="_blank"
+   rel="noopener noreferrer"
+   title="Hozzáadás Google Naptárhoz egy kattintással"
+   className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border inline-flex items-center gap-1 shrink-0 transition ${
+    darkMode
+     ? 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-400/35'
+     : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-300'
+   }`}
+   >
+   <Plus className="w-3 h-3" />
+   <span>Google</span>
+   </a>
+   </div>
+   );
+  })}
+  </div>
+  )}
+  </div>
+  )}
+  </div>
+  </div>
+  </div>
+  );
+ })()}
+ </AnimatedPresence>
 
  {/* ADMIN VISSZASZÁMLÁLÓ KONFIGURÁCIÓ ABLAK (MAX 3) */}
  <AnimatedPresence show={Boolean(isAdmin && isCountdownModalOpen)} variant="modal" duration={240}>

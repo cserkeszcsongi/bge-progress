@@ -887,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.2',
+    date: '2026. 12. 07.',
+    time: '13:55',
+    changes: [
+      'Jegy jelvény „outline” (körvonalas) megjelenés még nem teljesített tárgyaknál: ha már összegyűlt elég pont egy megajánlott jegyhez, de még van hátra meg nem írt ZH, vizsga vagy függőben lévő Joker ZH, a kártya tetején lévő jegy jelvény kitöltés nélkül, színkódolt körvonalas (outline) stílusban jelenik meg',
+      'Teljesített tárgyaknál (minden ZH megírva és megajánlott jegy teljesült, sikeres vizsga vagy pontszámítás nélküli tárgynál beírt jegy) a jegy jelvény továbbra is teljes színnel kitöltve látható'
+    ]
+  },
+  {
     version: 'v3.14.1',
     date: '2026. 12. 07.',
     time: '10:15',
@@ -19513,6 +19522,28 @@ export default function App() {
  1: 'bg-rose-600 text-white shadow-rose-600/35'
  };
 
+ const gradeOutlineColors = {
+ 5: darkMode
+ ? 'bg-transparent border-x-2 border-b-2 border-emerald-400 text-emerald-400 shadow-none'
+ : 'bg-transparent border-x-2 border-b-2 border-emerald-500 text-emerald-600 shadow-none',
+ 4: darkMode
+ ? 'bg-transparent border-x-2 border-b-2 border-lime-400 text-lime-400 shadow-none'
+ : 'bg-transparent border-x-2 border-b-2 border-lime-500 text-lime-700 shadow-none',
+ 3: darkMode
+ ? 'bg-transparent border-x-2 border-b-2 border-amber-400 text-amber-400 shadow-none'
+ : 'bg-transparent border-x-2 border-b-2 border-amber-500 text-amber-600 shadow-none',
+ 2: darkMode
+ ? 'bg-transparent border-x-2 border-b-2 border-orange-400 text-orange-400 shadow-none'
+ : 'bg-transparent border-x-2 border-b-2 border-orange-500 text-orange-600 shadow-none',
+ 1: darkMode
+ ? 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-400 shadow-none'
+ : 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-600 shadow-none'
+ };
+
+ const isGradeBadgeFilled = Boolean(
+ st.isSubjectCompleted || (!st.isFailed && st.hasManualGrade && st.projectedGrade && st.projectedGrade >= 2)
+ );
+
  const ms = st.nextOfferedMilestone;
  const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
  const showLargeBadge = st.isGradeOnlyCard || st.progressStage === 'offered';
@@ -19618,14 +19649,16 @@ export default function App() {
 
  {showLargeBadge ? (
  <div
- className={`-mt-3.5 sm:-mt-4 -mr-1 px-3.5 sm:px-4 pt-3.5 sm:pt-4 pb-2.5 rounded-b-2xl shadow-md flex flex-col items-center justify-center shrink-0 select-none ${
+ className={`-mt-3.5 sm:-mt-4 -mr-1 px-3.5 sm:px-4 pt-3.5 sm:pt-4 pb-2.5 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
  st.isFailed
- ? gradeColors[1]
+ ? `${gradeColors[1]} shadow-md`
  : st.projectedGrade
- ? gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'
+ ? isGradeBadgeFilled
+ ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-md`
+ : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
  : darkMode
- ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700'
- : 'bg-slate-200 text-slate-500'
+ ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-md'
+ : 'bg-slate-200 text-slate-500 shadow-md'
  }`}
  >
  <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
@@ -19763,14 +19796,16 @@ export default function App() {
 
  {showLargeBadge ? (
  <div
- className={`-mt-4 sm:-mt-5 -mr-1 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 rounded-b-2xl shadow-lg flex flex-col items-center justify-center shrink-0 select-none ${
+ className={`-mt-4 sm:-mt-5 -mr-1 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
  st.isFailed
- ? gradeColors[1]
+ ? `${gradeColors[1]} shadow-lg`
  : st.projectedGrade
- ? gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'
+ ? isGradeBadgeFilled
+ ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-lg`
+ : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
  : darkMode
- ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700'
- : 'bg-slate-200 text-slate-500'
+ ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-lg'
+ : 'bg-slate-200 text-slate-500 shadow-lg'
  }`}
  >
  <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">

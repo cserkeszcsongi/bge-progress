@@ -887,6 +887,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.3',
+    date: '2026. 12. 07.',
+    time: '14:00',
+    changes: [
+      'Új „Teljesített tárgyak” összesítő doboz a féléves dashboard tetején közvetlenül az Aláírások mellett: valós időben mutatja, hány tantárgyad van már teljesen teljesítve a félév összes felvett tárgyából (pl. 4 / 11 tárgy teljesítve)'
+    ]
+  },
+  {
     version: 'v3.14.2',
     date: '2026. 12. 07.',
     time: '13:55',
@@ -8610,7 +8618,7 @@ export default function App() {
 
  const calcSemesterSummary = (semName) => {
  const list = subjectsBySemesterMap.get(semName || '') || [];
- let alairtDb = 0, felvettKredit = 0, teljesitettKredit = 0, sulyozottOsszeg = 0;
+ let alairtDb = 0, teljesitettTargyDb = 0, felvettKredit = 0, teljesitettKredit = 0, sulyozottOsszeg = 0;
  let fElert = 0, fMax = 0;
 
  list.forEach(subj => {
@@ -8623,6 +8631,7 @@ export default function App() {
  }
 
  if (st.alairasTeljesul) alairtDb++;
+ if (st.isSubjectCompleted) teljesitettTargyDb++;
  if (!st.isGradeOnlyCard) {
  fElert += st.osszElert;
  fMax += st.osszMax;
@@ -8640,6 +8649,7 @@ export default function App() {
 
  return {
  alairtDb,
+ teljesitettTargyDb,
  osszesTargy: list.length,
  felvettKredit,
  teljesitettKredit,
@@ -18983,11 +18993,20 @@ export default function App() {
   </div>
  </section>
 
- <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
+ <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Aláírások</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.alairtDb} / {kpis.osszesTargy}</p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy aláírási szinten</p>
+ </div>
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Teljesített tárgyak</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${
+ kpis.osszesTargy > 0 && kpis.teljesitettTargyDb === kpis.osszesTargy
+ ? 'text-emerald-500'
+ : textStrong
+ }`}>{kpis.teljesitettTargyDb} / {kpis.osszesTargy}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy teljesítve</p>
  </div>
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditek</p>
@@ -19001,7 +19020,7 @@ export default function App() {
  </p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Súlyozott átlag: {kpis.atlag}</p>
  </div>
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <div className={`col-span-2 sm:col-span-1 p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Féléves pontarány</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.pontArany}%</p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>

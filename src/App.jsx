@@ -891,7 +891,7 @@ const APP_RELEASES = [
     date: '2026. 12. 07.',
     time: '10:15',
     changes: [
-      'Teljesített tantárgyak kiemelése a féléves dashboardon: ha egy tárgyból minden ZH megírásra került és teljesült a megajánlott jegy, VAGY a vizsga (vizsgakurzus vagy automatikus vizsga) sikeresen teljesült és jegyet kapott, a tantárgy kártyája zöld körvonalat és egy pipával ellátott „Teljesítve” jelvényt kap a tetején',
+      'Teljesített tantárgyak kiemelése a féléves dashboardon: ha egy tárgyból minden ZH megírásra került és teljesült a megajánlott jegy, VAGY a vizsga (vizsgakurzus vagy automatikus vizsga) sikeresen teljesült és jegyet kapott, VAGY egy pontszámítás nélküli tárgynál már be van írva a teljesített érdemjegy (2–5), a tantárgy kártyája zöld körvonalat és egy pipával ellátott „Teljesítve” jelvényt kap a tetején',
       'Megírt ZH-k számláló jelvény a tantárgykártyákon: a részletes és egyszerű nézetben is minden ZH-s tárgy kártyáján azonnal látható, hány ZH lett eddig megírva a teljes számból (pl. ZH: 2/3)'
     ]
   },
@@ -8511,7 +8511,14 @@ export default function App() {
  projectedGrade !== null &&
  projectedGrade >= 2
  );
- const isSubjectCompleted = isCompletedByOfferedGrade || isCompletedByExam;
+ const isCompletedByManualGradeNoPoints = Boolean(
+ !isFailed &&
+ disablePointCalc &&
+ hasManualGrade &&
+ projectedGrade !== null &&
+ projectedGrade >= 2
+ );
+ const isSubjectCompleted = isCompletedByOfferedGrade || isCompletedByExam || isCompletedByManualGradeNoPoints;
 
  return {
  isExamCourse,

@@ -887,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.1',
+    date: '2026. 12. 07.',
+    time: '10:15',
+    changes: [
+      'Teljesített tantárgyak kiemelése a féléves dashboardon: ha egy tárgyból minden ZH megírásra került és teljesült a megajánlott jegy, VAGY a vizsga (vizsgakurzus vagy automatikus vizsga) sikeresen teljesült és jegyet kapott, a tantárgy kártyája zöld körvonalat és egy pipával ellátott „Teljesítve” jelvényt kap a tetején',
+      'Megírt ZH-k számláló jelvény a tantárgykártyákon: a részletes és egyszerű nézetben is minden ZH-s tárgy kártyáján azonnal látható, hány ZH lett eddig megírva a teljes számból (pl. ZH: 2/3)'
+    ]
+  },
+  {
     version: 'v3.14.0',
     date: '2026. 12. 07.',
     time: '09:50',
@@ -8284,10 +8293,14 @@ export default function App() {
  ? Math.max(megajanlottHianyzik, megajanlottZHHianyzik)
  : megajanlottHianyzik;
 
- const allZhsFilled = !disablePointCalc && !isExamCourse && zhAssessments.length > 0 && zhAssessments.every(a => {
+ const zhTotalCount = (!disablePointCalc && !isExamCourse) ? zhAssessments.length : 0;
+ const zhWrittenCount = (!disablePointCalc && !isExamCourse)
+ ? zhAssessments.filter(a => {
  const v = getEffectiveScore(a);
  return v !== null && v !== undefined && v !== '' && !isNaN(Number(v));
- });
+ }).length
+ : 0;
+ const allZhsFilled = zhTotalCount > 0 && zhWrittenCount === zhTotalCount;
 
  const effectiveManualGrade = getEffectiveManualGrade(subj);
  const hasManualGrade = Boolean(effectiveManualGrade && !isNaN(parseInt(effectiveManualGrade, 10)));
@@ -8481,10 +8494,33 @@ export default function App() {
  progressStage = 'pending';
  }
 
+ const isCompletedByOfferedGrade = Boolean(
+ !isFailed &&
+ !disablePointCalc &&
+ !isExamCourse &&
+ !needsAutoExam &&
+ !hasPendingJokerForSubject &&
+ allZhsFilled &&
+ megajanlottTeljesul &&
+ projectedGrade !== null &&
+ projectedGrade >= 2
+ );
+ const isCompletedByExam = Boolean(
+ !isFailed &&
+ passedByExam &&
+ projectedGrade !== null &&
+ projectedGrade >= 2
+ );
+ const isSubjectCompleted = isCompletedByOfferedGrade || isCompletedByExam;
+
  return {
  isExamCourse,
  disablePointCalc,
  isGradeOnlyCard,
+ zhTotalCount,
+ zhWrittenCount,
+ allZhsFilled,
+ isSubjectCompleted,
  hasManualGrade,
  hasPendingJokerForSubject,
  pendingJokerZhTitle,
@@ -19458,6 +19494,8 @@ export default function App() {
  ? darkMode
  ? 'bg-rose-950/30 border-rose-500/50 hover:border-rose-400'
  : 'bg-rose-50/90 border-rose-300 hover:border-rose-400'
+ : st.isSubjectCompleted
+ ? `${bgCard} !border-emerald-500 ring-1 ring-emerald-500/35 hover:!border-emerald-400`
  : bgCard;
 
  const gradeColors = {
@@ -19513,6 +19551,15 @@ export default function App() {
  <div className="flex items-start justify-between gap-2.5">
  <div className="min-w-0">
  <div className="flex items-center gap-1.5 flex-wrap mb-1">
+ {st.isSubjectCompleted && (
+ <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
+ darkMode
+ ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+ : 'bg-emerald-100 text-emerald-800 border-emerald-400'
+ }`}>
+ <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
+ </span>
+ )}
  <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
  <button
  type="button"
@@ -19533,6 +19580,22 @@ export default function App() {
  >
  {isElective ? 'Szabadon választott' : 'Kötelező'}
  </button>
+ {!st.isExamCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
+ <span
+ title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
+ className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+ st.zhWrittenCount >= st.zhTotalCount
+ ? darkMode
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+ : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ : darkMode
+ ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
+ : 'bg-amber-50 text-amber-800 border-amber-300'
+ }`}
+ >
+ ZH: {st.zhWrittenCount}/{st.zhTotalCount}
+ </span>
+ )}
  {st.isExamCourse && !st.isGradeOnlyCard && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  darkMode
@@ -19628,6 +19691,15 @@ export default function App() {
  <div className="flex justify-between items-start gap-3 mb-3">
  <div className="min-w-0 pt-0.5">
  <div className="flex items-center gap-1.5 flex-wrap mb-1">
+ {st.isSubjectCompleted && (
+ <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
+ darkMode
+ ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+ : 'bg-emerald-100 text-emerald-800 border-emerald-400'
+ }`}>
+ <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
+ </span>
+ )}
  <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
  <button
  type="button"
@@ -19648,6 +19720,22 @@ export default function App() {
  >
  {isElective ? 'Szabadon választott' : 'Kötelező'}
  </button>
+ {!st.isExamCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
+ <span
+ title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
+ className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
+ st.zhWrittenCount >= st.zhTotalCount
+ ? darkMode
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+ : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ : darkMode
+ ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
+ : 'bg-amber-50 text-amber-800 border-amber-300'
+ }`}
+ >
+ ZH: {st.zhWrittenCount}/{st.zhTotalCount}
+ </span>
+ )}
  {st.isExamCourse && !st.isGradeOnlyCard && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  darkMode

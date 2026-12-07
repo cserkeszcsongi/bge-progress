@@ -887,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.4',
+    date: '2026. 12. 07.',
+    time: '14:05',
+    changes: [
+      'Új belépési lépés szakválasztás után: az újonnan regisztráló / belépő hallgatóktól a szak kiválasztása után egy felugró ablak megkérdezi, hogy vannak-e már korábbi féléveik a BGE-n',
+      'Kötelező múltbéli félév- és tárgyfelvétel: „Igen” válasz esetén az alkalmazás azonnal megnyitja a Múltbéli félévek gyors feltöltése (Neptun Excel import) varázslót, amelyet a korábbi félévek és legalább egy tárgy felvétele/importálása után lehet lezárni'
+    ]
+  },
+  {
     version: 'v3.14.3',
     date: '2026. 12. 07.',
     time: '14:00',
@@ -5023,6 +5032,10 @@ export default function App() {
  };
  }, []);
  const [isPastSemestersWizardOpen, setIsPastSemestersWizardOpen] = useState(false);
+ const [isPastSemestersWizardMandatory, setIsPastSemestersWizardMandatory] = useState(false);
+ const [isPastSemestersPromptOpen, setIsPastSemestersPromptOpen] = useState(false);
+ const [hasCompletedPastSemestersOnboarding, setHasCompletedPastSemestersOnboarding] = useState(false);
+ const [isSavingPastSemestersChoice, setIsSavingPastSemestersChoice] = useState(false);
  const [wizardCurrentOrdinal, setWizardCurrentOrdinal] = useState(2);
  const [wizardStepIndex, setWizardStepIndex] = useState(0);
  const [wizardEntriesBySem, setWizardEntriesBySem] = useState({});
@@ -5725,6 +5738,8 @@ export default function App() {
  userDataLoaded &&
  !mustAcceptGdpr &&
  !mustSelectMajor &&
+ !isPastSemestersPromptOpen &&
+ !isPastSemestersWizardMandatory &&
  notifPermissionState !== 'unsupported' &&
  !(notifEnabled && notifPermissionState === 'granted') &&
  !isNotifPromptDismissedSession
@@ -5795,7 +5810,7 @@ export default function App() {
 
  useEffect(() => {
  if (!user || !userDataLoaded || mustAcceptGdpr || mustSelectMajor) return;
- if (isGazdinfoOnboardingOpen || isWelcomeOpen || isTutorialOpen || isChangelogOpen) return;
+ if (isPastSemestersPromptOpen || isPastSemestersWizardMandatory || isGazdinfoOnboardingOpen || isWelcomeOpen || isTutorialOpen || isChangelogOpen) return;
  if (!visibleNoticeboardItems || visibleNoticeboardItems.length === 0) return;
 
  const latestNotice = visibleNoticeboardItems[0];
@@ -6125,6 +6140,9 @@ export default function App() {
  setUserMajorId('');
  setMajorDraftId('');
  setIsMajorSelectModalOpen(false);
+ setHasCompletedPastSemestersOnboarding(false);
+ setIsPastSemestersPromptOpen(false);
+ setIsPastSemestersWizardMandatory(false);
  setUserNickname('');
  setIsEditingNickname(false);
  setNicknameDraft('');
@@ -6169,6 +6187,9 @@ export default function App() {
  if (cachedPrefs.gdprAcceptedVersion === GDPR_POLICY_VERSION) {
  setHasAcceptedGdpr(true);
  }
+ if (cachedPrefs.pastSemestersOnboardingDone === true) {
+ setHasCompletedPastSemestersOnboarding(true);
+ }
  prefsReady = true;
  }
 
@@ -6205,7 +6226,8 @@ export default function App() {
  isGazdinfo: data.isGazdinfo,
  majorId: data.majorId,
  nickname: data.nickname,
- gdprAcceptedVersion: data.gdprAcceptedVersion
+ gdprAcceptedVersion: data.gdprAcceptedVersion,
+ pastSemestersOnboardingDone: Boolean(data.pastSemestersOnboardingDone)
  });
  const val = Number(data.reclassificationThreshold);
  if (!isNaN(val) && val >= 1 && val <= 5) {
@@ -6420,6 +6442,20 @@ export default function App() {
  }
  } else {
  setHasAcceptedGdpr(false);
+ }
+ if (data.pastSemestersOnboardingDone === true) {
+ setHasCompletedPastSemestersOnboarding(true);
+ try {
+ localStorage.setItem(`bge_past_sem_onboarding_done_${user.uid}`, 'true');
+ } catch {
+ // ignore
+ }
+ } else {
+ try {
+ setHasCompletedPastSemestersOnboarding(localStorage.getItem(`bge_past_sem_onboarding_done_${user.uid}`) === 'true');
+ } catch {
+ setHasCompletedPastSemestersOnboarding(false);
+ }
  }
  } else {
  let cachedLocalMajor = '';
@@ -6790,12 +6826,71 @@ export default function App() {
  }
  };
 
+ const handleAnswerPastSemestersPrompt = async (hasPastSemesters) => {
+ if (!user || isSavingPastSemestersChoice) return;
+ if (hasPastSemesters) {
+ setIsPastSemestersPromptOpen(false);
+ handleOpenPastSemestersWizard({ mandatory: true });
+ return;
+ }
+ setIsSavingPastSemestersChoice(true);
+ try {
+ await setDoc(
+ doc(db, 'users', user.uid, 'settings', 'preferences'),
+ {
+ pastSemestersOnboardingDone: true,
+ hasPastSemesters: false,
+ pastSemestersOnboardingAt: serverTimestamp()
+ },
+ { merge: true }
+ );
+ try {
+ localStorage.setItem(`bge_past_sem_onboarding_done_${user.uid}`, 'true');
+ } catch {
+ // ignore
+ }
+ setHasCompletedPastSemestersOnboarding(true);
+ setIsPastSemestersPromptOpen(false);
+ setIsPastSemestersWizardMandatory(false);
+ } catch (err) {
+ alert('Hiba a választás mentésekor: ' + err.message);
+ } finally {
+ setIsSavingPastSemestersChoice(false);
+ }
+ };
+
  useEffect(() => {
  if (!user || !userDataLoaded || activeView !== 'home') return;
  if (mustAcceptGdpr || mustSelectMajor) return;
 
- const alreadySeenLocal = localStorage.getItem('bge_gazdinfo_prompt_seen') === 'true';
  const hasExistingData = subjects.length > 0 || savedSemesterDocs.length > 0;
+ const pastSemSeenLocal = (() => {
+ try {
+ return localStorage.getItem(`bge_past_sem_onboarding_done_${user.uid}`) === 'true';
+ } catch {
+ return false;
+ }
+ })();
+
+ if (!hasCompletedPastSemestersOnboarding && !pastSemSeenLocal) {
+ if (hasExistingData) {
+ try {
+ localStorage.setItem(`bge_past_sem_onboarding_done_${user.uid}`, 'true');
+ } catch {
+ // ignore
+ }
+ setHasCompletedPastSemestersOnboarding(true);
+ } else {
+ if (!isPastSemestersWizardOpen) {
+ setIsPastSemestersPromptOpen(true);
+ }
+ return;
+ }
+ }
+
+ if (isPastSemestersPromptOpen || isPastSemestersWizardOpen || isPastSemestersWizardMandatory) return;
+
+ const alreadySeenLocal = localStorage.getItem('bge_gazdinfo_prompt_seen') === 'true';
 
  if (!alreadySeenLocal && !hasServerGazdinfoPref) {
  if (hasExistingData || (userMajorObj && !userMajorObj.isGazdinfo)) {
@@ -6839,6 +6934,10 @@ export default function App() {
  userMajorObj,
  subjects.length,
  savedSemesterDocs.length,
+ hasCompletedPastSemestersOnboarding,
+ isPastSemestersPromptOpen,
+ isPastSemestersWizardOpen,
+ isPastSemestersWizardMandatory,
  hasServerGazdinfoPref,
  isGazdinfoOnboardingOpen,
  isWelcomeOpen,
@@ -7403,7 +7502,8 @@ export default function App() {
  courseType: 'mandatory'
  });
 
- const handleOpenPastSemestersWizard = () => {
+ const handleOpenPastSemestersWizard = (options = {}) => {
+ const isMandatory = Boolean(options && options.mandatory);
  setIsHomePlusMenuOpen(false);
  setIsHomePlusMenuClosing(false);
  const currentCode = getCurrentSemesterCode();
@@ -7414,6 +7514,7 @@ export default function App() {
  setWizardEntriesBySem({});
  setExcelImportTargetSemCode(null);
  setExcelImportError('');
+ setIsPastSemestersWizardMandatory(isMandatory);
  setIsPastSemestersWizardOpen(true);
  };
 
@@ -7574,6 +7675,14 @@ export default function App() {
 
  const handleSavePastSemestersWizard = async () => {
  if (!user || isSavingPastSemesters || wizardPastSemesters.length === 0) return;
+ const filledSubjectsCountCheck = wizardPastSemesters.reduce((acc, s) => {
+ const rows = wizardEntriesBySem[s.code] || [];
+ return acc + rows.filter(r => String(r.name || '').trim() !== '').length;
+ }, 0);
+ if (isPastSemestersWizardMandatory && filledSubjectsCountCheck === 0) {
+ showToast('A továbblépéshez vegyél fel vagy importálj Neptun Excelből legalább 1 korábbi tantárgyat!');
+ return;
+ }
  setIsSavingPastSemesters(true);
 
  try {
@@ -7646,7 +7755,30 @@ export default function App() {
  });
  }
 
+ if (isPastSemestersWizardMandatory || !hasCompletedPastSemestersOnboarding) {
+ batch.set(
+ doc(db, 'users', user.uid, 'settings', 'preferences'),
+ {
+ pastSemestersOnboardingDone: true,
+ hasPastSemesters: true,
+ pastSemestersOnboardingAt: serverTimestamp()
+ },
+ { merge: true }
+ );
+ }
+
  await batch.commit();
+
+ if (isPastSemestersWizardMandatory || !hasCompletedPastSemestersOnboarding) {
+ try {
+ localStorage.setItem(`bge_past_sem_onboarding_done_${user.uid}`, 'true');
+ } catch {
+ // ignore
+ }
+ setHasCompletedPastSemestersOnboarding(true);
+ setIsPastSemestersWizardMandatory(false);
+ setIsPastSemestersPromptOpen(false);
+ }
 
  setIsPastSemestersWizardOpen(false);
  setWizardStepIndex(0);
@@ -9650,6 +9782,7 @@ export default function App() {
  bucketModal ||
  itemModal ||
  isSemesterModalOpen ||
+ isPastSemestersPromptOpen ||
  isPastSemestersWizardOpen ||
  excelImportTargetSemCode ||
  isTimetableImportModalOpen ||
@@ -9688,7 +9821,7 @@ export default function App() {
 
  if (e.key === 'Escape') {
  e.preventDefault();
- if (mustAcceptGdpr || mustSelectMajor) return;
+ if (mustAcceptGdpr || mustSelectMajor || isPastSemestersPromptOpen) return;
  if (!isAnyModalOpen && activeView === 'menu' && isEditingNickname) {
  setIsEditingNickname(false);
  return;
@@ -9723,7 +9856,11 @@ export default function App() {
  if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
  if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
  if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
- if (isPastSemestersWizardOpen && !isSavingPastSemesters) { setIsPastSemestersWizardOpen(false); return; }
+ if (isPastSemestersWizardOpen && !isSavingPastSemesters) {
+ if (isPastSemestersWizardMandatory) return;
+ setIsPastSemestersWizardOpen(false);
+ return;
+ }
  if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
  if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
  if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
@@ -9844,6 +9981,7 @@ export default function App() {
   if (itemCustomSortModal) depth += 1;
   if (isCustomSortModalOpen) depth += 1;
   if (isTimetableImportModalOpen) depth += 1;
+  if (isPastSemestersPromptOpen) depth += 1;
   if (isPastSemestersWizardOpen) depth += 1;
   if (excelImportTargetSemCode) depth += 1;
   if (isSemesterModalOpen) depth += 1;
@@ -9885,7 +10023,7 @@ export default function App() {
 
  useEffect(() => {
   const handlePopState = () => {
-   if (mustAcceptGdpr || mustSelectMajor) {
+   if (mustAcceptGdpr || mustSelectMajor || isPastSemestersPromptOpen) {
     window.history.pushState({ bgeNavDepth: 1 }, '');
     return;
    }
@@ -9938,6 +10076,10 @@ export default function App() {
    if (isPastSemestersWizardOpen && !isSavingPastSemesters) {
     if (wizardStepIndex > 0) {
      setWizardStepIndex(prev => Math.max(0, prev - 1));
+     return;
+    }
+    if (isPastSemestersWizardMandatory) {
+     window.history.pushState({ bgeNavDepth: 1 }, '');
      return;
     }
     setIsPastSemestersWizardOpen(false);
@@ -20337,7 +20479,7 @@ export default function App() {
  return (
  <div
  data-top-modal={!excelImportTargetSemCode ? 'true' : undefined}
- onClick={() => !isSavingPastSemesters && setIsPastSemestersWizardOpen(false)}
+ onClick={() => !isSavingPastSemesters && !isPastSemestersWizardMandatory && setIsPastSemestersWizardOpen(false)}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -20360,6 +20502,7 @@ export default function App() {
  </p>
  </div>
  </div>
+ {!isPastSemestersWizardMandatory && (
  <button
   data-no-glass="true"
  type="button"
@@ -20369,7 +20512,20 @@ export default function App() {
  >
  <X className="w-5 h-5" />
  </button>
+ )}
  </div>
+ {isPastSemestersWizardMandatory && (
+ <div className={`px-4 sm:px-6 py-2.5 border-b flex items-center gap-2 text-xs font-semibold shrink-0 ${
+ darkMode
+ ? 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+ : 'bg-amber-50 border-amber-200 text-amber-900'
+ }`}>
+ <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+ <span>
+ <strong>Belépési lépés:</strong> Vedd fel a korábbi féléveidet és importáld a tárgyakat (pl. Neptun Excelből 1 kattintással), hogy a kreditjeid és az átlagaid pontosan induljanak!
+ </span>
+ </div>
+ )}
 
  {wizardStepIndex >= 1 && totalPastSteps > 0 && (
  <div className={`px-3 sm:px-6 py-2.5 border-b flex items-center gap-1.5 overflow-x-auto shrink-0 ${
@@ -20736,6 +20892,21 @@ export default function App() {
  }`}>
  {wizardStepIndex === 0 ? (
  <>
+ {isPastSemestersWizardMandatory ? (
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => {
+ setIsPastSemestersWizardOpen(false);
+ setIsPastSemestersWizardMandatory(false);
+ setIsPastSemestersPromptOpen(true);
+ }}
+ className={`px-3.5 py-2 text-xs sm:text-sm rounded-xl inline-flex items-center gap-1 cursor-pointer ${textMuted}`}
+ >
+ <ChevronLeft className="w-4 h-4" />
+ <span>Vissza a kérdéshez</span>
+ </button>
+ ) : (
  <button
  data-no-glass="true"
  type="button"
@@ -20744,6 +20915,7 @@ export default function App() {
  >
  Mégse
  </button>
+ )}
  <button
  type="button"
  disabled={wizardPastSemesters.length === 0}
@@ -20786,9 +20958,10 @@ export default function App() {
  ) : (
  <button
  type="button"
- disabled={isSavingPastSemesters}
+ disabled={isSavingPastSemesters || (isPastSemestersWizardMandatory && totalFilledSubjectsAllSteps === 0)}
+ title={isPastSemestersWizardMandatory && totalFilledSubjectsAllSteps === 0 ? 'Vegyél fel vagy importálj legalább 1 korábbi tantárgyat a mentéshez!' : undefined}
  onClick={handleSavePastSemestersWizard}
- className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white flex items-center gap-1.5 shadow-md transition cursor-pointer"
+ className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center gap-1.5 shadow-md transition cursor-pointer"
  >
  <Check className="w-4 h-4" />
  <span>{isSavingPastSemesters ? 'Mentés...' : 'Összes félév mentése'}</span>
@@ -22382,6 +22555,77 @@ export default function App() {
  </button>
  </div>
  </form>
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
+ {/* ÚJ FELHASZNÁLÓ: „VANNAK KORÁBBI FÉLÉVEID?” FELUGRÓ ABLAK (SZAKVÁLASZTÁS UTÁN) */}
+ <AnimatedPresence show={Boolean(isPastSemestersPromptOpen)} variant="modal" duration={240}>
+ {isPastSemestersPromptOpen && (
+ <div
+ data-top-modal="true"
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ >
+ <div className={`px-5 py-4 flex items-center gap-3 shrink-0 ${modalHeader}`}>
+ <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+ <History className="w-5 h-5" />
+ </div>
+ <div className="min-w-0">
+ <h2 className="font-extrabold text-base sm:text-lg leading-tight">
+ Vannak már korábbi féléveid?
+ </h2>
+ <p className={`text-xs ${modalHeaderEmerald}`}>
+ Kötelező beállítás a pontos kredit- és átlagszámításhoz
+ </p>
+ </div>
+ </div>
+
+ <div className="p-5 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
+ <p className={`text-sm leading-relaxed ${textStrong}`}>
+ Ha nem most kezded az 1. félévedet a BGE-n, hanem már teljesítettél korábbi féléveket, érdemes őket rögtön most feltölteni.
+ </p>
+
+ <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-2 text-xs leading-relaxed ${
+ darkMode ? 'bg-emerald-950/25 border-emerald-500/35 text-emerald-100' : 'bg-emerald-50/90 border-emerald-300 text-emerald-950'
+ }`}>
+ <p className="font-extrabold flex items-center gap-1.5">
+ <FileSpreadsheet className="w-4 h-4 text-emerald-500 shrink-0" />
+ <span>Villámgyors feltöltés Neptun Excelből!</span>
+ </p>
+ <p className="opacity-90">
+ Ha az <strong>„Igen, vannak korábbi féléveim”</strong> gombot választod, azonnal megnyílik a Múltbéli félévek varázsló, ahol pár kattintással importálhatod a Neptun Törzslapból exportált tárgyaidat és jegyeidet — így az összesített kreditjeid, félévsorszámaid és átlagaid az első perctől pontosak lesznek.
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+ <button
+ type="button"
+ disabled={isSavingPastSemestersChoice}
+ onClick={() => handleAnswerPastSemestersPrompt(false)}
+ className={`py-3 px-4 rounded-2xl border text-sm font-bold transition cursor-pointer disabled:opacity-50 ${
+ darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-white/12'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+ }`}
+ >
+ {isSavingPastSemestersChoice ? 'Mentés...' : 'Nem, ez az 1. félévem'}
+ </button>
+ <button
+ type="button"
+ disabled={isSavingPastSemestersChoice}
+ onClick={() => handleAnswerPastSemestersPrompt(true)}
+ className="py-3 px-4 rounded-2xl text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white shadow-md inline-flex items-center justify-center gap-2 transition cursor-pointer"
+ >
+ <FastForward className="w-4 h-4 shrink-0" />
+ <span>Igen, vannak korábbi féléveim</span>
+ </button>
+ </div>
+ </div>
  </div>
  </div>
  )}

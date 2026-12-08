@@ -12952,30 +12952,37 @@ export default function App() {
      const cId = cfg.id;
      const targetAtMs = Number(cfg.targetAtMs);
      const startedAtMs = Number(cfg.startedAtMs) || (targetAtMs - 1000);
+     const isNotStarted = countdownNowMs < startedAtMs;
      const totalDurationMs = Math.max(1000, targetAtMs - startedAtMs);
      const remainingMs = Math.max(0, targetAtMs - countdownNowMs);
-     const isExpired = countdownNowMs >= targetAtMs;
-     const elapsedPct = isExpired
-      ? 100
-      : Math.min(100, Math.max(0, ((totalDurationMs - remainingMs) / totalDurationMs) * 100));
-     const isUrgent = !isExpired && remainingMs <= 60 * 60 * 1000;
+     const isExpired = !isNotStarted && countdownNowMs >= targetAtMs;
+     const elapsedPct = isNotStarted
+      ? 0
+      : isExpired
+       ? 100
+       : Math.min(100, Math.max(0, ((totalDurationMs - remainingMs) / totalDurationMs) * 100));
+     const isUrgent = !isNotStarted && !isExpired && remainingMs <= 60 * 60 * 1000;
      const formatted = formatCountdownRemaining(remainingMs);
      const targetLabel = formatCountdownTargetHu(cfg);
      const audienceLabel = cfg.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki';
      const collapsed = isCountdownItemCollapsed(cId);
      const isAckingThis = acknowledgingCountdownId === cId;
 
-     const borderTone = isExpired
+     const borderTone = isNotStarted
       ? darkMode
-       ? 'border-emerald-400/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(16,185,129,0.22)]'
-       : 'border-emerald-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(16,185,129,0.16)]'
-      : isUrgent
+       ? 'border-sky-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(14,165,233,0.16)]'
+       : 'border-sky-400/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(14,165,233,0.12)]'
+      : isExpired
        ? darkMode
-        ? 'border-rose-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(244,63,94,0.2)]'
-        : 'border-rose-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(244,63,94,0.14)]'
-       : darkMode
-        ? 'border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-        : 'border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
+        ? 'border-emerald-400/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(16,185,129,0.22)]'
+        : 'border-emerald-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(16,185,129,0.16)]'
+       : isUrgent
+        ? darkMode
+         ? 'border-rose-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(244,63,94,0.2)]'
+         : 'border-rose-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(244,63,94,0.14)]'
+        : darkMode
+         ? 'border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
+         : 'border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
 
      const barGradient = isExpired
       ? 'bg-emerald-500'
@@ -13001,11 +13008,13 @@ export default function App() {
          >
           <div
            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-            isExpired
-             ? 'bg-emerald-500 text-white'
-             : isUrgent
-              ? 'bg-rose-500 text-white'
-              : 'bg-amber-400 text-slate-950'
+            isNotStarted
+             ? 'bg-sky-500 text-white'
+             : isExpired
+              ? 'bg-emerald-500 text-white'
+              : isUrgent
+               ? 'bg-rose-500 text-white'
+               : 'bg-amber-400 text-slate-950'
            }`}
           >
            {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
@@ -13023,16 +13032,20 @@ export default function App() {
          <div className="flex items-center gap-2 shrink-0">
           <span
            className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums ${
-            isExpired
-             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-             : isUrgent
-              ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
-              : darkMode
-               ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-               : 'bg-amber-100 text-amber-800 border border-amber-300'
+            isNotStarted
+             ? darkMode
+              ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+              : 'bg-sky-100 text-sky-800 border border-sky-300'
+             : isExpired
+              ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
+              : isUrgent
+               ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
+               : darkMode
+                ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+                : 'bg-amber-100 text-amber-800 border border-amber-300'
            }`}
           >
-           {isExpired ? 'Lejárt!' : formatted.compactText}
+           {isNotStarted ? 'Hamarosan' : isExpired ? 'Lejárt!' : formatted.compactText}
           </span>
 
           {isExpired && isAdmin && (
@@ -13082,11 +13095,13 @@ export default function App() {
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
          <div
           className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${
-           isExpired
-            ? 'bg-emerald-500 text-white'
-            : isUrgent
-             ? 'bg-rose-500 text-white'
-             : 'bg-amber-400 text-slate-950'
+           isNotStarted
+            ? 'bg-sky-500 text-white'
+            : isExpired
+             ? 'bg-emerald-500 text-white'
+             : isUrgent
+              ? 'bg-rose-500 text-white'
+              : 'bg-amber-400 text-slate-950'
           }`}
          >
           {isExpired ? <BellRing className="w-4 h-4 sm:w-5 sm:h-5" /> : <Clock className="w-4 h-4 sm:w-5 sm:h-5" />}
@@ -13119,16 +13134,20 @@ export default function App() {
         <div className="flex items-center gap-1.5 shrink-0">
          <span
           className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight ${
-           isExpired
-            ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
-            : isUrgent
-             ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40'
-             : darkMode
-              ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-              : 'bg-amber-100 text-amber-900 border border-amber-300'
+           isNotStarted
+            ? darkMode
+             ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+             : 'bg-sky-100 text-sky-800 border border-sky-300'
+            : isExpired
+             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
+             : isUrgent
+              ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40'
+              : darkMode
+               ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+               : 'bg-amber-100 text-amber-900 border border-amber-300'
           }`}
          >
-          {isExpired ? '00:00:00' : formatted.fullText}
+          {isNotStarted ? 'Hamarosan' : isExpired ? '00:00:00' : formatted.fullText}
          </span>
 
          <button
@@ -13161,12 +13180,14 @@ export default function App() {
         </div>
         <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold">
          <span className={textMuted}>
-          {isExpired ? '100% • Lejárt' : `${formatHu(elapsedPct, 0)}% eltelt`}
+          {isNotStarted ? '0% • Hamarosan indul' : isExpired ? '100% • Lejárt' : `${formatHu(elapsedPct, 0)}% eltelt`}
          </span>
-         <span className={isExpired ? 'text-emerald-500 font-bold' : textMuted}>
-          {isExpired
-           ? (isAdmin ? 'Admin jóváhagyásra vár' : 'Elérkezett a kitűzött időpont!')
-           : `${formatHu(Math.max(0, 100 - elapsedPct), 0)}% van hátra`}
+         <span className={isNotStarted ? 'text-sky-500 font-bold' : isExpired ? 'text-emerald-500 font-bold' : textMuted}>
+          {isNotStarted
+           ? 'Még nem indult el'
+           : isExpired
+            ? (isAdmin ? 'Admin jóváhagyásra vár' : 'Elérkezett a kitűzött időpont!')
+            : `${formatHu(Math.max(0, 100 - elapsedPct), 0)}% van hátra`}
          </span>
         </div>
        </div>
@@ -28477,7 +28498,8 @@ export default function App() {
  </div>
 
  {activeCountdowns.map((cfg) => {
- const itemExpired = countdownNowMs >= Number(cfg.targetAtMs);
+ const itemNotStarted = countdownNowMs < Number(cfg.startedAtMs || 0);
+ const itemExpired = !itemNotStarted && countdownNowMs >= Number(cfg.targetAtMs);
  const isAckingItem = acknowledgingCountdownId === cfg.id;
  const isEditingThis = editingCountdownId === cfg.id;
  return (
@@ -28510,11 +28532,13 @@ export default function App() {
  </p>
  </div>
  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
- itemExpired
+ itemNotStarted
+ ? 'bg-sky-500 text-white'
+ : itemExpired
  ? 'bg-emerald-500 text-white'
  : 'bg-amber-400 text-slate-950'
  }`}>
- {itemExpired ? 'Lejárt' : formatCountdownRemaining(Number(cfg.targetAtMs) - countdownNowMs).compactText}
+ {itemNotStarted ? 'Hamarosan' : itemExpired ? 'Lejárt' : formatCountdownRemaining(Number(cfg.targetAtMs) - countdownNowMs).compactText}
  </span>
  </div>
 

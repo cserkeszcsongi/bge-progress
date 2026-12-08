@@ -24086,7 +24086,7 @@ export default function App() {
  onClick={() => requestCloseJokerModal()}
  className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
- Mégse
+ Bezár
  </button>
  <button
  type="submit"

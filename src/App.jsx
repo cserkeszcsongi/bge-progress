@@ -13219,8 +13219,17 @@ export default function App() {
            <span>{isAckingThis ? 'Mentés...' : 'Leokézás (Elrejtés mindenkinél)'}</span>
           </button>
          ) : (
-          <span className={`text-[10px] sm:text-[11px] ${textMuted}`}>
-           Értesítések: 1 nap • 1 óra • 15 perc • 0 perc
+          <span className={`text-[10px] sm:text-[11px] inline-flex items-center gap-1 font-semibold ${
+           getCountdownNotifyFlags(cfg).hasAny ? textMuted : 'text-rose-400'
+          }`}>
+           {getCountdownNotifyFlags(cfg).hasAny
+            ? <BellRing className="w-3 h-3 text-amber-500 shrink-0" />
+            : <BellOff className="w-3 h-3 shrink-0" />}
+           <span>
+            {getCountdownNotifyFlags(cfg).hasAny
+             ? `Értesítések: ${formatCountdownNotifySummary(cfg)}`
+             : 'Értesítések kikapcsolva'}
+           </span>
           </span>
          )}
         </div>

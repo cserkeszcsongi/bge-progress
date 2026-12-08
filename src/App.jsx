@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.10',
+    date: '2026. 12. 08.',
+    time: '12:18',
+    changes: [
+      'Vizuális magyarázó grafika a féléves dashboard Kreditindex (KKI) információs (i) ablakában: élőben megjeleníti az aktuális féléves kártyádat (KI, KKI, Súlyozott átlag), és színkódolt jelölésekkel / nyilakkal pontosan elmagyarázza, melyik szám mit jelent és mihez használják (tanulmányi ösztöndíj vs. tanév végi átsorolás)'
+    ]
+  },
+  {
     version: 'v3.14.9',
     date: '2026. 12. 08.',
     time: '12:11',
@@ -19523,8 +19531,13 @@ export default function App() {
  data-no-glass="true"
  type="button"
  onClick={() => setInfoTooltipModal({
-  title: 'Korrigált kreditindex (KKI)',
-  body: 'A korrigált kreditindexet minden félévben az ösztöndíjhoz nézik'
+  kind: 'kki_breakdown',
+  title: 'Kreditindex (KKI) és átlagok',
+  ki: kpis.ki,
+  kki: kpis.kki,
+  atlag: kpis.atlag,
+  teljesitettKredit: kpis.teljesitettKredit,
+  felvettKredit: kpis.felvettKredit
  })}
  title="Mi az a KKI?"
  aria-label="Információ a korrigált kreditindexről (KKI)"
@@ -24981,10 +24994,126 @@ export default function App() {
  </button>
  </div>
 
- <div className="p-5 space-y-4">
+ <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[75dvh]">
+ {infoTooltipModal.kind === 'kki_breakdown' ? (
+ <div className="space-y-4">
+  {/* Élő kártya-előnézet vizuális kiemelésekkel */}
+  <div className={`relative rounded-2xl border p-4 shadow-inner ${
+   isOledMode
+    ? 'bg-black border-white/15'
+    : darkMode
+     ? 'bg-slate-950/85 border-slate-700/80'
+     : 'bg-slate-50 border-slate-200'
+  }`}>
+   <div className="flex items-center justify-between gap-2 mb-2">
+    <span className={`text-[10px] font-bold uppercase tracking-wider ${textMuted}`}>
+     Jelenlegi kártyád
+    </span>
+    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+     darkMode ? 'bg-slate-800 text-slate-300' : 'bg-white text-slate-600 border border-slate-200'
+    }`}>
+     {infoTooltipModal.teljesitettKredit} / {infoTooltipModal.felvettKredit} kredit
+    </span>
+   </div>
+
+   <div className={`rounded-xl border p-3.5 ${
+    isOledMode
+     ? 'bg-zinc-950 border-white/15'
+     : darkMode
+      ? 'bg-slate-900/90 border-slate-700/70'
+      : 'bg-white border-slate-200 shadow-xs'
+   }`}>
+    <p className={`text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
+     Kreditindex (KKI)
+    </p>
+    <div className="flex items-center flex-wrap gap-2 mt-1.5">
+     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-lg sm:text-xl font-extrabold ${
+      darkMode
+       ? 'bg-sky-500/15 border-sky-400/70 text-sky-200'
+       : 'bg-sky-50 border-sky-400 text-sky-900'
+     }`}>
+      <span className="w-4 h-4 rounded-full bg-sky-500 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">1</span>
+      {infoTooltipModal.ki}
+     </span>
+     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-sm sm:text-base font-extrabold ${
+      darkMode
+       ? 'bg-amber-400/15 border-amber-400/80 text-amber-200'
+       : 'bg-amber-50 border-amber-400 text-amber-900'
+     }`}>
+      <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black inline-flex items-center justify-center shrink-0">2</span>
+      ({infoTooltipModal.kki})
+     </span>
+    </div>
+    <div className="mt-2.5">
+     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-xs sm:text-sm font-bold ${
+      darkMode
+       ? 'bg-emerald-500/15 border-emerald-400/70 text-emerald-200'
+       : 'bg-emerald-50 border-emerald-400 text-emerald-900'
+     }`}>
+      <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">3</span>
+      Súlyozott átlag: {infoTooltipModal.atlag}
+     </span>
+    </div>
+   </div>
+
+   {/* Összekötő nyíl a magyarázatokhoz */}
+   <div className="flex justify-center pt-2.5 -mb-1" aria-hidden="true">
+    <svg width="24" height="16" viewBox="0 0 24 16" fill="none" className={darkMode ? 'text-slate-500' : 'text-slate-400'}>
+     <path d="M12 1V13M12 13L6.5 7.5M12 13L17.5 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+   </div>
+  </div>
+
+  {/* Számozott, színkódolt magyarázatok */}
+  <div className="space-y-2.5">
+   <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
+    darkMode ? 'bg-sky-950/25 border-sky-500/35' : 'bg-sky-50/70 border-sky-200'
+   }`}>
+    <span className="w-5 h-5 rounded-full bg-sky-500 text-white text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">1</span>
+    <div className="min-w-0 text-xs leading-relaxed">
+     <p className={`font-extrabold ${darkMode ? 'text-sky-200' : 'text-sky-950'}`}>
+      Kreditindex (KI): <span className="font-black">{infoTooltipModal.ki}</span>
+     </p>
+     <p className={textMuted}>
+      A félévben teljesített kreditek és jegyek súlyozott összege osztva 30-cal. A féléves tanulmányi teljesítményedet mutatja.
+     </p>
+    </div>
+   </div>
+
+   <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
+    darkMode ? 'bg-amber-950/25 border-amber-400/40' : 'bg-amber-50/80 border-amber-200'
+   }`}>
+    <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">2</span>
+    <div className="min-w-0 text-xs leading-relaxed">
+     <p className={`font-extrabold ${darkMode ? 'text-amber-200' : 'text-amber-950'}`}>
+      Korrigált kreditindex (KKI): <span className="font-black">{infoTooltipModal.kki}</span>
+     </p>
+     <p className={textMuted}>
+      A kreditindex a teljesített/felvett kreditek arányával korrigálva. <strong className={textStrong}>Minden félévben ezt nézik a tanulmányi ösztöndíjhoz!</strong>
+     </p>
+    </div>
+   </div>
+
+   <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
+    darkMode ? 'bg-emerald-950/25 border-emerald-500/35' : 'bg-emerald-50/70 border-emerald-200'
+   }`}>
+    <span className="w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">3</span>
+    <div className="min-w-0 text-xs leading-relaxed">
+     <p className={`font-extrabold ${darkMode ? 'text-emerald-200' : 'text-emerald-950'}`}>
+      Súlyozott tanulmányi átlag: <span className="font-black">{infoTooltipModal.atlag}</span>
+     </p>
+     <p className={textMuted}>
+      A teljesített tárgyak kredittel súlyozott átlaga. <strong className={textStrong}>Tanév végén (tavasszal) a 2 félévet összesítve ez alapján döntenek az átsorolásról</strong> (önköltséges / államilag támogatott).
+     </p>
+    </div>
+   </div>
+  </div>
+ </div>
+ ) : (
  <p className={`text-xs sm:text-sm leading-relaxed ${textStrong}`}>
  {infoTooltipModal.body}
  </p>
+ )}
  <div className="flex justify-end pt-1">
  <button
  type="button"

@@ -59,6 +59,7 @@ const FIRED_NOTIFS_STORAGE_KEY = 'bge_fired_notifs_v1';
 const COUNTDOWN_COLLAPSED_STORAGE_KEY = 'bge_countdown_collapsed_v1';
 const DEFAULT_UNTIMED_REMINDER_TIME = '08:00';
 const DEFAULT_TIMED_LEAD_MINUTES = 20;
+const MORNING_EXAM_REMINDER_TIME = '06:00';
 const CALENDAR_SYNC_PREFS_STORAGE_KEY = 'bge_calendar_sync_prefs_v1';
 const CALENDAR_SYNC_EVENT_TYPES = ['zh', 'practice', 'lecture', 'bonus', 'exam', 'joker', 'other', 'countdown'];
 const DEFAULT_CALENDAR_SYNC_TYPES = {
@@ -886,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.14.6',
+    date: '2026. 12. 08.',
+    time: '07:05',
+    changes: [
+      'Reggeli 06:00-s ZH / Vizsga / Joker ZH értesítő: ha a mai napra van ütemezve bármilyen ZH, vizsga vagy Joker ZH, az alkalmazás reggel 06:00-kor (háttér-push és élő emlékeztető segítségével is) külön értesítést küld róla a pontos tárgynevekkel és kezdési időpontokkal',
+      'Az új reggeli 06:00-s értesítő megjelenik a Menü → Értesítések és emlékeztetők kártyán is'
+    ]
+  },
   {
     version: 'v3.14.5',
     date: '2026. 12. 07.',
@@ -11849,6 +11859,67 @@ export default function App() {
    });
   });
 
+  // Add 06:00 morning summary push for any ZH / Vizsga / Joker ZH scheduled for TODAY
+  const morningExamItemsForSync = todayDueItems.filter((it) => {
+   if (!it || it.isCompleted) return false;
+   const evDate = it.dateIso || currentIso;
+   if (evDate !== currentIso || it.isAwaitingGrading) return false;
+   return (
+    it.kind === 'joker_zh' ||
+    it.kind === 'auto_exam' ||
+    it.badgeLabel === 'Vizsga' ||
+    (it.kind === 'assessment' && it.category === 'ZH')
+   );
+  });
+
+  if (morningExamItemsForSync.length > 0) {
+   const morningMins = parseTimeHHMMToMinutes(MORNING_EXAM_REMINDER_TIME) ?? (6 * 60);
+   let morningTitle = '';
+   let morningBody = '';
+
+   if (morningExamItemsForSync.length === 1) {
+    const single = morningExamItemsForSync[0];
+    const isJoker = single.kind === 'joker_zh';
+    const isExam = single.kind === 'auto_exam' || single.badgeLabel === 'Vizsga';
+    morningTitle = isJoker
+     ? `👑 Ma esedékes Joker ZH: ${single.subjectName}`
+     : isExam
+      ? `🎓 Ma esedékes vizsga: ${single.subjectName}`
+      : `📝 Ma esedékes ZH: ${single.subjectName}`;
+    morningBody = `${single.title}${single.time ? ` (${single.time}-kor)` : ''} — ma írod, sok sikert!`;
+   } else {
+    const typeSet = [];
+    if (morningExamItemsForSync.some(it => it.kind === 'assessment' && it.category === 'ZH' && it.badgeLabel !== 'Vizsga')) typeSet.push('ZH');
+    if (morningExamItemsForSync.some(it => it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga')) typeSet.push('vizsga');
+    if (morningExamItemsForSync.some(it => it.kind === 'joker_zh')) typeSet.push('Joker ZH');
+    const typeLabelJoined = typeSet.length > 0 ? typeSet.join(' / ') : 'ZH / vizsga';
+    const summaryParts = morningExamItemsForSync
+     .slice(0, 4)
+     .map(it => `${it.subjectName}: ${it.title}${it.time ? ` (${it.time})` : ''}`)
+     .join(' • ');
+    const extraTxt = morningExamItemsForSync.length > 4 ? ` (+${morningExamItemsForSync.length - 4} további)` : '';
+    morningTitle = `📝 Ma esedékes ${typeLabelJoined} (${morningExamItemsForSync.length} db)`;
+    morningBody = `${summaryParts}${extraTxt}`;
+   }
+
+   scheduledEntries.unshift({
+    key: `bge_morning_exam_zh_${currentIso}`,
+    date: currentIso,
+    eventDate: currentIso,
+    subjectName: morningExamItemsForSync.length === 1 ? morningExamItemsForSync[0].subjectName : 'Mai számonkérések',
+    title: morningExamItemsForSync.map(it => it.title).join(', '),
+    badgeLabel: 'Reggeli ZH / Vizsga',
+    eventTime: morningExamItemsForSync[0]?.time || MORNING_EXAM_REMINDER_TIME,
+    triggerTime: MORNING_EXAM_REMINDER_TIME,
+    triggerMinutesOfDay: morningMins,
+    isAwaitingGrading: false,
+    statusLabel: 'Ma esedékes',
+    notificationTitle: morningTitle,
+    notificationBody: morningBody,
+    isCompleted: false
+   });
+  }
+
   setDoc(
    doc(db, 'users', user.uid, 'settings', 'dailyReminders'),
    {
@@ -11857,6 +11928,7 @@ export default function App() {
     enabled: Boolean(notifEnabled),
     untimedReminderTime,
     timedLeadMinutes: leadMins,
+    morningExamReminderTime: MORNING_EXAM_REMINDER_TIME,
     items: scheduledEntries,
     updatedAtMs: Date.now()
    },
@@ -11886,6 +11958,55 @@ export default function App() {
     it.isAwaitingGrading ||
     (!it.isCompleted && it.dateIso && it.dateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
    );
+
+   // 0) Morning 06:00 reminder for any ZH / Vizsga / Joker ZH scheduled strictly for TODAY
+   const morningExamTargetMins = parseTimeHHMMToMinutes(MORNING_EXAM_REMINDER_TIME) ?? (6 * 60);
+   const morningExamsDueToday = todayDueItems.filter(it => {
+    if (!it || it.isCompleted || isItemAwaitingToday(it)) return false;
+    if (it.dateIso && it.dateIso !== currentIso) return false;
+    return (
+     it.kind === 'joker_zh' ||
+     it.kind === 'auto_exam' ||
+     it.badgeLabel === 'Vizsga' ||
+     (it.kind === 'assessment' && it.category === 'ZH')
+    );
+   });
+
+   if (morningExamsDueToday.length > 0 && nowMins >= morningExamTargetMins) {
+    let morningTitle = '';
+    let morningBody = '';
+
+    if (morningExamsDueToday.length === 1) {
+     const single = morningExamsDueToday[0];
+     const isJoker = single.kind === 'joker_zh';
+     const isExam = single.kind === 'auto_exam' || single.badgeLabel === 'Vizsga';
+     morningTitle = isJoker
+      ? `👑 Ma esedékes Joker ZH: ${single.subjectName}`
+      : isExam
+       ? `🎓 Ma esedékes vizsga: ${single.subjectName}`
+       : `📝 Ma esedékes ZH: ${single.subjectName}`;
+     morningBody = `${single.title}${single.time ? ` (${single.time}-kor)` : ''} — ma írod, sok sikert!`;
+    } else {
+     const typeSet = [];
+     if (morningExamsDueToday.some(it => it.kind === 'assessment' && it.category === 'ZH' && it.badgeLabel !== 'Vizsga')) typeSet.push('ZH');
+     if (morningExamsDueToday.some(it => it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga')) typeSet.push('vizsga');
+     if (morningExamsDueToday.some(it => it.kind === 'joker_zh')) typeSet.push('Joker ZH');
+     const typeLabelJoined = typeSet.length > 0 ? typeSet.join(' / ') : 'ZH / vizsga';
+     const summaryParts = morningExamsDueToday
+      .slice(0, 4)
+      .map(it => `${it.subjectName}: ${it.title}${it.time ? ` (${it.time})` : ''}`)
+      .join(' • ');
+     const extraTxt = morningExamsDueToday.length > 4 ? ` (+${morningExamsDueToday.length - 4} további)` : '';
+     morningTitle = `📝 Ma esedékes ${typeLabelJoined} (${morningExamsDueToday.length} db)`;
+     morningBody = `${summaryParts}${extraTxt}`;
+    }
+
+    dispatchSystemNotification({
+     tag: `bge_morning_exam_zh_${currentIso}`,
+     title: morningTitle,
+     body: morningBody
+    });
+   }
 
    // 1) Group untimed items strictly scheduled for TODAY at untimedReminderTime (excluding awaiting items & Joker ZH)
    const untimedDueNow = todayDueItems.filter(it => {
@@ -16908,6 +17029,25 @@ export default function App() {
  {timedLeadMinutes} perccel
  </span>
  </button>
+ </div>
+
+ <div className={`w-full px-4 py-3 rounded-2xl text-xs font-semibold border flex items-center justify-between gap-2 ${
+ darkMode
+ ? 'bg-violet-950/25 border-violet-500/30 text-violet-100'
+ : 'bg-violet-50/80 border-violet-200 text-violet-950'
+ }`}>
+ <span className="flex items-center gap-2.5 min-w-0">
+ <GraduationCap className="w-4 h-4 text-violet-500 shrink-0" />
+ <span className="min-w-0">
+ <span className="block font-bold truncate">Reggeli ZH / Vizsga / Joker ZH értesítő</span>
+ <span className={`block text-[10px] font-medium ${darkMode ? 'text-violet-300/80' : 'text-violet-700/80'}`}>
+ Automatikus reggeli figyelmeztetés, ha aznapra van ütemezve
+ </span>
+ </span>
+ </span>
+ <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-violet-500/20 text-violet-400 border border-violet-500/35 shrink-0">
+ {MORNING_EXAM_REMINDER_TIME}
+ </span>
  </div>
 
  <div className="flex items-center justify-between gap-2 pt-0.5">

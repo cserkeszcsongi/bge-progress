@@ -19515,51 +19515,70 @@ export default function App() {
  </section>
 
  {/* EREDMÉNYRE VÁR ABLAK (korábbi napok pontozatlan tételei) */}
- {awaitingGradingItems.length > 0 && (
  <section className="mb-4 sm:mb-5">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
-   darkMode
-    ? 'bg-slate-900/55 border-orange-500/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-    : 'bg-white/62 border-orange-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+   awaitingGradingItems.length > 0
+    ? darkMode
+     ? 'bg-slate-900/55 border-orange-500/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
+     : 'bg-white/62 border-orange-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+    : `${bgCard} opacity-75`
   }`}>
    <button
     data-no-glass="ghost"
     type="button"
-    onClick={() => setIsAwaitingBoxCollapsed(prev => !prev)}
-    aria-expanded={!isAwaitingBoxCollapsed}
-    className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition cursor-pointer"
+    onClick={() => {
+     if (awaitingGradingItems.length > 0) setIsAwaitingBoxCollapsed(prev => !prev);
+    }}
+    aria-expanded={awaitingGradingItems.length > 0 ? !isAwaitingBoxCollapsed : undefined}
+    className={`w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition ${
+     awaitingGradingItems.length > 0 ? 'cursor-pointer' : 'cursor-default'
+    }`}
    >
     <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-     <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-orange-500/20 text-orange-500 border border-orange-500/35">
+     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      awaitingGradingItems.length > 0
+       ? 'bg-orange-500/20 text-orange-500 border border-orange-500/35'
+       : darkMode
+        ? 'bg-slate-800/80 text-slate-400 border border-white/10'
+        : 'bg-slate-100 text-slate-500 border border-slate-200'
+     }`}>
       <Clock className="w-4 h-4" />
      </div>
      <div className="min-w-0">
       <div className="flex items-center gap-2 flex-wrap">
-       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${textStrong}`}>
+       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${
+        awaitingGradingItems.length > 0 ? textStrong : textMuted
+       }`}>
         Eredményre vár
        </h2>
-       <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
-        darkMode
-         ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
-         : 'bg-orange-100 text-orange-900 border border-orange-300'
-       }`}>
-        {awaitingGradingItems.length} tétel
-       </span>
+       {awaitingGradingItems.length > 0 && (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
+         darkMode
+          ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
+          : 'bg-orange-100 text-orange-900 border border-orange-300'
+        }`}>
+         {awaitingGradingItems.length} tétel
+        </span>
+       )}
       </div>
-      <p className={`text-[11px] mt-0.5 ${textMuted}`}>
-       Korábbi napokra ütemezett számonkérések, amelyeknek még nincs beírva az eredménye
+      <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
+       {awaitingGradingItems.length > 0
+        ? 'Korábbi napokra ütemezett számonkérések, amelyeknek még nincs beírva az eredménye'
+        : 'Jelenleg nincs eredményre váró ZH, vizsga vagy egyéb tétel.'}
       </p>
      </div>
     </div>
 
-    <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 shrink-0">
-     <span className="hidden sm:inline">{isAwaitingBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
-     <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isAwaitingBoxCollapsed ? 'rotate-180' : ''}`} />
-    </span>
+    {awaitingGradingItems.length > 0 && (
+     <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 shrink-0">
+      <span className="hidden sm:inline">{isAwaitingBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
+      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isAwaitingBoxCollapsed ? 'rotate-180' : ''}`} />
+     </span>
+    )}
    </button>
 
-   <AnimatedPresence show={!isAwaitingBoxCollapsed} variant="collapse" duration={220}>
-    {!isAwaitingBoxCollapsed && (
+   <AnimatedPresence show={Boolean(awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed)} variant="collapse" duration={220}>
+    {awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed && (
      <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
       darkMode ? 'border-white/10' : 'border-slate-200/80'
      }`}>
@@ -19680,7 +19699,6 @@ export default function App() {
    </AnimatedPresence>
   </div>
  </section>
- )}
 
  <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>

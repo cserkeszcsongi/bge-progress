@@ -888,6 +888,24 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.13',
+    date: '2026. 12. 08.',
+    time: '17:54',
+    changes: [
+      'Visszaszámlálónként testreszabható értesítések: minden visszaszámlálónál külön ki- és bekapcsolható, hogy küldjön-e értesítést 1 nappal előtte, 1 órával előtte, 15 perccel előtte és 0 perccel (lejáratkor), vagy egyáltalán ne küldjön értesítést'
+    ]
+  },
+  {
+    version: 'v3.14.12',
+    date: '2026. 12. 08.',
+    time: '17:46',
+    changes: [
+      'Bővített visszaszámláló kapacitás: egyszerre legfeljebb 5 visszaszámláló futhat párhuzamosan (a korábbi 3 helyett)',
+      'Opcionális kezdő dátum (és időpont) a visszaszámlálóknál: ha megadod, a haladási sáv a megadott kezdő dátumtól számol vissza; ha üresen hagyod, automatikusan a közzététel időpontjától számol',
+      'Csökkenő sorrend a visszaszámlálóknál: a visszaszámlálók mostantól a lejárati időpontjuk szerint csökkenő sorrendben jelennek meg'
+    ]
+  },
+  {
     version: 'v3.14.11',
     date: '2026. 12. 08.',
     time: '17:26',
@@ -4632,7 +4650,7 @@ export default function App() {
  };
 
 
- const MAX_ACTIVE_COUNTDOWNS = 3;
+ const MAX_ACTIVE_COUNTDOWNS = 5;
  const [countdownsList, setCountdownsList] = useState([]);
  const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
  const [expandedCountdownIds, setExpandedCountdownIds] = useState(() => {
@@ -4650,7 +4668,15 @@ export default function App() {
  const [countdownTitleDraft, setCountdownTitleDraft] = useState('');
  const [countdownDateDraft, setCountdownDateDraft] = useState('');
  const [countdownTimeDraft, setCountdownTimeDraft] = useState('');
+ const [countdownStartDateDraft, setCountdownStartDateDraft] = useState('');
+ const [countdownStartTimeDraft, setCountdownStartTimeDraft] = useState('');
  const [countdownAudienceDraft, setCountdownAudienceDraft] = useState('all');
+ const [countdownNotifyDraft, setCountdownNotifyDraft] = useState({
+  before1d: true,
+  before1h: true,
+  before15m: true,
+  atEvent: true
+ });
  const [isSavingCountdown, setIsSavingCountdown] = useState(false);
  const [acknowledgingCountdownId, setAcknowledgingCountdownId] = useState(null);
 
@@ -11506,7 +11532,7 @@ export default function App() {
      typeof c.targetAtMs === 'number' &&
      !isNaN(c.targetAtMs)
    )
-   .sort((a, b) => Number(a.targetAtMs) - Number(b.targetAtMs))
+   .sort((a, b) => Number(b.targetAtMs) - Number(a.targetAtMs))
    .slice(0, MAX_ACTIVE_COUNTDOWNS);
  }, [countdownsList]);
 
@@ -11530,6 +11556,38 @@ export default function App() {
   }, 1000);
   return () => clearInterval(timerId);
  }, [hasVisibleCountdowns, visibleCountdowns.length]);
+
+ const getCountdownNotifyFlags = (cfg) => {
+  if (!cfg || cfg.notifyEnabled === false) {
+   return { before1d: false, before1h: false, before15m: false, atEvent: false, hasAny: false };
+  }
+  const nm = cfg.notifyMilestones;
+  if (nm && typeof nm === 'object') {
+   const before1d = nm.before1d !== false;
+   const before1h = nm.before1h !== false;
+   const before15m = nm.before15m !== false;
+   const atEvent = nm.atEvent !== false;
+   return {
+    before1d,
+    before1h,
+    before15m,
+    atEvent,
+    hasAny: before1d || before1h || before15m || atEvent
+   };
+  }
+  return { before1d: true, before1h: true, before15m: true, atEvent: true, hasAny: true };
+ };
+
+ const formatCountdownNotifySummary = (cfg) => {
+  const nf = getCountdownNotifyFlags(cfg);
+  if (!nf.hasAny) return 'Nincs értesítés';
+  const parts = [];
+  if (nf.before1d) parts.push('1 nap');
+  if (nf.before1h) parts.push('1 óra');
+  if (nf.before15m) parts.push('15 perc');
+  if (nf.atEvent) parts.push('0 perc');
+  return parts.join(', ');
+ };
 
  const getCountdownDateAndTime = (cfg) => {
   if (!cfg) return { dateIso: '', time: '' };
@@ -11974,6 +12032,9 @@ export default function App() {
    const startedAtMs = Number(cfg.startedAtMs) || targetAtMs;
    if (isNaN(targetAtMs)) return;
 
+   const nf = getCountdownNotifyFlags(cfg);
+   if (!nf.hasAny) return;
+
    const totalDurationMs = Math.max(0, targetAtMs - startedAtMs);
    const cId = cfg.id || String(targetAtMs);
    const title = cfg.title || 'Visszaszámláló';
@@ -11981,7 +12042,7 @@ export default function App() {
    const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
 
    const milestones = [];
-   if (totalDurationMs >= ONE_DAY_MS - 60000) {
+   if (nf.before1d && totalDurationMs >= ONE_DAY_MS - 60000) {
     milestones.push({
      tag: `bge_countdown_1d_${cId}`,
      atMs: targetAtMs - ONE_DAY_MS,
@@ -11990,7 +12051,7 @@ export default function App() {
      notifBody: `Kevesebb mint 24 óra van hátra (${targetLabel}).`
     });
    }
-   if (totalDurationMs >= ONE_HOUR_MS - 60000) {
+   if (nf.before1h && totalDurationMs >= ONE_HOUR_MS - 60000) {
     milestones.push({
      tag: `bge_countdown_1h_${cId}`,
      atMs: targetAtMs - ONE_HOUR_MS,
@@ -11999,7 +12060,7 @@ export default function App() {
      notifBody: `Kevesebb mint 1 óra van hátra (${targetLabel}).`
     });
    }
-   if (totalDurationMs >= FIFTEEN_MIN_MS - 60000) {
+   if (nf.before15m && totalDurationMs >= FIFTEEN_MIN_MS - 60000) {
     milestones.push({
      tag: `bge_countdown_15m_${cId}`,
      atMs: targetAtMs - FIFTEEN_MIN_MS,
@@ -12008,13 +12069,15 @@ export default function App() {
      notifBody: `Mindjárt itt az idő! Lejárat: ${targetLabel}.`
     });
    }
-   milestones.push({
-    tag: `bge_countdown_0m_${cId}`,
-    atMs: targetAtMs,
-    subTitle: 'Visszaszámláló lejárta',
-    notifTitle: `🚨 Elérkezett az idő: ${title}`,
-    notifBody: `A visszaszámláló lejárt (${targetLabel})!`
-   });
+   if (nf.atEvent) {
+    milestones.push({
+     tag: `bge_countdown_0m_${cId}`,
+     atMs: targetAtMs,
+     subTitle: 'Visszaszámláló lejárta',
+     notifTitle: `🚨 Elérkezett az idő: ${title}`,
+     notifBody: `A visszaszámláló lejárt (${targetLabel})!`
+    });
+   }
 
    milestones.forEach((msItem) => {
     const dt = new Date(msItem.atMs);
@@ -12354,6 +12417,9 @@ export default function App() {
     const startedAtMs = Number(cfg.startedAtMs) || targetAtMs;
     if (isNaN(targetAtMs)) return;
 
+    const nf = getCountdownNotifyFlags(cfg);
+    if (!nf.hasAny) return;
+
     const remainingMs = targetAtMs - now;
     const totalDurationMs = Math.max(0, targetAtMs - startedAtMs);
     const cId = cfg.id || String(targetAtMs);
@@ -12376,6 +12442,7 @@ export default function App() {
 
     // 2) Lejárat előtt 1 nappal
     if (
+     nf.before1d &&
      totalDurationMs >= ONE_DAY_MS - 60000 &&
      remainingMs <= ONE_DAY_MS &&
      remainingMs > ONE_HOUR_MS
@@ -12389,6 +12456,7 @@ export default function App() {
 
     // 3) Lejárat előtt 1 órával
     if (
+     nf.before1h &&
      totalDurationMs >= ONE_HOUR_MS - 60000 &&
      remainingMs <= ONE_HOUR_MS &&
      remainingMs > FIFTEEN_MIN_MS
@@ -12402,6 +12470,7 @@ export default function App() {
 
     // 4) Lejárat előtt 15 perccel
     if (
+     nf.before15m &&
      totalDurationMs >= FIFTEEN_MIN_MS - 60000 &&
      remainingMs <= FIFTEEN_MIN_MS &&
      remainingMs > 0
@@ -12414,7 +12483,7 @@ export default function App() {
     }
 
     // 5) Lejáratkor (0 perccel, az esemény idején)
-    if (remainingMs <= 0) {
+    if (nf.atEvent && remainingMs <= 0) {
      dispatchSystemNotification({
       tag: `bge_countdown_0m_${cId}`,
       title: `🚨 Elérkezett az idő: ${title}`,
@@ -12444,7 +12513,15 @@ export default function App() {
   setCountdownTitleDraft('');
   setCountdownDateDraft(iso);
   setCountdownTimeDraft('12:00');
+  setCountdownStartDateDraft('');
+  setCountdownStartTimeDraft('');
   setCountdownAudienceDraft('all');
+  setCountdownNotifyDraft({
+   before1d: true,
+   before1h: true,
+   before15m: true,
+   atEvent: true
+  });
  };
 
  const handleOpenCountdownModal = (targetCountdown = null) => {
@@ -12454,7 +12531,16 @@ export default function App() {
    setCountdownTitleDraft(targetCountdown.title || '');
    setCountdownDateDraft(normalizeDateToIso(targetCountdown.targetDate) || getTodayIsoLocal());
    setCountdownTimeDraft(normalizeTimeHHMM(targetCountdown.targetTime, '12:00'));
+   setCountdownStartDateDraft(targetCountdown.hasCustomStartDate ? (normalizeDateToIso(targetCountdown.startDate) || '') : '');
+   setCountdownStartTimeDraft(targetCountdown.hasCustomStartDate ? (normalizeTimeHHMM(targetCountdown.startTime, '') || '') : '');
    setCountdownAudienceDraft(targetCountdown.targetAudience === 'gazdinfo' ? 'gazdinfo' : 'all');
+   const nf = getCountdownNotifyFlags(targetCountdown);
+   setCountdownNotifyDraft({
+    before1d: nf.before1d,
+    before1h: nf.before1h,
+    before15m: nf.before15m,
+    atEvent: nf.atEvent
+   });
   } else {
    resetCountdownFormDraft();
   }
@@ -12485,10 +12571,42 @@ export default function App() {
    return;
   }
 
+  const startDateIso = normalizeDateToIso(countdownStartDateDraft);
+  const hasCustomStartDate = Boolean(startDateIso);
+  let customStartAtMs = null;
+  let startTimeNorm = '';
+  if (hasCustomStartDate) {
+   startTimeNorm = normalizeTimeHHMM(countdownStartTimeDraft, '00:00');
+   const [sy, sm, sd] = startDateIso.split('-').map(Number);
+   const [shh, smm] = startTimeNorm.split(':').map(Number);
+   customStartAtMs = new Date(sy, sm - 1, sd, shh, smm, 0, 0).getTime();
+   if (isNaN(customStartAtMs)) return;
+   if (customStartAtMs >= targetAtMs) {
+    alert('A kezdő dátumnak és időpontnak korábbinak kell lennie a lejárat időpontjánál!');
+    return;
+   }
+  }
+
   setIsSavingCountdown(true);
   try {
    const audience = countdownAudienceDraft === 'gazdinfo' ? 'gazdinfo' : 'all';
+   const existingItem = editingCountdownId
+    ? activeCountdowns.find((item) => item.id === editingCountdownId) || null
+    : null;
+   const publishedAtMs = existingItem?.publishedAtMs || (!existingItem?.hasCustomStartDate && existingItem?.startedAtMs) || nowMs;
+   const effectiveStartedAtMs = hasCustomStartDate ? customStartAtMs : publishedAtMs;
    const countdownId = editingCountdownId || `countdown_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+   const notifyMilestones = {
+    before1d: Boolean(countdownNotifyDraft?.before1d),
+    before1h: Boolean(countdownNotifyDraft?.before1h),
+    before15m: Boolean(countdownNotifyDraft?.before15m),
+    atEvent: Boolean(countdownNotifyDraft?.atEvent)
+   };
+   const notifyEnabledForCountdown =
+    notifyMilestones.before1d ||
+    notifyMilestones.before1h ||
+    notifyMilestones.before15m ||
+    notifyMilestones.atEvent;
    const newCountdownObj = {
     id: countdownId,
     active: true,
@@ -12497,21 +12615,30 @@ export default function App() {
     targetDate: dateIso,
     targetTime: timeNorm,
     targetAtMs,
-    startedAtMs: nowMs,
+    startDate: hasCustomStartDate ? startDateIso : '',
+    startTime: hasCustomStartDate ? startTimeNorm : '',
+    hasCustomStartDate,
+    publishedAtMs,
+    startedAtMs: effectiveStartedAtMs,
     targetAudience: audience,
+    notifyEnabled: notifyEnabledForCountdown,
+    notifyMilestones,
     milestonesMs: {
-     before1d: targetAtMs - 24 * 60 * 60 * 1000,
-     before1h: targetAtMs - 60 * 60 * 1000,
-     before15m: targetAtMs - 15 * 60 * 1000,
-     atEvent: targetAtMs
+     before1d: notifyMilestones.before1d ? targetAtMs - 24 * 60 * 60 * 1000 : null,
+     before1h: notifyMilestones.before1h ? targetAtMs - 60 * 60 * 1000 : null,
+     before15m: notifyMilestones.before15m ? targetAtMs - 15 * 60 * 1000 : null,
+     atEvent: notifyMilestones.atEvent ? targetAtMs : null
     },
-    createdBy: user?.email || CREATOR_EMAIL,
+    createdBy: existingItem?.createdBy || user?.email || CREATOR_EMAIL,
     updatedAtMs: nowMs
    };
 
-   const updatedItems = editingCountdownId
+   const updatedItems = (editingCountdownId
     ? activeCountdowns.map((item) => (item.id === editingCountdownId ? newCountdownObj : item))
-    : [...activeCountdowns, newCountdownObj].slice(0, MAX_ACTIVE_COUNTDOWNS);
+    : [...activeCountdowns, newCountdownObj]
+   )
+    .sort((a, b) => Number(b.targetAtMs) - Number(a.targetAtMs))
+    .slice(0, MAX_ACTIVE_COUNTDOWNS);
 
    await setDoc(doc(db, 'appConfig', 'countdown'), {
     items: updatedItems,
@@ -12955,6 +13082,11 @@ export default function App() {
            )}
           </div>
           <p className={`text-[11px] sm:text-xs font-semibold mt-0.5 flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+           {cfg.hasCustomStartDate && cfg.startDate && (
+            <span>
+             Kezdés: {cfg.startDate.replace(/-/g, '.')}.{cfg.startTime && cfg.startTime !== '00:00' ? ` ${cfg.startTime}` : ''} •
+            </span>
+           )}
            <span>Lejárat: {targetLabel}</span>
            {isExpired && (
             <span className="text-emerald-500 font-extrabold">• Az esemény elérkezett!</span>
@@ -28254,7 +28386,7 @@ export default function App() {
  })()}
  </AnimatedPresence>
 
- {/* ADMIN VISSZASZÁMLÁLÓ KONFIGURÁCIÓ ABLAK (MAX 3) */}
+ {/* ADMIN VISSZASZÁMLÁLÓ KONFIGURÁCIÓ ABLAK (MAX 5) */}
  <AnimatedPresence show={Boolean(isAdmin && isCountdownModalOpen)} variant="modal" duration={240}>
  {isAdmin && isCountdownModalOpen && (
  <div
@@ -28340,7 +28472,16 @@ export default function App() {
  {cfg.title}
  </p>
  <p className={`text-[11px] mt-0.5 ${textMuted}`}>
+ {cfg.hasCustomStartDate && cfg.startDate ? `Kezdés: ${cfg.startDate.replace(/-/g, '.')}.${cfg.startTime && cfg.startTime !== '00:00' ? ` ${cfg.startTime}` : ''} • ` : ''}
  Lejárat: {formatCountdownTargetHu(cfg)} • <strong>{cfg.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki'}</strong>
+ </p>
+ <p className={`text-[10px] mt-0.5 flex items-center gap-1 font-semibold ${
+  getCountdownNotifyFlags(cfg).hasAny ? textMuted : 'text-rose-400'
+ }`}>
+ {getCountdownNotifyFlags(cfg).hasAny
+  ? <BellRing className="w-3 h-3 text-amber-500 shrink-0" />
+  : <BellOff className="w-3 h-3 shrink-0" />}
+ <span>Értesítések: {formatCountdownNotifySummary(cfg)}</span>
  </p>
  </div>
  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
@@ -28453,6 +28594,55 @@ export default function App() {
  </div>
  </div>
 
+ <div className={`p-3.5 rounded-2xl border space-y-2.5 ${bgSubCard}`}>
+ <div className="flex items-center justify-between gap-2">
+ <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textStrong}`}>
+ Kezdő dátum (opcionális)
+ </span>
+ {(countdownStartDateDraft || countdownStartTimeDraft) && (
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => {
+  setCountdownStartDateDraft('');
+  setCountdownStartTimeDraft('');
+ }}
+ className="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+ >
+ Törlés
+ </button>
+ )}
+ </div>
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label className={`block text-[11px] font-bold mb-1 ${textMuted}`}>
+ Kezdés dátuma
+ </label>
+ <input
+ type="date"
+ value={countdownStartDateDraft}
+ onChange={(e) => setCountdownStartDateDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+ <div>
+ <label className={`block text-[11px] font-bold mb-1 ${textMuted}`}>
+ Kezdés ideje (alap: 00:00)
+ </label>
+ <input
+ type="time"
+ value={countdownStartTimeDraft}
+ disabled={!countdownStartDateDraft}
+ onChange={(e) => setCountdownStartTimeDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none disabled:opacity-50 ${inputStyle}`}
+ />
+ </div>
+ </div>
+ <p className={`text-[11px] leading-relaxed ${textMuted}`}>
+ Ha üresen hagyod, a haladási sáv automatikusan a közzététel időpontjától számol vissza.
+ </p>
+ </div>
+
  <div>
  <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
  Célközönség *
@@ -28489,15 +28679,87 @@ export default function App() {
  </div>
  </div>
 
- <div className={`p-3.5 rounded-2xl border text-[11px] sm:text-xs leading-relaxed space-y-1 ${bgSubCard} ${textMuted}`}>
+ <div className={`p-3.5 rounded-2xl border text-[11px] sm:text-xs leading-relaxed space-y-2.5 ${bgSubCard} ${textMuted}`}>
+ <div className="flex items-center justify-between gap-2 flex-wrap">
  <p className={`font-bold flex items-center gap-1.5 ${textStrong}`}>
- <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" /> Automatikus értesítések
+ {(countdownNotifyDraft.before1d || countdownNotifyDraft.before1h || countdownNotifyDraft.before15m || countdownNotifyDraft.atEvent)
+  ? <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+  : <BellOff className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
+ <span>Értesítések küldése</span>
  </p>
- <p>
- Elindításkor az érintett célközönség értesítést kap, majd a lejárat előtt <strong>1 nappal</strong>, <strong>1 órával</strong>, <strong>15 perccel</strong> és <strong>0 perccel (az esemény idején)</strong> is értesítést küld a rendszer.
- </p>
- <p>
- Egyszerre legfeljebb <strong>{MAX_ACTIVE_COUNTDOWNS} visszaszámláló</strong> futhat, és mindegyik a leokézásodig látható marad.
+ <div className="flex items-center gap-1.5">
+ <button
+  data-no-glass="true"
+  type="button"
+  onClick={() => setCountdownNotifyDraft({ before1d: true, before1h: true, before15m: true, atEvent: true })}
+  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+   (countdownNotifyDraft.before1d && countdownNotifyDraft.before1h && countdownNotifyDraft.before15m && countdownNotifyDraft.atEvent)
+    ? 'bg-amber-400 text-slate-950 border-amber-500'
+    : darkMode
+     ? 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
+     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+  }`}
+ >
+  Mind be
+ </button>
+ <button
+  data-no-glass="true"
+  type="button"
+  onClick={() => setCountdownNotifyDraft({ before1d: false, before1h: false, before15m: false, atEvent: false })}
+  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+   (!countdownNotifyDraft.before1d && !countdownNotifyDraft.before1h && !countdownNotifyDraft.before15m && !countdownNotifyDraft.atEvent)
+    ? 'bg-rose-500 text-white border-rose-500'
+    : darkMode
+     ? 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
+     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+  }`}
+ >
+  Ne küldjön
+ </button>
+ </div>
+ </div>
+
+ <div className="grid grid-cols-2 gap-2">
+ {[
+  { key: 'before1d', label: '1 nappal előtte' },
+  { key: 'before1h', label: '1 órával előtte' },
+  { key: 'before15m', label: '15 perccel előtte' },
+  { key: 'atEvent', label: '0 perccel (lejáratkor)' }
+ ].map((opt) => {
+  const isOn = Boolean(countdownNotifyDraft[opt.key]);
+  return (
+   <button
+    key={opt.key}
+    type="button"
+    onClick={() => setCountdownNotifyDraft((prev) => ({ ...prev, [opt.key]: !prev[opt.key] }))}
+    className={`py-2 px-2.5 rounded-xl text-xs font-extrabold border flex items-center justify-between gap-1.5 transition cursor-pointer ${
+     isOn
+      ? 'bg-amber-400/20 text-amber-500 border-amber-400/70'
+      : darkMode
+       ? 'bg-slate-900/60 text-slate-400 border-white/10 hover:bg-slate-800/80'
+       : 'bg-white/70 text-slate-500 border-slate-200 hover:bg-slate-100'
+    }`}
+   >
+    <span className="truncate">{opt.label}</span>
+    <span className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${
+     isOn
+      ? 'bg-amber-400 text-slate-950'
+      : darkMode
+       ? 'bg-slate-800 text-slate-500 border border-white/10'
+       : 'bg-slate-200 text-slate-400'
+    }`}>
+     {isOn ? <Check className="w-3 h-3" /> : <X className="w-2.5 h-2.5" />}
+    </span>
+   </button>
+  );
+ })}
+ </div>
+
+ <p className="text-[11px] leading-relaxed">
+ {(countdownNotifyDraft.before1d || countdownNotifyDraft.before1h || countdownNotifyDraft.before15m || countdownNotifyDraft.atEvent)
+  ? 'A bekapcsolt időpontokban az érintett célközönség push értesítést kap. Egyszerre legfeljebb '
+  : 'Ehhez a visszaszámlálóhoz egyáltalán nem küld értesítést a rendszer. Egyszerre legfeljebb '}
+ <strong>{MAX_ACTIVE_COUNTDOWNS} visszaszámláló</strong> futhat, és mindegyik a leokézásodig látható marad.
  </p>
  </div>
 

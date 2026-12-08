@@ -888,6 +888,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.7',
+    date: '2026. 12. 08.',
+    time: '10:16',
+    changes: [
+      'Nem mentett módosítások figyelmeztetés tételszerkesztésnél: ha egy tétel (ZH, Pluszpont, Egyéb, Vizsga) pontszámán, dátumán, időpontján vagy megnevezésén módosítottál, és mentés nélkül kattintasz mellé, nyomsz Esc-et, lépsz vissza (mobil vissza gomb) vagy nyomsz Mégse/X gombot, egy felugró ablak figyelmeztet',
+      'A figyelmeztető ablakból egy kattintással választhatsz a „Módosítások mentése”, „Vissza” vagy „Elvetés és kilépés” opciók közül, így nem vesznek el véletlenül a beírt adatok'
+    ]
+  },
+  {
     version: 'v3.14.6',
     date: '2026. 12. 08.',
     time: '07:05',
@@ -5103,6 +5112,8 @@ export default function App() {
  const [jokerModalStep, setJokerModalStep] = useState('select'); // 'select' | 'score'
 
  const [itemModal, setItemModal] = useState(null);
+ const [isItemUnsavedWarningOpen, setIsItemUnsavedWarningOpen] = useState(false);
+ const itemModalInitialRef = useRef(null);
  const [bucketModal, setBucketModal] = useState(null);
 
  const [isNewVersionAvailable, setIsNewVersionAvailable] = useState(false);
@@ -9864,7 +9875,8 @@ export default function App() {
  return;
  }
  if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
- if (itemModal) { setItemModal(null); return; }
+ if (isItemUnsavedWarningOpen) { setIsItemUnsavedWarningOpen(false); return; }
+ if (itemModal) { requestCloseItemModal(); return; }
  if (bucketModal) { setBucketModal(null); return; }
  if (isSubjectModalOpen) {
  setIsSubjectModalOpen(false);
@@ -10058,7 +10070,20 @@ export default function App() {
 
    if (excelImportTargetSemCode && !isParsingExcel) { setExcelImportTargetSemCode(null); return; }
    if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
-   if (itemModal) { setItemModal(null); return; }
+   if (isItemUnsavedWarningOpen) {
+    setIsItemUnsavedWarningOpen(false);
+    window.history.pushState({ bgeNavDepth: Math.max(1, historyDepthRef.current + 1) }, '');
+    return;
+   }
+   if (itemModal) {
+    if (hasUnsavedItemModalChanges()) {
+     setIsItemUnsavedWarningOpen(true);
+     window.history.pushState({ bgeNavDepth: Math.max(1, historyDepthRef.current + 1) }, '');
+     return;
+    }
+    closeItemModalForce();
+    return;
+   }
    if (bucketModal) { setBucketModal(null); return; }
    if (isSubjectModalOpen) {
     if (!editingSubject?.id) {
@@ -10185,10 +10210,54 @@ export default function App() {
  }
  };
 
+ const normalizeItemModalSnapshot = (m) => {
+ if (!m) return null;
+ const norm = (v) => (v === null || v === undefined ? '' : String(v).trim());
+ return {
+ title: norm(m.title),
+ date: norm(m.date),
+ time: norm(m.time),
+ achieved: norm(m.achieved),
+ max: norm(m.max),
+ bonusPoints: norm(m.bonusPoints)
+ };
+ };
+
+ const hasUnsavedItemModalChanges = () => {
+ if (!itemModal || !itemModalInitialRef.current) return false;
+ const cur = normalizeItemModalSnapshot(itemModal);
+ const init = itemModalInitialRef.current;
+ return (
+ cur.title !== init.title ||
+ cur.date !== init.date ||
+ cur.time !== init.time ||
+ cur.achieved !== init.achieved ||
+ cur.max !== init.max ||
+ cur.bonusPoints !== init.bonusPoints
+ );
+ };
+
+ const closeItemModalForce = () => {
+ setIsItemUnsavedWarningOpen(false);
+ itemModalInitialRef.current = null;
+ setItemModal(null);
+ };
+
+ const requestCloseItemModal = () => {
+ if (hasUnsavedItemModalChanges()) {
+ setIsItemUnsavedWarningOpen(true);
+ return false;
+ }
+ closeItemModalForce();
+ return true;
+ };
+
  const openItemEditorModal = (modalState) => {
  if (!itemModal) {
  captureScrollBeforeOverlay(modalState?.id || null);
  }
+ itemModalInitialRef.current = normalizeItemModalSnapshot(modalState);
+ setIsItemUnsavedWarningOpen(false);
  setItemModal(modalState);
  };
 
@@ -10312,7 +10381,7 @@ export default function App() {
  }
  await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), updatePayload);
  }
- setItemModal(null);
+ closeItemModalForce();
  return;
  }
 
@@ -10340,7 +10409,7 @@ export default function App() {
  ...prev,
  [itemModal.id]: parsedAchieved === null ? undefined : parsedAchieved
  }));
- setItemModal(null);
+ closeItemModalForce();
  return;
  }
 
@@ -10409,7 +10478,7 @@ export default function App() {
  if (isCompletingPendingJokerHere) {
  persistJokerPendingForSemester(subjSem, null);
  }
- setItemModal(null);
+ closeItemModalForce();
  };
 
  const handleDeleteAssessment = async (itemId, closeItemModal = false) => {
@@ -10432,7 +10501,7 @@ export default function App() {
  persistJokerPendingForSemester(subjSem, null);
  }
  if (closeItemModal) {
- setItemModal(null);
+ closeItemModalForce();
  showToast('Tétel törölve.');
  }
  };
@@ -24405,8 +24474,8 @@ export default function App() {
  <AnimatedPresence show={Boolean(itemModal)} variant="modal" duration={240}>
  {itemModal && (
  <div
- data-top-modal="true"
- onClick={() => setItemModal(null)}
+ data-top-modal={!isItemUnsavedWarningOpen ? 'true' : undefined}
+ onClick={() => requestCloseItemModal()}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -24421,7 +24490,7 @@ export default function App() {
  ? 'Vizsgapontszám rögzítése (Max: 100 p)'
  : `${itemModal.id ? 'Tétel szerkesztése' : 'Új tétel'} (${itemModal.category === 'Egyeb' ? 'Egyéb gyűjtő' : itemModal.category})`}
  </h2>
- <button data-no-glass="true" onClick={() => setItemModal(null)} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>
+ <button data-no-glass="true" type="button" onClick={() => requestCloseItemModal()} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>
  </div>
  <form noValidate onSubmit={handleSaveItemModal} className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
  {!itemModal.isAutoExam && activeSubject?.courseKind !== 'exam' && (
@@ -24542,7 +24611,7 @@ export default function App() {
  )}
 
  <div className="flex justify-end gap-2 pt-2">
- <button data-no-glass="true" type="button" onClick={() => setItemModal(null)} className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}>Mégse</button>
+ <button data-no-glass="true" type="button" onClick={() => requestCloseItemModal()} className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}>Mégse</button>
  <button type="submit" className="px-4 py-2 text-sm font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg cursor-pointer">Mentés</button>
  </div>
 
@@ -24599,6 +24668,77 @@ export default function App() {
  </div>
  )}
  </form>
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
+ {/* NEM MENTETT MÓDOSÍTÁSOK FIGYELMEZTETŐ ABLAK (TÉTELSZERKESZTÉS) */}
+ <AnimatedPresence show={Boolean(itemModal && isItemUnsavedWarningOpen)} variant="modal" duration={200}>
+ {itemModal && isItemUnsavedWarningOpen && (
+ <div
+ data-top-modal="true"
+ onClick={() => setIsItemUnsavedWarningOpen(false)}
+ className={`fixed inset-0 ${modalBackdrop} z-[70] flex items-center justify-center p-4 sm:p-6 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl ${modalCard}`}
+ >
+ <div className={`px-5 py-4 flex items-center gap-3 ${modalHeader}`}>
+ <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+ <AlertTriangle className="w-5 h-5" />
+ </div>
+ <div className="min-w-0">
+ <h3 className="font-extrabold text-sm sm:text-base leading-tight">
+ Nem mentett módosítások
+ </h3>
+ <p className={`text-[11px] font-medium ${textMuted}`}>
+ A tétel adatai megváltoztak
+ </p>
+ </div>
+ </div>
+
+ <div className="p-5 space-y-4">
+ <p className={`text-xs sm:text-sm leading-relaxed ${textStrong}`}>
+ A tétel szerkesztése közben olyan módosításokat végeztél, amelyeket még nem mentettél el. Mit szeretnél tenni?
+ </p>
+
+ <div className="flex flex-col gap-2 pt-1">
+ <button
+ type="button"
+ onClick={() => handleSaveItemModal()}
+ className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-md inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+ >
+ <Check className="w-4 h-4" />
+ <span>Módosítások mentése</span>
+ </button>
+ <div className="grid grid-cols-2 gap-2">
+ <button
+ type="button"
+ onClick={() => setIsItemUnsavedWarningOpen(false)}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-white/12'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+ }`}
+ >
+ Vissza
+ </button>
+ <button
+ type="button"
+ onClick={() => closeItemModalForce()}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+ darkMode
+ ? 'bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border-rose-500/40'
+ : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+ }`}
+ >
+ Elvetés és kilépés
+ </button>
+ </div>
+ </div>
+ </div>
  </div>
  </div>
  )}

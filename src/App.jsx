@@ -28689,12 +28689,11 @@ export default function App() {
  </p>
  <div className="flex items-center gap-1.5">
  <button
-  data-no-glass="true"
   type="button"
   onClick={() => setCountdownNotifyDraft({ before1d: true, before1h: true, before15m: true, atEvent: true })}
-  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+  className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
    (countdownNotifyDraft.before1d && countdownNotifyDraft.before1h && countdownNotifyDraft.before15m && countdownNotifyDraft.atEvent)
-    ? 'bg-amber-400 text-slate-950 border-amber-500'
+    ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs'
     : darkMode
      ? 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -28703,12 +28702,11 @@ export default function App() {
   Mind be
  </button>
  <button
-  data-no-glass="true"
   type="button"
   onClick={() => setCountdownNotifyDraft({ before1d: false, before1h: false, before15m: false, atEvent: false })}
-  className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+  className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
    (!countdownNotifyDraft.before1d && !countdownNotifyDraft.before1h && !countdownNotifyDraft.before15m && !countdownNotifyDraft.atEvent)
-    ? 'bg-rose-500 text-white border-rose-500'
+    ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
     : darkMode
      ? 'bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700'
      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'

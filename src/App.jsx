@@ -19571,7 +19571,8 @@ export default function App() {
         : (item.kind === 'assessment' && item.category === 'ZH') ? 'zh'
         : (item.kind === 'assessment' && item.category === 'Pluszpont') ? 'bonus'
         : 'other';
-       const toneClasses = getCalendarBadgeClasses(calendarMetaKey);
+       const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
+       const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
        const draftKey = item.key;
        const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
        const inputVal = hasDraft

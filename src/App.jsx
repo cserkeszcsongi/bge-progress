@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.14',
+    date: '2026. 12. 08.',
+    time: '19:33',
+    changes: [
+      'Opcionális lejárati időpont a visszaszámlálóknál: a lejárat ideje (ó:p) mostantól nem kötelező — ha üresen hagyod, az alkalmazás egész napos eseményként kezeli a visszaszámlálót a banneren, a Ma esedékes ablakban, a Naptárban és a külső naptár (.ics / Google Naptár) exportban is'
+    ]
+  },
+  {
     version: 'v3.14.13',
     date: '2026. 12. 08.',
     time: '17:54',
@@ -11590,19 +11598,20 @@ export default function App() {
  };
 
  const getCountdownDateAndTime = (cfg) => {
-  if (!cfg) return { dateIso: '', time: '' };
+  if (!cfg) return { dateIso: '', time: '', isAllDay: false };
   let dateIso = normalizeDateToIso(cfg.targetDate);
-  let time = normalizeTimeHHMM(cfg.targetTime, '');
-  if ((!dateIso || !time) && typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
+  const explicitAllDay = Boolean(cfg.isAllDay === true || cfg.targetTime === '');
+  let time = explicitAllDay ? '' : normalizeTimeHHMM(cfg.targetTime, '');
+  if ((!dateIso || (!explicitAllDay && !time)) && typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
    const d = new Date(cfg.targetAtMs);
    if (!dateIso) {
     dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
    }
-   if (!time) {
+   if (!explicitAllDay && !time) {
     time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
    }
   }
-  return { dateIso, time };
+  return { dateIso, time, isAllDay: explicitAllDay || !time };
  };
 
  const todayDueItems = useMemo(() => {
@@ -11908,7 +11917,7 @@ export default function App() {
   }
 
   (visibleCountdowns || []).forEach((cfg) => {
-   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+   const { dateIso: cDateIso, time: cTime, isAllDay: cAllDay } = getCountdownDateAndTime(cfg);
    if (!cDateIso || cDateIso !== todayIso) return;
    orderedItems.unshift({
     key: `countdown_${cfg.id || cfg.targetAtMs}`,
@@ -11920,6 +11929,7 @@ export default function App() {
     dateIso: cDateIso,
     isAwaitingGrading: false,
     time: cTime,
+    isAllDay: cAllDay,
     targetAtMs: cfg.targetAtMs,
     countdownId: cfg.id,
     badgeLabel: 'Visszaszámláló',
@@ -12358,9 +12368,12 @@ export default function App() {
  const formatCountdownTargetHu = (cfg) => {
   if (!cfg) return '';
   const dateIso = normalizeDateToIso(cfg.targetDate);
-  const timeStr = normalizeTimeHHMM(cfg.targetTime, '');
+  const isAllDay = Boolean(cfg.isAllDay === true || cfg.targetTime === '');
+  const timeStr = isAllDay ? '' : normalizeTimeHHMM(cfg.targetTime, '');
   if (dateIso) {
-   return `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
+   return isAllDay
+    ? `${dateIso.replace(/-/g, '.')}. (egész napos)`
+    : `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
   }
   if (typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
    const d = new Date(cfg.targetAtMs);
@@ -12512,7 +12525,7 @@ export default function App() {
   setEditingCountdownId(null);
   setCountdownTitleDraft('');
   setCountdownDateDraft(iso);
-  setCountdownTimeDraft('12:00');
+  setCountdownTimeDraft('');
   setCountdownStartDateDraft('');
   setCountdownStartTimeDraft('');
   setCountdownAudienceDraft('all');
@@ -12530,7 +12543,8 @@ export default function App() {
    setEditingCountdownId(targetCountdown.id);
    setCountdownTitleDraft(targetCountdown.title || '');
    setCountdownDateDraft(normalizeDateToIso(targetCountdown.targetDate) || getTodayIsoLocal());
-   setCountdownTimeDraft(normalizeTimeHHMM(targetCountdown.targetTime, '12:00'));
+   const isEditAllDay = Boolean(targetCountdown.isAllDay === true || targetCountdown.targetTime === '');
+   setCountdownTimeDraft(isEditAllDay ? '' : normalizeTimeHHMM(targetCountdown.targetTime, ''));
    setCountdownStartDateDraft(targetCountdown.hasCustomStartDate ? (normalizeDateToIso(targetCountdown.startDate) || '') : '');
    setCountdownStartTimeDraft(targetCountdown.hasCustomStartDate ? (normalizeTimeHHMM(targetCountdown.startTime, '') || '') : '');
    setCountdownAudienceDraft(targetCountdown.targetAudience === 'gazdinfo' ? 'gazdinfo' : 'all');
@@ -12553,7 +12567,8 @@ export default function App() {
   const trimmedTitle = countdownTitleDraft.trim();
   const dateIso = normalizeDateToIso(countdownDateDraft);
   const timeNorm = normalizeTimeHHMM(countdownTimeDraft, '');
-  if (!trimmedTitle || !dateIso || !timeNorm) return;
+  const isAllDay = !timeNorm;
+  if (!trimmedTitle || !dateIso) return;
 
   if (!editingCountdownId && activeCountdowns.length >= MAX_ACTIVE_COUNTDOWNS) {
    alert(`Egyszerre legfeljebb ${MAX_ACTIVE_COUNTDOWNS} visszaszámláló futhat. Előbb állíts le vagy okézz le egy meglévőt!`);
@@ -12561,12 +12576,17 @@ export default function App() {
   }
 
   const [y, m, d] = dateIso.split('-').map(Number);
-  const [hh, mm] = timeNorm.split(':').map(Number);
+  const [hh, mm] = isAllDay ? [0, 0] : timeNorm.split(':').map(Number);
   const targetAtMs = new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
   if (isNaN(targetAtMs)) return;
 
   const nowMs = Date.now();
-  if (targetAtMs <= nowMs) {
+  if (isAllDay) {
+   if (dateIso < getTodayIsoLocal()) {
+    alert('Kérlek, mai vagy jövőbeli dátumot adj meg az egész napos visszaszámlálóhoz!');
+    return;
+   }
+  } else if (targetAtMs <= nowMs) {
    alert('Kérlek, jövőbeli dátumot és időpontot adj meg a visszaszámláló lejáratához!');
    return;
   }
@@ -12613,7 +12633,8 @@ export default function App() {
     acknowledgedByAdmin: false,
     title: trimmedTitle,
     targetDate: dateIso,
-    targetTime: timeNorm,
+    targetTime: isAllDay ? '' : timeNorm,
+    isAllDay,
     targetAtMs,
     startDate: hasCustomStartDate ? startDateIso : '',
     startTime: hasCustomStartDate ? startTimeNorm : '',
@@ -13463,7 +13484,7 @@ export default function App() {
   });
 
   (visibleCountdowns || []).forEach((cfg) => {
-   const { dateIso: cDateIso, time: cTime } = getCountdownDateAndTime(cfg);
+   const { dateIso: cDateIso, time: cTime, isAllDay: cAllDay } = getCountdownDateAndTime(cfg);
    if (!cDateIso || !dayByIso.has(cDateIso)) return;
    dayByIso.get(cDateIso).events.push({
     id: `cal_countdown_${cfg.id || cfg.targetAtMs}`,
@@ -13473,7 +13494,7 @@ export default function App() {
     subjectName: cfg.title || 'Visszaszámláló',
     title: (cfg.targetAudience === 'gazdinfo') ? 'Csak Gazdaságinformatikusoknak' : 'Minden hallgatónak',
     time: cTime,
-    scoreText: '',
+    scoreText: cAllDay ? 'Egész napos' : '',
     isCompleted: false,
     targetTab: 'countdown',
     targetSubTab: null,
@@ -19423,9 +19444,13 @@ export default function App() {
             </p>
             <p className={`text-[11px] truncate flex items-center gap-1.5 ${textMuted}`}>
              <span>{item.title}</span>
-             {item.time && (
+             {item.time ? (
               <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
                • <Clock className="w-3 h-3 shrink-0" /> {item.time}
+              </span>
+             ) : (
+              <span className="inline-flex items-center gap-0.5 font-bold text-cyan-500">
+               • Egész napos
               </span>
              )}
             </p>
@@ -19437,7 +19462,7 @@ export default function App() {
             ? darkMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
             : darkMode ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40' : 'bg-cyan-100 text-cyan-900 border-cyan-300'
           }`}>
-           {isExpired ? 'Elérkezett' : 'Ma esedékes'}
+           {item.isAllDay ? 'Egész napos' : isExpired ? 'Elérkezett' : 'Ma esedékes'}
           </span>
          </div>
         );
@@ -28581,16 +28606,30 @@ export default function App() {
  />
  </div>
  <div>
- <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
- Lejárat ideje *
+ <div className="flex items-center justify-between gap-2 mb-1.5">
+ <label className={`block text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
+ Lejárat ideje (opcionális)
  </label>
+ {countdownTimeDraft && (
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => setCountdownTimeDraft('')}
+ className="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+ >
+ Törlés
+ </button>
+ )}
+ </div>
  <input
  type="time"
- required
  value={countdownTimeDraft}
  onChange={(e) => setCountdownTimeDraft(e.target.value)}
  className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
  />
+ <p className={`text-[10px] mt-1 ${textMuted}`}>
+ Üresen hagyva egész napos eseményként kezeli az app.
+ </p>
  </div>
  </div>
 
@@ -28773,7 +28812,7 @@ export default function App() {
  </button>
  <button
  type="submit"
- disabled={isSavingCountdown || !countdownTitleDraft.trim() || !countdownDateDraft || !countdownTimeDraft}
+ disabled={isSavingCountdown || !countdownTitleDraft.trim() || !countdownDateDraft}
  className="px-5 py-2.5 text-sm font-extrabold bg-amber-400 hover:bg-amber-300 disabled:opacity-45 text-slate-950 rounded-xl shadow-md flex items-center gap-1.5 transition cursor-pointer"
  >
  <Clock className="w-4 h-4" />

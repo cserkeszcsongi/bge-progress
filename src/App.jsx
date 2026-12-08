@@ -888,6 +888,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.8',
+    date: '2026. 12. 08.',
+    time: '10:25',
+    changes: [
+      'Nem mentett módosítások figyelmeztetés a JOKER ZH ablakban is: ha a Joker ZH dátumán, időpontján vagy pontszámán módosítottál és mentés nélkül kattintasz mellé, nyomsz Esc-et, lépsz vissza (mobil vissza gomb) vagy nyomsz Mégse/X gombot, felugró ablak figyelmeztet',
+      'A figyelmeztető ablakból egy kattintással elmentheted a módosításokat (időpontot vagy pontszámot), visszaléphetsz szerkeszteni, vagy elvetheted a változtatásokat'
+    ]
+  },
+  {
     version: 'v3.14.7',
     date: '2026. 12. 08.',
     time: '10:16',
@@ -5095,6 +5104,8 @@ export default function App() {
  const [isDeletingSemester, setIsDeletingSemester] = useState(false);
 
  const [isJokerModalOpen, setIsJokerModalOpen] = useState(false);
+ const [isJokerUnsavedWarningOpen, setIsJokerUnsavedWarningOpen] = useState(false);
+ const jokerModalInitialRef = useRef(null);
  const [jokerSubjectId, setJokerSubjectId] = useState('');
  const [jokerAssessmentId, setJokerAssessmentId] = useState('');
  const [jokerDate, setJokerDate] = useState('');
@@ -9409,24 +9420,64 @@ export default function App() {
  });
  };
 
+ const normalizeJokerSnapshot = ({ date, time, score }) => {
+ const norm = (v) => (v === null || v === undefined ? '' : String(v).trim());
+ return {
+ date: norm(date),
+ time: norm(time),
+ score: norm(score)
+ };
+ };
+
+ const hasUnsavedJokerChanges = () => {
+ if (!isJokerModalOpen || !jokerModalInitialRef.current) return false;
+ const cur = normalizeJokerSnapshot({ date: jokerDate, time: jokerTime, score: jokerNewScore });
+ const init = jokerModalInitialRef.current;
+ return cur.date !== init.date || cur.time !== init.time || cur.score !== init.score;
+ };
+
+ const closeJokerModalForce = () => {
+ setIsJokerUnsavedWarningOpen(false);
+ jokerModalInitialRef.current = null;
+ setIsJokerModalOpen(false);
+ };
+
+ const requestCloseJokerModal = () => {
+ if (isSavingJoker) return false;
+ if (hasUnsavedJokerChanges()) {
+ setIsJokerUnsavedWarningOpen(true);
+ return false;
+ }
+ closeJokerModalForce();
+ return true;
+ };
+
  const handleOpenJokerModal = () => {
+ let initDate = '';
+ let initTime = '';
+ let initScore = '';
+
  if (pendingJokerInfo) {
+ initDate = pendingJokerInfo.date || '';
+ initTime = pendingJokerInfo.time || '';
+ initScore = '';
  setJokerSubjectId(pendingJokerInfo.subject.id);
  setJokerAssessmentId(pendingJokerInfo.assessment.id);
- setJokerDate(pendingJokerInfo.date || '');
- setJokerTime(pendingJokerInfo.time || '');
- setJokerNewScore('');
+ setJokerDate(initDate);
+ setJokerTime(initTime);
+ setJokerNewScore(initScore);
  setJokerModalStep('score');
  } else if (activeJokerInfo) {
+ initDate = activeJokerInfo.assessment.jokerDate || '';
+ initTime = activeJokerInfo.assessment.jokerTime || '';
+ initScore = activeJokerInfo.assessment.achieved !== null && activeJokerInfo.assessment.achieved !== undefined
+ ? String(activeJokerInfo.assessment.achieved)
+ : '';
  setJokerSubjectId(activeJokerInfo.subject.id);
  setJokerAssessmentId(activeJokerInfo.assessment.id);
- setJokerDate(activeJokerInfo.assessment.jokerDate || '');
- setJokerTime(activeJokerInfo.assessment.jokerTime || '');
- setJokerNewScore(
- activeJokerInfo.assessment.achieved !== null && activeJokerInfo.assessment.achieved !== undefined
- ? String(activeJokerInfo.assessment.achieved)
- : ''
- );
+ setJokerDate(initDate);
+ setJokerTime(initTime);
+ setJokerNewScore(initScore);
  setJokerModalStep('select');
  } else {
  const firstSubjWithZh = semesterSubjects.find(s =>
@@ -9441,6 +9492,8 @@ export default function App() {
  setJokerNewScore('');
  setJokerModalStep('select');
  }
+ jokerModalInitialRef.current = normalizeJokerSnapshot({ date: initDate, time: initTime, score: initScore });
+ setIsJokerUnsavedWarningOpen(false);
  setIsJokerModalOpen(true);
  };
 
@@ -9476,6 +9529,8 @@ export default function App() {
  setJokerDate(normDate);
  setJokerTime(normTime);
  setJokerNewScore('');
+ jokerModalInitialRef.current = normalizeJokerSnapshot({ date: normDate, time: normTime, score: '' });
+ setIsJokerUnsavedWarningOpen(false);
  setJokerModalStep('score');
  showToast(
  normDate
@@ -9514,6 +9569,11 @@ export default function App() {
 
  setJokerDate(normDate);
  setJokerTime(normTime);
+ jokerModalInitialRef.current = normalizeJokerSnapshot({
+ date: normDate,
+ time: normTime,
+ score: jokerModalInitialRef.current?.score ?? ''
+ });
  showToast(
  normDate
  ? `Joker ZH időpont mentve: ${normDate}${normTime ? ` • ${normTime}` : ''}`
@@ -9539,6 +9599,8 @@ export default function App() {
  setJokerDate('');
  setJokerTime('');
  setJokerNewScore('');
+ jokerModalInitialRef.current = normalizeJokerSnapshot({ date: '', time: '', score: '' });
+ setIsJokerUnsavedWarningOpen(false);
  setJokerModalStep('select');
  showToast('Joker ZH kijelölés törölve.');
  };
@@ -9619,7 +9681,7 @@ export default function App() {
  return copy;
  });
 
- setIsJokerModalOpen(false);
+ closeJokerModalForce();
  setJokerModalStep('select');
  showToast(`Joker ZH rögzítve: ${targetSubj.name} — ${targetZh.title} (${formatHu(parsedNew)} p)`);
  } catch (err) {
@@ -9649,7 +9711,7 @@ export default function App() {
  delete copy[assessmentId];
  return copy;
  });
- setIsJokerModalOpen(false);
+ closeJokerModalForce();
  showToast('Joker ZH visszavonva, az eredeti pontszám visszaállítva.');
  } catch (err) {
  alert('Hiba a Joker ZH visszavonásakor: ' + err.message);
@@ -9885,7 +9947,8 @@ export default function App() {
  setSubjectModalMode('choice');
  return;
  }
- if (isJokerModalOpen && !isSavingJoker) { setIsJokerModalOpen(false); return; }
+ if (isJokerUnsavedWarningOpen) { setIsJokerUnsavedWarningOpen(false); return; }
+ if (isJokerModalOpen && !isSavingJoker) { requestCloseJokerModal(); return; }
  if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
  if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
@@ -10115,12 +10178,22 @@ export default function App() {
     setIsTimetableImportModalOpen(false);
     return;
    }
+   if (isJokerUnsavedWarningOpen) {
+    setIsJokerUnsavedWarningOpen(false);
+    window.history.pushState({ bgeNavDepth: Math.max(1, historyDepthRef.current + 1) }, '');
+    return;
+   }
    if (isJokerModalOpen && !isSavingJoker) {
     if (jokerModalStep === 'score' && !pendingJokerInfo) {
      setJokerModalStep('select');
      return;
     }
-    setIsJokerModalOpen(false);
+    if (hasUnsavedJokerChanges()) {
+     setIsJokerUnsavedWarningOpen(true);
+     window.history.pushState({ bgeNavDepth: Math.max(1, historyDepthRef.current + 1) }, '');
+     return;
+    }
+    closeJokerModalForce();
     return;
    }
    if (isPastSemestersWizardOpen && !isSavingPastSemesters) {
@@ -23825,8 +23898,8 @@ export default function App() {
  <AnimatedPresence show={Boolean(isJokerModalOpen)} variant="modal" duration={240}>
  {isJokerModalOpen && (
  <div
- data-top-modal="true"
- onClick={() => !isSavingJoker && setIsJokerModalOpen(false)}
+ data-top-modal={!isJokerUnsavedWarningOpen ? 'true' : undefined}
+ onClick={() => requestCloseJokerModal()}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -23851,7 +23924,7 @@ export default function App() {
   data-no-glass="true"
  type="button"
  disabled={isSavingJoker}
- onClick={() => setIsJokerModalOpen(false)}
+ onClick={() => requestCloseJokerModal()}
  className="bg-transparent text-violet-100 hover:text-white p-1.5 cursor-pointer disabled:opacity-50"
  >
  <X className="w-5 h-5" />
@@ -24010,7 +24083,7 @@ export default function App() {
  data-no-glass="true"
  type="button"
  disabled={isSavingJoker}
- onClick={() => setIsJokerModalOpen(false)}
+ onClick={() => requestCloseJokerModal()}
  className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
  Mégse
@@ -24318,7 +24391,7 @@ export default function App() {
  data-no-glass="true"
  type="button"
  disabled={isSavingJoker}
- onClick={() => setIsJokerModalOpen(false)}
+ onClick={() => requestCloseJokerModal()}
  className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
  Mégse
@@ -24334,6 +24407,90 @@ export default function App() {
  </div>
  </form>
  )}
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
+ {/* NEM MENTETT MÓDOSÍTÁSOK FIGYELMEZTETŐ ABLAK (JOKER ZH) */}
+ <AnimatedPresence show={Boolean(isJokerModalOpen && isJokerUnsavedWarningOpen)} variant="modal" duration={200}>
+ {isJokerModalOpen && isJokerUnsavedWarningOpen && (
+ <div
+ data-top-modal="true"
+ onClick={() => setIsJokerUnsavedWarningOpen(false)}
+ className={`fixed inset-0 ${modalBackdrop} z-[70] flex items-center justify-center p-4 sm:p-6 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl ${modalCard}`}
+ >
+ <div className={`px-5 py-4 flex items-center gap-3 ${modalHeader}`}>
+ <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+ <AlertTriangle className="w-5 h-5" />
+ </div>
+ <div className="min-w-0">
+ <h3 className="font-extrabold text-sm sm:text-base leading-tight">
+ Nem mentett módosítások
+ </h3>
+ <p className={`text-[11px] font-medium ${textMuted}`}>
+ A Joker ZH adatai (időpont / pontszám) megváltoztak
+ </p>
+ </div>
+ </div>
+
+ <div className="p-5 space-y-4">
+ <p className={`text-xs sm:text-sm leading-relaxed ${textStrong}`}>
+ A Joker ZH szerkesztése közben olyan módosításokat végeztél, amelyeket még nem mentettél el. Mit szeretnél tenni?
+ </p>
+
+ <div className="flex flex-col gap-2 pt-1">
+ <button
+ type="button"
+ disabled={isSavingJoker}
+ onClick={async () => {
+ if (jokerModalStep === 'score') {
+ if (jokerNewScore !== '') {
+ await handleSaveJokerZh();
+ } else {
+ await handleUpdatePendingJokerSchedule();
+ closeJokerModalForce();
+ }
+ } else {
+ await handleSelectJokerTarget();
+ closeJokerModalForce();
+ }
+ }}
+ className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white shadow-md inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+ >
+ <Check className="w-4 h-4" />
+ <span>Módosítások mentése</span>
+ </button>
+ <div className="grid grid-cols-2 gap-2">
+ <button
+ type="button"
+ onClick={() => setIsJokerUnsavedWarningOpen(false)}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-white/12'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+ }`}
+ >
+ Vissza
+ </button>
+ <button
+ type="button"
+ onClick={() => closeJokerModalForce()}
+ className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+ darkMode
+ ? 'bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border-rose-500/40'
+ : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+ }`}
+ >
+ Elvetés és kilépés
+ </button>
+ </div>
+ </div>
+ </div>
  </div>
  </div>
  )}

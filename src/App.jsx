@@ -14,7 +14,7 @@ import {
  Menu, Palette, ChevronDown, SlidersHorizontal, RefreshCw, Lightbulb, CheckCircle2,
  LayoutList, ArrowUpDown, GripVertical, ArrowUp, ArrowDown, Calculator,
  BarChart3, Users, FastForward, FileSpreadsheet, HelpCircle, Upload,
- Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays
+ Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays, Info
 } from 'lucide-react';
 import { getMessaging, getToken, onMessage, isSupported as isMessagingSupported } from 'firebase/messaging';
 import { auth, googleProvider, db } from './firebase';
@@ -887,6 +887,15 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.14.9',
+    date: '2026. 12. 08.',
+    time: '12:11',
+    changes: [
+      'Új magyarázó információs (i) gomb a főoldalon a nagy tanéves súlyozott átlag mellett: koppintásra elmagyarázza a tanév végi átsorolás (önköltséges / államilag támogatott) alapját',
+      'Új magyarázó információs (i) gomb a féléves dashboardon a Kreditindex (KKI) kártyánál: koppintásra megjeleníti, hogy a korrigált kreditindexet minden félévben az ösztöndíjhoz nézik'
+    ]
+  },
   {
     version: 'v3.14.8',
     date: '2026. 12. 08.',
@@ -4441,6 +4450,7 @@ export default function App() {
  return !isNaN(saved) && saved >= 1 && saved <= 5 ? saved : DEFAULT_RECLASSIFICATION_AVG_THRESHOLD;
  });
  const [isThresholdModalOpen, setIsThresholdModalOpen] = useState(false);
+ const [infoTooltipModal, setInfoTooltipModal] = useState(null);
  const [thresholdInputText, setThresholdInputText] = useState(() => formatHu(DEFAULT_RECLASSIFICATION_AVG_THRESHOLD, 2));
 
  const [degreeMandatoryCredits, setDegreeMandatoryCredits] = useState(() => {
@@ -9912,7 +9922,7 @@ export default function App() {
  );
 
  useEffect(() => {
- if (!isAnyModalOpen && !(activeView === 'menu' && isEditingNickname) && !(activeView === 'subject' && activeSubject)) return;
+ if (!isAnyModalOpen && !infoTooltipModal && !(activeView === 'menu' && isEditingNickname) && !(activeView === 'subject' && activeSubject)) return;
 
  const handleModalKeyDown = (e) => {
  if (e.isComposing) return;
@@ -9920,6 +9930,7 @@ export default function App() {
  if (e.key === 'Escape') {
  e.preventDefault();
  if (mustAcceptGdpr || mustSelectMajor || isPastSemestersPromptOpen) return;
+ if (infoTooltipModal) { setInfoTooltipModal(null); return; }
  if (!isAnyModalOpen && activeView === 'menu' && isEditingNickname) {
  setIsEditingNickname(false);
  return;
@@ -10089,6 +10100,7 @@ export default function App() {
   if (semesterToDelete) depth += 1;
   if (isDegreeCreditsModalOpen) depth += 1;
   if (isThresholdModalOpen) depth += 1;
+  if (infoTooltipModal) depth += 1;
   if (isCalendarSyncModalOpen) depth += 1;
   if (isCountdownModalOpen) depth += 1;
   if (isNotifSettingsModalOpen) depth += 1;
@@ -10131,6 +10143,7 @@ export default function App() {
    isHandlingPopStateRef.current = true;
    historyDepthRef.current = Math.max(0, historyDepthRef.current - 1);
 
+   if (infoTooltipModal) { setInfoTooltipModal(null); return; }
    if (excelImportTargetSemCode && !isParsingExcel) { setExcelImportTargetSemCode(null); return; }
    if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
    if (isItemUnsavedWarningOpen) {
@@ -18738,10 +18751,27 @@ export default function App() {
  <p className={`text-[10px] sm:text-[11px] font-medium uppercase ${textMuted}`}>
  {group.hasTwoActiveSemesters ? '2 félév súlyozott átlaga' : 'Aktuális súlyozott átlag (1 félév)'}
  </p>
- <div className="flex items-baseline gap-2 mt-0.5">
+ <div className="flex items-center gap-2 mt-0.5">
  <span className={`text-2xl sm:text-3xl font-extrabold ${textStrong}`}>
  {formatHu(group.avgWeighted, 2)}
  </span>
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => setInfoTooltipModal({
+  title: 'Tanéves súlyozott átlag',
+  body: 'Ez a súlyozott átlag. Minden tanév végén (tavasszal) a 2 félév átlagát összesítve nézik, és ez alapján sorolhatnak át önköltséges finanszírozásba, vagy államilag támogatottba.'
+ })}
+ title="Mi ez az átlag?"
+ aria-label="Információ a tanéves súlyozott átlagról"
+ className={`bg-transparent p-1 rounded-full transition cursor-pointer ${
+  darkMode
+   ? 'text-slate-400 hover:text-amber-300 hover:bg-slate-800/70'
+   : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+ }`}
+ >
+ <Info className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+ </button>
  {group.activeCount > 0 && (
  <span className={`text-xs font-bold ${
  diffFromThreshold >= 0 ? 'text-emerald-500' : 'text-rose-500'
@@ -19487,7 +19517,26 @@ export default function App() {
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
  </div>
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <div className="flex items-center justify-between gap-1.5">
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditindex (KKI)</p>
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => setInfoTooltipModal({
+  title: 'Korrigált kreditindex (KKI)',
+  body: 'A korrigált kreditindexet minden félévben az ösztöndíjhoz nézik'
+ })}
+ title="Mi az a KKI?"
+ aria-label="Információ a korrigált kreditindexről (KKI)"
+ className={`bg-transparent p-0.5 -mr-0.5 rounded-full transition cursor-pointer shrink-0 ${
+  darkMode
+   ? 'text-slate-400 hover:text-amber-300 hover:bg-slate-800/70'
+   : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+ }`}
+ >
+ <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+ </button>
+ </div>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>
  {kpis.ki} <span className={`text-xs sm:text-sm font-medium ${textMuted}`}>({kpis.kki})</span>
  </p>
@@ -24894,6 +24943,56 @@ export default function App() {
  Elvetés és kilépés
  </button>
  </div>
+ </div>
+ </div>
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
+ {/* INFORMÁCIÓS MAGYARÁZÓ ABLAK (SÚLYOZOTT ÁTLAG / KKI) */}
+ <AnimatedPresence show={Boolean(infoTooltipModal)} variant="modal" duration={200}>
+ {infoTooltipModal && (
+ <div
+ data-top-modal="true"
+ onClick={() => setInfoTooltipModal(null)}
+ className={`fixed inset-0 ${modalBackdrop} z-[75] flex items-center justify-center p-4 sm:p-6 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl ${modalCard}`}
+ >
+ <div className={`px-5 py-4 flex items-center justify-between gap-3 ${modalHeader}`}>
+ <div className="flex items-center gap-2.5 min-w-0">
+ <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+ <Info className="w-4.5 h-4.5" />
+ </div>
+ <h3 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+ {infoTooltipModal.title}
+ </h3>
+ </div>
+ <button
+ data-no-glass="true"
+ type="button"
+ onClick={() => setInfoTooltipModal(null)}
+ className={`p-1 cursor-pointer ${modalCloseBtn}`}
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </div>
+
+ <div className="p-5 space-y-4">
+ <p className={`text-xs sm:text-sm leading-relaxed ${textStrong}`}>
+ {infoTooltipModal.body}
+ </p>
+ <div className="flex justify-end pt-1">
+ <button
+ type="button"
+ onClick={() => setInfoTooltipModal(null)}
+ className="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition cursor-pointer"
+ >
+ Értem
+ </button>
  </div>
  </div>
  </div>

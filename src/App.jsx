@@ -888,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.15',
+    date: '2026. 12. 09.',
+    time: '16:08',
+    changes: [
+      'A „Megbuktam☹️” állapot átnevezése „Tárgy nem lett teljesítve” elnevezésre az alkalmazás teljes felületén',
+      'A manuális jegybeírásnál és a korábbi félévek importálásánál az 1-es érdemjegy helyett egyértelmű „X” jelölés szerepel',
+      'Megújult tantárgykártya-jelvény nem teljesített tárgyaknál: a többi érdemjegyhez hasonlóan egy nagy piros jelvényen egy „X” jelenik meg, alatta a „Nincs teljesítve” felirattal'
+    ]
+  },
+  {
     version: 'v3.14.14',
     date: '2026. 12. 08.',
     time: '19:33',
@@ -1712,7 +1722,7 @@ const TUTORIAL_SLIDES = [
  'A nagy, zöld kártyán látod az összes megszerzett kreditet százalékos jelvénnyel, alatta két szürkéskék kártyán pedig külön követheted a kötelező és a szabadon választott kreditek állását.',
  'Bármelyik tárgykártyán a „Kötelező” vagy „Szabadon választott” címkére koppintva egyetlen mozdulattal átválthatod a besorolását.'
  ],
- tip: 'Csak azok a tárgyak növelik a teljesített krediteket, amelyeknél már elérted a megajánlott / vizsgajegyet vagy kézi jegyet adtál meg, és nincsenek „Megbuktam☹️” állapotban.'
+ tip: 'Csak azok a tárgyak növelik a teljesített krediteket, amelyeknél már elérted a megajánlott / vizsgajegyet vagy kézi jegyet adtál meg, és nincsenek „Tárgy nem lett teljesítve” állapotban.'
  },
  {
  id: 'semesters_kki',
@@ -1738,7 +1748,7 @@ const TUTORIAL_SLIDES = [
  steps: [
  'Kattints a főoldali „Küszöb: 2,75” gombra (vagy nyisd meg az alsó sávban a Menü oldalt → Tanulmányi beállítások → Átsorolási küszöb), és állítsd be a saját szakodra vonatkozó átlaghatárt.',
  'Ha még csak az őszi féléved van meg, a kártya alján az app automatikusan kiszámolja, minimum mekkora súlyozott átlag kell tavasszal a bennmaradáshoz.',
- 'A „Megbuktam☹️” jelölésű tárgyakat az átlagszámítás automatikusan figyelmen kívül hagyja.'
+ 'A „Tárgy nem lett teljesítve” jelölésű tárgyakat az átlagszámítás automatikusan figyelmen kívül hagyja.'
  ],
  tip: 'A beállított küszöb elmentődik a felhőbe a fiókodhoz, így telefonon és laptopon is ugyanazt a határt látod.'
  },
@@ -1801,14 +1811,14 @@ const TUTORIAL_SLIDES = [
  {
  id: 'failed_attendance_pwa',
  shortLabel: '8. Jelenlét',
- badge: '8 / 9 • Gyakorlati & Előadás jelenlét, „Megbuktam☹️”',
+ badge: '8 / 9 • Gyakorlati & Előadás jelenlét, „Tárgy nem lett teljesítve”',
  title: 'Gyakorlati és előadás jelenlétek külön követése',
  description:
  'A tantárgy részletei ablak „Jelenlét” fülén külön-külön felületen adminisztrálhatod a gyakorlatokat és az előadásokat is.',
  steps: [
  'A „Jelenlét” fülön válthatsz a Gyakorlatok és az Előadások külön felülete között: minden alkalomnál rögzítheted a dátumot, és egy gombnyomással jelölheted a Jelenlétet vagy Hiányzást.',
  'Gyakorlatoknál a rendszer figyeli az aláíráshoz és megajánlott jegyhez szükséges minimumot, míg az előadásoknál nincs kötelező minimum (nem veszélyezteti az aláírást).',
- 'Ha egy tárgyból nem sikerült a vizsga vagy az aláírás, nyomd meg az ablak alján a „Megbuktam☹️” gombot: a kártya halvány piros lesz, és nem rontja a súlyozott átlagodat.'
+ 'Ha egy tárgyból nem sikerült a vizsga vagy az aláírás, nyomd meg az ablak alján a „Tárgy nem lett teljesítve” gombot: a kártya halvány piros lesz, és nem rontja a súlyozott átlagodat.'
  ],
  tip: 'A dashboard tetején lévő lenyitható „Jelenlét és ZH statisztika” kártyákon a jelenlétek mellett a hiányzások és a még hátralévő alkalmak száma is azonnal látható.'
  },
@@ -8408,8 +8418,8 @@ export default function App() {
  await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), updateData);
  showToast(
  nextFailed
- ? `„${subj.name}” megjelölve bukott tárgyként (nem számít az átlagba).`
- : `„${subj.name}” bukott jelölése visszavonva.`
+ ? `„${subj.name}” megjelölve „Tárgy nem lett teljesítve” állapotként (nem számít az átlagba).`
+ : `„${subj.name}” „Tárgy nem lett teljesítve” jelölése visszavonva.`
  );
  };
 
@@ -8702,7 +8712,7 @@ export default function App() {
 
  if (isFailed) {
  projectedGrade = null;
- progressLabel = 'Megbuktam☹️';
+ progressLabel = 'Tárgy nem lett teljesítve';
  progressStage = 'failed';
  } else if (hasManualGrade) {
  projectedGrade = parseInt(effectiveManualGrade, 10);
@@ -15514,10 +15524,10 @@ export default function App() {
  {st.isFailed ? (
  <div>
  <span className="text-4xl sm:text-5xl font-black text-rose-500">
- 1
+ X
  </span>
  <p className="text-sm sm:text-base font-extrabold text-rose-500 mt-1">
- Megbuktam☹️
+ Tárgy nem lett teljesítve
  </p>
  </div>
  ) : st.projectedGrade ? (
@@ -15757,7 +15767,7 @@ export default function App() {
  NINCS ALÁÍRÁS
  </span>
  <span className="text-xs sm:text-sm font-extrabold">
- Vizsgára nem bocsátható • Megbuktam☹️
+ Vizsgára nem bocsátható • Tárgy nem lett teljesítve
  </span>
  </div>
  {!st.attendanceAlairasPossible ? (
@@ -15843,7 +15853,7 @@ export default function App() {
  )}
  </div>
  <p className={`text-[11px] ${textMuted}`}>
- 59,5 ponttól 2-es, 69,5-től 3-as, 79,5-től 4-es, 89,5-től 5-ös • 59,5 pont alatt „Megbuktam☹️” (max. 3 vizsgaalkalom)
+ 59,5 ponttól 2-es, 69,5-től 3-as, 79,5-től 4-es, 89,5-től 5-ös • 59,5 pont alatt „Tárgy nem lett teljesítve” (max. 3 vizsgaalkalom)
  </p>
  </div>
 
@@ -16766,15 +16776,15 @@ export default function App() {
  <div className="text-xs">
  {activeSubject.isFailed ? (
  <span className="text-rose-500 font-bold">
- Ez a tárgy jelenleg bukottként van jelölve (nem számít az átlagba).
+ Ez a tárgy jelenleg „Tárgy nem lett teljesítve” állapotban van (nem számít az átlagba).
  </span>
  ) : st.autoFailedByNoSignature ? (
  <span className="text-rose-500 font-bold">
- Aláírás hiánya miatt automatikusan „Megbuktam☹️” állapotban van (nem számít az átlagba).
+ Aláírás hiánya miatt automatikusan „Tárgy nem lett teljesítve” állapotban van (nem számít az átlagba).
  </span>
  ) : (
  <span className={textMuted}>
- Nem sikerült a tárgy vagy az aláírás? Jelöld meg bukottként:
+ Nem sikerült a tárgy vagy az aláírás? Jelöld meg nem teljesítettként:
  </span>
  )}
  </div>
@@ -16789,7 +16799,7 @@ export default function App() {
  : 'bg-rose-600 hover:bg-rose-500 text-white border-rose-600 shadow-sm'
  }`}
  >
- {activeSubject.isFailed ? 'Bukott jelölés visszavonása' : 'Megbuktam☹️'}
+ {activeSubject.isFailed ? 'Állapot visszavonása' : 'Tárgy nem lett teljesítve'}
  </button>
  </div>
  
@@ -20483,7 +20493,7 @@ export default function App() {
 
  const ms = st.nextOfferedMilestone;
  const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
- const showLargeBadge = st.isGradeOnlyCard || st.progressStage === 'offered';
+ const showLargeBadge = st.isFailed || st.isGradeOnlyCard || st.progressStage === 'offered';
  const needsMoreZhPointsAfterTotalMet = Boolean(
  !st.isFailed &&
  !st.isGradeOnlyCard &&
@@ -20598,12 +20608,25 @@ export default function App() {
  : 'bg-slate-200 text-slate-500 shadow-md'
  }`}
  >
+ {st.isFailed ? (
+ <>
+ <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">
+ X
+ </span>
+ <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
+ Nincs teljesítve
+ </span>
+ </>
+ ) : (
+ <>
  <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
- {st.isFailed ? 'Megbuktam' : (st.isSimulatedGrade ? 'Szim.' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott')))}
+ {st.isSimulatedGrade ? 'Szim.' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
  </span>
  <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">
- {st.isFailed ? '1' : (st.projectedGrade ?? '—')}
+ {st.projectedGrade ?? '—'}
  </span>
+ </>
+ )}
  </div>
  ) : (
  <div className="text-right shrink-0">
@@ -20745,12 +20768,25 @@ export default function App() {
  : 'bg-slate-200 text-slate-500 shadow-lg'
  }`}
  >
+ {st.isFailed ? (
+ <>
+ <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">
+ X
+ </span>
+ <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
+ Nincs teljesítve
+ </span>
+ </>
+ ) : (
+ <>
  <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
- {st.isFailed ? 'Megbuktam' : (st.isSimulatedGrade ? 'Szim. jegy' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott')))}
+ {st.isSimulatedGrade ? 'Szim. jegy' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
  </span>
  <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">
- {st.isFailed ? '1' : (st.projectedGrade ?? '—')}
+ {st.projectedGrade ?? '—'}
  </span>
+ </>
+ )}
  </div>
  ) : (
  st.progressLabel && (
@@ -20947,7 +20983,7 @@ export default function App() {
  {st.isGradeOnlyCard ? (
  <span className={`text-xs font-medium ${st.isFailed ? 'text-rose-500 font-semibold' : textMuted}`}>
  {st.isFailed
- ? 'Megbuktam☹️ • Pontszámítás kikapcsolva'
+ ? 'Tárgy nem lett teljesítve • Pontszámítás kikapcsolva'
  : st.disablePointCalc
  ? 'Pontszámítás kikapcsolva'
  : 'Kézzel rögzített jegy'}
@@ -21617,11 +21653,11 @@ export default function App() {
  <div>
  <div className="flex items-center justify-between mb-1.5">
  <label className={`text-[11px] font-semibold ${textMuted}`}>
- Elért jegy (1–5)
+ Elért jegy (X, 2–5)
  </label>
  {isFail && (
  <span className="text-[11px] font-bold text-rose-500">
- 1-es = Bukott tárgy (nem számít az átlagba)
+ X = Tárgy nem lett teljesítve (nem számít az átlagba)
  </span>
  )}
  </div>
@@ -21637,7 +21673,7 @@ export default function App() {
  }
  className={`py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition cursor-pointer ${getWizardGradeBtnStyle(g, selected)}`}
  >
- {g}
+ {g === 1 ? 'X' : g}
  </button>
  );
  })}
@@ -26527,7 +26563,7 @@ export default function App() {
  <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
  {[
  { val: '', label: 'Nincs' },
- { val: '1', label: '1' },
+ { val: '1', label: 'X' },
  { val: '2', label: '2' },
  { val: '3', label: '3' },
  { val: '4', label: '4' },
@@ -27211,7 +27247,7 @@ export default function App() {
  <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
  {[
  { val: '', label: 'Nincs' },
- { val: '1', label: '1' },
+ { val: '1', label: 'X' },
  { val: '2', label: '2' },
  { val: '3', label: '3' },
  { val: '4', label: '4' },

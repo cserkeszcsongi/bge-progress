@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.16',
+    date: '2026. 12. 10.',
+    time: '07:19',
+    changes: [
+      'Értesítések szétválasztása: az eredményre váró ZH-k, vizsgák és egyéb tételek többé nem keverednek bele a „Ma esedékes” értesítésbe (sem bezárt alkalmazásnál, sem megnyitott állapotban), hanem különálló értesítésben érkeznek „Eredményre vár” címmel'
+    ]
+  },
+  {
     version: 'v3.14.15',
     date: '2026. 12. 09.',
     time: '16:08',
@@ -11990,39 +11998,29 @@ export default function App() {
   const untimedMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? (8 * 60);
   const leadMins = Math.max(0, Number(timedLeadMinutes) || 0);
 
+  const isEntryAwaiting = (it) => {
+   if (!it || it.isCompleted) return false;
+   const eventDateIso = it.dateIso || currentIso;
+   return Boolean(
+    it.isAwaitingGrading ||
+    (eventDateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
+   );
+  };
+
+  // Only strictly TODAY's items go into regular "Ma esedékes" entries (never awaiting-grading items)
   const scheduledEntries = todayDueItems
-   .filter((it) => it && it.kind !== 'countdown')
+   .filter((it) => it && it.kind !== 'countdown' && !isEntryAwaiting(it))
    .map((it) => {
    const eventDateIso = it.dateIso || currentIso;
-   const isAwaiting = Boolean(
-    it.isAwaitingGrading ||
-    (!it.isCompleted && eventDateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
-   );
-   const eventStartMins = (!isAwaiting && it.time) ? parseTimeHHMMToMinutes(it.time) : null;
+   const eventStartMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;
    const triggerMins = eventStartMins !== null
     ? Math.max(0, eventStartMins - leadMins)
     : untimedMins;
-   const dateStrHu = eventDateIso ? `${eventDateIso.replace(/-/g, '.')}.` : 'korábbi';
    const isJoker = it.kind === 'joker_zh';
-   const isExam = it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga';
-   const isBonus = it.kind === 'assessment' && it.category === 'Pluszpont';
-   const isZh = it.kind === 'assessment' && it.category === 'ZH';
-   const notificationTitle = isAwaiting
-    ? (isJoker
-      ? `👑 Joker ZH eredményre vár: ${it.subjectName}`
-      : isExam
-       ? `🎓 Vizsga eredményre vár: ${it.subjectName}`
-       : isZh
-        ? `📝 ZH eredményre vár: ${it.subjectName}`
-        : isBonus
-         ? `⭐ Pluszpont eredményre vár: ${it.subjectName}`
-         : `📌 ${it.badgeLabel || 'Tétel'} eredményre vár: ${it.subjectName}`)
-    : (isJoker
-      ? `👑 Ma esedékes Joker ZH: ${it.subjectName}`
-      : `📅 Ma esedékes: ${it.subjectName}`);
-   const notificationBody = isAwaiting
-    ? `A(z) ${it.title} (${dateStrHu}) eredményét még nem rögzítetted!`
-    : `${it.title} (${it.badgeLabel}) — ma esedékes!`;
+   const notificationTitle = isJoker
+    ? `👑 Ma esedékes Joker ZH: ${it.subjectName}`
+    : `📅 Ma esedékes: ${it.subjectName}`;
+   const notificationBody = `${it.title} (${it.badgeLabel}) — ma esedékes!`;
 
    return {
     key: it.key,
@@ -12031,16 +12029,60 @@ export default function App() {
     subjectName: it.subjectName,
     title: it.title,
     badgeLabel: it.badgeLabel,
-    eventTime: isAwaiting ? '' : (it.time || ''),
+    eventTime: it.time || '',
     triggerTime: formatMinutesToHHMM(triggerMins),
     triggerMinutesOfDay: triggerMins,
-    isAwaitingGrading: isAwaiting,
-    statusLabel: isAwaiting ? 'Eredményre vár' : 'Ma esedékes',
+    isAwaitingGrading: false,
+    statusLabel: 'Ma esedékes',
     notificationTitle,
     notificationBody,
     isCompleted: Boolean(it.isCompleted)
    };
   });
+
+  // Separate awaiting-grading items into their own standalone notification with title "Eredményre vár"
+  const awaitingItemsForSync = todayDueItems.filter(
+   (it) => it && it.kind !== 'countdown' && isEntryAwaiting(it)
+  );
+  const awaitingStructuredList = awaitingItemsForSync.map((it) => {
+   const eventDateIso = it.dateIso || currentIso;
+   const dateStrHu = eventDateIso ? `${eventDateIso.replace(/-/g, '.')}.` : 'korábbi';
+   return {
+    key: it.key,
+    eventDate: eventDateIso,
+    dateStrHu,
+    subjectName: it.subjectName,
+    title: it.title,
+    badgeLabel: it.badgeLabel || 'Tétel'
+   };
+  });
+
+  if (awaitingStructuredList.length > 0) {
+   const awaitingTriggerTime = formatMinutesToHHMM(untimedMins);
+   const awaitingBody = awaitingStructuredList.length === 1
+    ? `${awaitingStructuredList[0].subjectName}: ${awaitingStructuredList[0].title} (${awaitingStructuredList[0].dateStrHu}) — még nem rögzítetted az eredményt!`
+    : `${awaitingStructuredList
+       .slice(0, 4)
+       .map((a) => `${a.subjectName}: ${a.title} (${a.dateStrHu})`)
+       .join(' • ')}${awaitingStructuredList.length > 4 ? ` (+${awaitingStructuredList.length - 4} további)` : ''}`;
+
+   scheduledEntries.push({
+    key: `bge_awaiting_grading_${currentIso}`,
+    date: currentIso,
+    eventDate: currentIso,
+    subjectName: awaitingStructuredList.length === 1 ? awaitingStructuredList[0].subjectName : 'Eredményre váró tételek',
+    title: awaitingStructuredList.map((a) => a.title).join(', '),
+    badgeLabel: 'Eredményre vár',
+    eventTime: awaitingTriggerTime,
+    triggerTime: awaitingTriggerTime,
+    triggerMinutesOfDay: untimedMins,
+    isAwaitingGrading: true,
+    statusLabel: 'Eredményre vár',
+    notificationTitle: 'Eredményre vár',
+    notificationBody: awaitingBody,
+    isCompleted: false
+   });
+  }
 
   // Add today's active countdown milestones (1d, 1h, 15m, 0m) so the background push worker sends them even when the app is closed
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -12196,6 +12238,7 @@ export default function App() {
     timedLeadMinutes: leadMins,
     morningExamReminderTime: MORNING_EXAM_REMINDER_TIME,
     items: scheduledEntries,
+    awaitingItems: awaitingStructuredList,
     updatedAtMs: Date.now()
    },
    { merge: true }
@@ -12295,36 +12338,25 @@ export default function App() {
     });
    }
 
-   // 1b) Awaiting grading reminders for ALL past ZHs, exams, Joker ZHs, Pluszponts, and Egyéb items (+ untimed today Joker ZH)
-   todayDueItems.forEach((it) => {
-    if (it.isCompleted) return;
+   // 1b) Dedicated separate notification for ALL awaiting-grading items with title "Eredményre vár"
+   const awaitingDueNow = todayDueItems.filter(it => it && !it.isCompleted && isItemAwaitingToday(it));
+   if (awaitingDueNow.length > 0 && nowMins >= untimedTargetMins) {
+    const awaitingBody = awaitingDueNow.length === 1
+     ? `${awaitingDueNow[0].subjectName}: ${awaitingDueNow[0].title} (${awaitingDueNow[0].dateIso ? `${awaitingDueNow[0].dateIso.replace(/-/g, '.')}.` : 'korábbi'}) — még nem rögzítetted az eredményt!`
+     : `${awaitingDueNow
+        .slice(0, 4)
+        .map(it => `${it.subjectName}: ${it.title} (${it.dateIso ? `${it.dateIso.replace(/-/g, '.')}.` : 'korábbi'})`)
+        .join(' • ')}${awaitingDueNow.length > 4 ? ` (+${awaitingDueNow.length - 4} további)` : ''}`;
+    dispatchSystemNotification({
+     tag: `bge_awaiting_grading_${currentIso}`,
+     title: 'Eredményre vár',
+     body: awaitingBody
+    });
+   }
 
-    if (isItemAwaitingToday(it)) {
-     if (nowMins >= untimedTargetMins) {
-      const dateStrHu = it.dateIso ? `${it.dateIso.replace(/-/g, '.')}.` : 'korábbi';
-      const isJoker = it.kind === 'joker_zh';
-      const isExam = it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga';
-      const isBonus = it.kind === 'assessment' && it.category === 'Pluszpont';
-      const isZh = it.kind === 'assessment' && it.category === 'ZH';
-      const notifTitle = isJoker
-       ? `👑 Joker ZH eredményre vár: ${it.subjectName}`
-       : isExam
-        ? `🎓 Vizsga eredményre vár: ${it.subjectName}`
-        : isZh
-         ? `📝 ZH eredményre vár: ${it.subjectName}`
-         : isBonus
-          ? `⭐ Pluszpont eredményre vár: ${it.subjectName}`
-          : `📌 ${it.badgeLabel || 'Tétel'} eredményre vár: ${it.subjectName}`;
-      dispatchSystemNotification({
-       tag: isJoker
-        ? `bge_joker_awaiting_${currentIso}_${it.key}`
-        : `bge_awaiting_${currentIso}_${it.key}`,
-       title: notifTitle,
-       body: `A(z) ${it.title} (${dateStrHu}) eredményét még nem rögzítetted!`
-      });
-     }
-     return;
-    }
+   // 1c) Untimed today Joker ZH reminder (non-awaiting)
+   todayDueItems.forEach((it) => {
+    if (it.isCompleted || isItemAwaitingToday(it)) return;
 
     if (it.kind === 'joker_zh') {
      const startMins = it.time ? parseTimeHHMMToMinutes(it.time) : null;

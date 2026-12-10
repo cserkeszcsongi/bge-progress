@@ -4698,6 +4698,7 @@ export default function App() {
  }
  });
  const [isCountdownModalOpen, setIsCountdownModalOpen] = useState(false);
+ const [countdownModalView, setCountdownModalView] = useState('list');
  const [editingCountdownId, setEditingCountdownId] = useState(null);
  const [countdownTitleDraft, setCountdownTitleDraft] = useState('');
  const [countdownDateDraft, setCountdownDateDraft] = useState('');
@@ -12621,7 +12622,7 @@ export default function App() {
   });
  };
 
- const handleOpenCountdownModal = (targetCountdown = null) => {
+ const handleOpenCountdownModal = (targetCountdown = null, initialView = null) => {
   if (!isAdmin) return;
   if (targetCountdown && targetCountdown.id) {
    setEditingCountdownId(targetCountdown.id);
@@ -12640,8 +12641,10 @@ export default function App() {
     before15m: nf.before15m,
     atEvent: nf.atEvent
    });
+   setCountdownModalView('form');
   } else {
    resetCountdownFormDraft();
+   setCountdownModalView(initialView === 'form' ? 'form' : 'list');
   }
   setIsCountdownModalOpen(true);
  };
@@ -12765,7 +12768,7 @@ export default function App() {
    });
 
    resetCountdownFormDraft();
-   setIsCountdownModalOpen(false);
+   setCountdownModalView('list');
    showToast(
     editingCountdownId
      ? `Visszaszámláló frissítve: ${trimmedTitle}`
@@ -13061,7 +13064,6 @@ export default function App() {
      const formatted = formatCountdownRemaining(remainingMs);
      const targetLabel = formatCountdownTargetHu(cfg);
      const audienceLabel = cfg.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki';
-     const collapsed = isCountdownItemCollapsed(cId);
      const isAckingThis = acknowledgingCountdownId === cId;
 
      const borderTone = isNotStarted
@@ -13088,130 +13090,17 @@ export default function App() {
 
      const barWidthPct = Math.round(elapsedPct * 100) / 100;
 
-     if (collapsed) {
-      return (
-       <div
-        key={cId}
-        className={`relative rounded-2xl border overflow-hidden transition-colors ${
-         isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
-        } ${borderTone}`}
-       >
-        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-         <button
-          type="button"
-          data-no-glass="true"
-          onClick={() => toggleCountdownCollapsed(cId)}
-          className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer bg-transparent"
-          title="Visszaszámláló kibontása"
-         >
-          <div
-           className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-            isNotStarted
-             ? 'bg-sky-500 text-white'
-             : isExpired
-              ? 'bg-emerald-500 text-white'
-              : isUrgent
-               ? 'bg-rose-500 text-white'
-               : 'bg-amber-400 text-slate-950'
-           }`}
-          >
-           {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-          </div>
-          <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
-           {cfg.title}
-          </span>
-          {isAdmin && (
-           <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
-            {audienceLabel}
-           </span>
-          )}
-         </button>
-
-         <div className="flex items-center gap-2 shrink-0">
-          <span
-           style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
-           className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
-            isNotStarted
-             ? darkMode
-              ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
-              : 'bg-sky-100 text-sky-800 border border-sky-300'
-             : isExpired
-              ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-              : isUrgent
-               ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
-               : darkMode
-                ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-                : 'bg-amber-100 text-amber-800 border border-amber-300'
-           }`}
-          >
-           {isNotStarted ? (
-            'Hamarosan'
-           ) : isExpired ? (
-            isDurationMode ? 'Véget ért!' : 'Lejárt!'
-           ) : isDurationMode ? (
-            <>
-             <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
-              Folyamatban
-             </span>
-             <span>{formatted.compactText}</span>
-            </>
-           ) : (
-            <>
-             <span>{formatted.compactText}</span>
-             <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
-              múlva
-             </span>
-            </>
-           )}
-          </span>
-
-          {isExpired && isAdmin && (
-           <button
-            type="button"
-            disabled={isAckingThis}
-            onClick={() => handleAcknowledgeCountdown(cId)}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
-           >
-            <Check className="w-3 h-3" /> Leokézás
-           </button>
-          )}
-
-          <button
-           type="button"
-           data-no-glass="true"
-           onClick={() => toggleCountdownCollapsed(cId)}
-           title="Visszaszámláló kibontása"
-           aria-label="Visszaszámláló kibontása"
-           className={`p-1 rounded-lg transition cursor-pointer ${
-            darkMode ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/5'
-           }`}
-          >
-           <ChevronDown className="w-4 h-4" />
-          </button>
-         </div>
-        </div>
-
-        <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
-         <div
-          className={`h-full ${barGradient}`}
-          style={{ width: `${barWidthPct}%` }}
-         />
-        </div>
-       </div>
-      );
-     }
-
      return (
       <div
        key={cId}
-       className={`rounded-2xl border p-3.5 sm:p-4 transition-colors space-y-3 ${
+       className={`relative rounded-2xl border overflow-hidden transition-colors ${
         isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
        } ${borderTone}`}
       >
-       <div className="flex items-start justify-between gap-2.5">
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
          <div
-          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${
+          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
            isNotStarted
             ? 'bg-sky-500 text-white'
             : isExpired
@@ -13221,153 +13110,75 @@ export default function App() {
               : 'bg-amber-400 text-slate-950'
           }`}
          >
-          {isExpired ? <BellRing className="w-4 h-4 sm:w-5 sm:h-5" /> : <Clock className="w-4 h-4 sm:w-5 sm:h-5" />}
+          {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
          </div>
-         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-           <h2 className={`text-sm sm:text-base font-extrabold leading-tight ${textStrong}`}>
-            {cfg.title}
-           </h2>
-           {isDurationMode && (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border shrink-0 ${
-             isNotStarted
-              ? 'bg-sky-500/15 text-sky-400 border-sky-400/35'
-              : isExpired
-               ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35'
-               : 'bg-violet-500/15 text-violet-400 border-violet-400/35'
-            }`}>
-             {isNotStarted ? 'Időtartam • Hamarosan' : isExpired ? 'Időtartam • Véget ért' : 'Folyamatban lévő időszak'}
-            </span>
-           )}
-           {isAdmin && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
-             Célközönség: {audienceLabel}
-            </span>
-           )}
-          </div>
-          <p className={`text-[11px] sm:text-xs font-semibold mt-0.5 flex items-center gap-1.5 flex-wrap ${textMuted}`}>
-           {cfg.hasCustomStartDate && cfg.startDate && (
-            <span>
-             Kezdés: {cfg.startDate.replace(/-/g, '.')}.{cfg.startTime && cfg.startTime !== '00:00' ? ` ${cfg.startTime}` : ''} •
-            </span>
-           )}
-           <span>{isDurationMode ? 'Vége' : 'Lejárat'}: {targetLabel}</span>
-           {isExpired && (
-            <span className="text-emerald-500 font-extrabold">
-             {isDurationMode ? '• Az időszak véget ért!' : '• Az esemény elérkezett!'}
-            </span>
-           )}
-          </p>
-         </div>
+         <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+          {cfg.title}
+         </span>
+         {isAdmin && (
+          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
+           {audienceLabel}
+          </span>
+         )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
          <span
-          className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-xs sm:text-sm font-black font-mono tabular-nums tracking-tight ${
+          style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+          className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
            isNotStarted
             ? darkMode
              ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
              : 'bg-sky-100 text-sky-800 border border-sky-300'
             : isExpired
-             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/40'
+             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
              : isUrgent
-              ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40'
+              ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
               : darkMode
                ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-               : 'bg-amber-100 text-amber-900 border border-amber-300'
+               : 'bg-amber-100 text-amber-800 border border-amber-300'
           }`}
          >
-          {isNotStarted ? 'Hamarosan' : isExpired ? '00:00:00' : formatted.fullText}
+          {isNotStarted ? (
+           'Hamarosan'
+          ) : isExpired ? (
+           isDurationMode ? 'Véget ért!' : 'Lejárt!'
+          ) : isDurationMode ? (
+           <>
+            <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
+             Folyamatban
+            </span>
+            <span>{formatted.compactText}</span>
+           </>
+          ) : (
+           <>
+            <span>{formatted.compactText}</span>
+            <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
+             múlva
+            </span>
+           </>
+          )}
          </span>
 
-         <button
-          type="button"
-          data-no-glass="true"
-          onClick={() => toggleCountdownCollapsed(cId)}
-          title="Összecsukás kis méretre"
-          aria-label="Összecsukás kis méretre"
-          className={`p-1.5 rounded-xl border transition cursor-pointer ${
-           darkMode
-            ? 'bg-slate-800/70 border-white/10 text-slate-300 hover:text-white'
-            : 'bg-white/70 border-slate-200 text-slate-600 hover:text-slate-950'
-          }`}
-         >
-          <ChevronDown className="w-4 h-4 rotate-180" />
-         </button>
-        </div>
-       </div>
-
-       <div className="space-y-1.5">
-        <div
-         className={`h-2.5 w-full rounded-full overflow-hidden border ${
-          darkMode ? 'bg-slate-800/75 border-white/10' : 'bg-slate-200/75 border-slate-300/60'
-         }`}
-        >
-         <div
-          className={`h-full rounded-full transition-[width] duration-700 ${barGradient}`}
-          style={{ width: `${elapsedPct}%` }}
-         />
-        </div>
-        <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold">
-         <span className={textMuted}>
-          {isNotStarted
-           ? '0% • Hamarosan indul'
-           : isExpired
-            ? (isDurationMode ? '100% • Véget ért' : '100% • Lejárt')
-            : `${formatHu(elapsedPct, 0)}% eltelt`}
-         </span>
-         <span className={isNotStarted ? 'text-sky-500 font-bold' : isExpired ? 'text-emerald-500 font-bold' : textMuted}>
-          {isNotStarted
-           ? (isDurationMode ? 'Még nem kezdődött el' : 'Még nem indult el')
-           : isExpired
-            ? (isAdmin ? 'Admin jóváhagyásra vár' : (isDurationMode ? 'Az időszak véget ért!' : 'Elérkezett a kitűzött időpont!'))
-            : `${formatHu(Math.max(0, 100 - elapsedPct), 0)}% van hátra`}
-         </span>
-        </div>
-       </div>
-
-       {isAdmin && (
-        <div className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 ${
-         darkMode ? 'border-white/10' : 'border-slate-200/80'
-        }`}>
-         <button
-          type="button"
-          onClick={() => handleOpenCountdownModal(cfg)}
-          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
-           darkMode
-            ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200'
-            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
-         >
-          <Pencil className="w-3.5 h-3.5" /> Szerkesztés (Admin)
-         </button>
-
-         {isExpired ? (
+         {isExpired && isAdmin && (
           <button
            type="button"
            disabled={isAckingThis}
            onClick={() => handleAcknowledgeCountdown(cId)}
-           className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-white flex items-center gap-1.5 shadow-md shadow-emerald-500/25 transition cursor-pointer"
+           className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
           >
-           <Check className="w-4 h-4" />
-           <span>{isAckingThis ? 'Mentés...' : 'Leokézás (Elrejtés mindenkinél)'}</span>
+           <Check className="w-3 h-3" /> Leokézás
           </button>
-         ) : (
-          <span className={`text-[10px] sm:text-[11px] inline-flex items-center gap-1 font-semibold ${
-           getCountdownNotifyFlags(cfg).hasAny ? textMuted : 'text-rose-400'
-          }`}>
-           {getCountdownNotifyFlags(cfg).hasAny
-            ? <BellRing className="w-3 h-3 text-amber-500 shrink-0" />
-            : <BellOff className="w-3 h-3 shrink-0" />}
-           <span>
-            {getCountdownNotifyFlags(cfg).hasAny
-             ? `Értesítések: ${formatCountdownNotifySummary(cfg)}`
-             : 'Értesítések kikapcsolva'}
-           </span>
-          </span>
          )}
         </div>
-       )}
+       </div>
+
+       <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
+        <div
+         className={`h-full ${barGradient}`}
+         style={{ width: `${barWidthPct}%` }}
+        />
+       </div>
       </div>
      );
     })}
@@ -28639,7 +28450,9 @@ export default function App() {
  </span>
  </div>
  <h2 className="font-extrabold text-base sm:text-lg leading-tight truncate">
- Visszaszámlálók kezelése
+ {countdownModalView === 'form'
+  ? (editingCountdownId ? 'Visszaszámláló szerkesztése' : 'Új visszaszámláló létrehozása')
+  : 'Visszaszámlálók kezelése'}
  </h2>
  </div>
  </div>
@@ -28656,21 +28469,37 @@ export default function App() {
  </div>
 
  <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0">
- {hasActiveCountdowns && (
+ {countdownModalView === 'list' ? (
+ <div className="space-y-4">
+ {activeCountdowns.length < MAX_ACTIVE_COUNTDOWNS ? (
+ <button
+ type="button"
+ onClick={() => {
+  resetCountdownFormDraft();
+  setCountdownModalView('form');
+ }}
+ className="w-full py-3 px-4 rounded-2xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center gap-2 shadow-md shadow-amber-400/20 transition cursor-pointer"
+ >
+ <Plus className="w-4 h-4 shrink-0" />
+ <span>Új visszaszámláló létrehozása ({activeCountdowns.length + 1}. / {MAX_ACTIVE_COUNTDOWNS})</span>
+ </button>
+ ) : (
+ <div className={`p-3.5 rounded-2xl border text-xs leading-relaxed ${
+ darkMode ? 'bg-amber-950/25 border-amber-400/40 text-amber-200' : 'bg-amber-50 border-amber-300 text-amber-950'
+ }`}>
+ <p className="font-extrabold">Elérted a maximumot ({MAX_ACTIVE_COUNTDOWNS} / {MAX_ACTIVE_COUNTDOWNS} aktív visszaszámláló).</p>
+ <p className="mt-1 opacity-90">
+ Új indításához válassz egy meglévőt az alábbi listából szerkesztésre, vagy állíts le / okézz le egyet.
+ </p>
+ </div>
+ )}
+
+ {hasActiveCountdowns ? (
  <div className="space-y-2.5">
  <div className="flex items-center justify-between gap-2">
  <span className={`text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
  Futó visszaszámlálók ({activeCountdowns.length} / {MAX_ACTIVE_COUNTDOWNS})
  </span>
- {editingCountdownId && activeCountdowns.length < MAX_ACTIVE_COUNTDOWNS && (
- <button
- type="button"
- onClick={resetCountdownFormDraft}
- className="text-[11px] font-extrabold text-amber-500 hover:text-amber-400 flex items-center gap-1 cursor-pointer"
- >
- <Plus className="w-3.5 h-3.5" /> Új hozzáadása
- </button>
- )}
  </div>
 
  {activeCountdowns.map((cfg) => {
@@ -28758,23 +28587,34 @@ export default function App() {
  );
  })}
  </div>
+ ) : (
+ <div className={`p-5 rounded-2xl border text-center space-y-1.5 ${bgSubCard}`}>
+ <p className={`text-sm font-extrabold ${textStrong}`}>Nincs aktív visszaszámláló</p>
+ <p className={`text-xs ${textMuted}`}>
+ A fenti gombbal indíthatsz új visszaszámlálót, amely minden érintett hallgatónál megjelenik.
+ </p>
+ </div>
  )}
-
- {(editingCountdownId || activeCountdowns.length < MAX_ACTIVE_COUNTDOWNS) ? (
- <form onSubmit={handleSaveCountdown} className={`space-y-4 ${hasActiveCountdowns ? `pt-3 border-t ${darkMode ? 'border-white/10' : 'border-slate-200/80'}` : ''}`}>
+ </div>
+ ) : (
+ <form onSubmit={handleSaveCountdown} className="space-y-4">
  <div className="flex items-center justify-between gap-2">
- <span className={`text-xs font-extrabold uppercase tracking-wider ${textStrong}`}>
- {editingCountdownId ? 'Kiválasztott visszaszámláló szerkesztése' : `Új visszaszámláló indítása (${activeCountdowns.length + 1}. / ${MAX_ACTIVE_COUNTDOWNS})`}
- </span>
- {editingCountdownId && (
  <button
  type="button"
- onClick={resetCountdownFormDraft}
- className={`text-[11px] font-bold underline cursor-pointer ${textMuted}`}
+ disabled={isSavingCountdown}
+ onClick={() => {
+  resetCountdownFormDraft();
+  setCountdownModalView('list');
+ }}
+ className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer ${
+  darkMode ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border-white/10' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+ }`}
  >
- Mégse a szerkesztéshez
+ <ArrowLeft className="w-3.5 h-3.5" /> Vissza a listához
  </button>
- )}
+ <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+ {editingCountdownId ? 'Szerkesztés' : `${activeCountdowns.length + 1}. / ${MAX_ACTIVE_COUNTDOWNS}`}
+ </span>
  </div>
 
  <div>
@@ -29052,7 +28892,10 @@ export default function App() {
  data-no-glass="true"
  type="button"
  disabled={isSavingCountdown}
- onClick={() => setIsCountdownModalOpen(false)}
+ onClick={() => {
+  resetCountdownFormDraft();
+  setCountdownModalView('list');
+ }}
  className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
  >
  Mégse
@@ -29073,15 +28916,6 @@ export default function App() {
  </button>
  </div>
  </form>
- ) : (
- <div className={`p-3.5 rounded-2xl border text-xs leading-relaxed ${
- darkMode ? 'bg-amber-950/25 border-amber-400/40 text-amber-200' : 'bg-amber-50 border-amber-300 text-amber-950'
- }`}>
- <p className="font-extrabold">Elérted a maximumot ({MAX_ACTIVE_COUNTDOWNS} / {MAX_ACTIVE_COUNTDOWNS} aktív visszaszámláló).</p>
- <p className="mt-1 opacity-90">
- Új indításához válassz egy meglévőt a fenti listából szerkesztésre, vagy állíts le / okézz le egyet.
- </p>
- </div>
  )}
  </div>
  </div>

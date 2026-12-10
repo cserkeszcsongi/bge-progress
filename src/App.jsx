@@ -13095,7 +13095,9 @@ export default function App() {
 
          <div className="flex items-center gap-2 shrink-0">
           <span
-           className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums ${
+           className={`inline-flex flex-col items-center justify-center px-2.5 ${
+            !isNotStarted && !isExpired ? 'py-1 rounded-2xl' : 'py-1 rounded-full'
+           } text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
             isNotStarted
              ? darkMode
               ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
@@ -13109,7 +13111,25 @@ export default function App() {
                 : 'bg-amber-100 text-amber-800 border border-amber-300'
            }`}
           >
-           {isNotStarted ? 'Hamarosan' : isExpired ? (isDurationMode ? 'Véget ért!' : 'Lejárt!') : formatted.compactText}
+           {isNotStarted ? (
+            'Hamarosan'
+           ) : isExpired ? (
+            isDurationMode ? 'Véget ért!' : 'Lejárt!'
+           ) : isDurationMode ? (
+            <>
+             <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
+              Folyamatban
+             </span>
+             <span>{formatted.compactText}</span>
+            </>
+           ) : (
+            <>
+             <span>{formatted.compactText}</span>
+             <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
+              múlva
+             </span>
+            </>
+           )}
           </span>
 
           {isExpired && isAdmin && (

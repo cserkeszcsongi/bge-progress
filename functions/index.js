@@ -116,9 +116,10 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
       items.push({
         key: `assess_${subj.id}_${a.id}`,
         kind: 'assessment',
+        eventDate: itemDateIso,
         subjectName: subj.name || 'Névtelen tárgy',
         title: a.title || (a.category === 'ZH' ? 'ZH' : 'Tétel'),
-        badgeLabel: isAwaitingGrading ? `Eredményre vár (${badgeLabel})` : badgeLabel,
+        badgeLabel,
         eventTime,
         triggerMinutesOfDay,
         isCompleted: hasValue,
@@ -142,9 +143,10 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
         items.push({
           key: `joker_${subj.id}_${pZh.id}`,
           kind: 'joker_zh',
+          eventDate: pendingJokerDateIso,
           subjectName: subj.name || 'Névtelen tárgy',
           title: pZh.title || 'Joker ZH',
-          badgeLabel: isAwaiting ? 'Eredményre vár (Joker ZH)' : 'Joker ZH',
+          badgeLabel: 'Joker ZH',
           eventTime,
           triggerMinutesOfDay,
           isCompleted: false,
@@ -173,9 +175,10 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
         items.push({
           key: `autoexam_${subj.id}`,
           kind: 'auto_exam',
+          eventDate: autoExamDateIso,
           subjectName: subj.name || 'Névtelen tárgy',
           title: 'Vizsga',
-          badgeLabel: isAwaiting ? 'Eredményre vár (Vizsga)' : 'Vizsga',
+          badgeLabel: 'Vizsga',
           eventTime,
           triggerMinutesOfDay,
           isCompleted: hasAutoVal,
@@ -197,6 +200,7 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
         items.push({
           key: `prac_${subj.id}_${idx}`,
           kind: 'attendance_practice',
+          eventDate: todayIso,
           subjectName: subj.name || 'Névtelen tárgy',
           title: `${sess.index || idx + 1}. gyakorlat`,
           badgeLabel: 'Gyakorlat',
@@ -219,6 +223,7 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
           items.push({
             key: `lec_${subj.id}_${idx}`,
             kind: 'attendance_lecture',
+            eventDate: todayIso,
             subjectName: subj.name || 'Névtelen tárgy',
             title: `${sess.index || idx + 1}. előadás`,
             badgeLabel: 'Előadás',
@@ -287,7 +292,7 @@ exports.buildDailyRemindersForAllUsers = onSchedule(
   }
 );
 
-// 1. Percenként futó ütemező: napi teendők + lejáró visszaszámlálók kiküldése
+// 1. Percenként futó ütemező: napi teendők + külön „Eredményre vár” + lejáró visszaszámlálók kiküldése
 exports.sendScheduledDailyReminders = onSchedule(
   {
     schedule: 'every 1 minutes',
@@ -298,7 +303,7 @@ exports.sendScheduledDailyReminders = onSchedule(
     const { dateIso, minutesOfDay, nowMs } = getBudapestTimeParts();
     const sendTasks = [];
 
-    // --- A) Napi órák, ZH-k, vizsgák, pluszpontok, eredményre váró tételek ---
+    // --- A) Napi órák, ZH-k, vizsgák, pluszpontok és külön az eredményre váró tételek ---
     const remindersSnap = await db
       .collectionGroup('settings')
       .where('enabled', '==', true)
@@ -316,7 +321,12 @@ exports.sendScheduledDailyReminders = onSchedule(
       const newSentKeys = { ...sentKeys };
       let hasNewSent = false;
 
+      const untimedTimeKey = data.untimedReminderTime || '08:00';
+      const untimedTag = `bge_untimed_${dateIso}_${untimedTimeKey}`;
+      const awaitingTag = `bge_awaiting_grading_${dateIso}_${untimedTimeKey}`;
+
       const dueUntimed = [];
+      const dueAwaiting = [];
       const dueTimed = [];
 
       items.forEach((item) => {
@@ -327,8 +337,20 @@ exports.sendScheduledDailyReminders = onSchedule(
         const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 2;
         if (!isDueWindow) return;
 
+        const isAwaiting = Boolean(
+          item.isAwaitingGrading ||
+            item.statusLabel === 'Eredményre vár' ||
+            String(item.key || '').startsWith('bge_awaiting_grading_')
+        );
+
+        if (isAwaiting) {
+          if (!sentKeys[awaitingTag]) {
+            dueAwaiting.push(item);
+          }
+          return;
+        }
+
         if (!item.eventTime) {
-          const untimedTag = `bge_untimed_${dateIso}_${data.untimedReminderTime || '08:00'}`;
           if (!sentKeys[untimedTag]) {
             dueUntimed.push(item);
           }
@@ -340,7 +362,7 @@ exports.sendScheduledDailyReminders = onSchedule(
         }
       });
 
-      if (dueUntimed.length === 0 && dueTimed.length === 0) continue;
+      if (dueUntimed.length === 0 && dueAwaiting.length === 0 && dueTimed.length === 0) continue;
 
       const tokensSnap = await db
         .collection('fcmTokens')
@@ -351,8 +373,8 @@ exports.sendScheduledDailyReminders = onSchedule(
       const tokens = tokensSnap.docs.map((d) => d.data()?.token).filter(Boolean);
       if (tokens.length === 0) continue;
 
+      // 1) Szigorúan a MAI időpont nélküli teendők ("Ma esedékes")
       if (dueUntimed.length > 0) {
-        const untimedTag = `bge_untimed_${dateIso}_${data.untimedReminderTime || '08:00'}`;
         const summaryLines = dueUntimed
           .slice(0, 4)
           .map((it) => `${it.subjectName}: ${it.title} (${it.badgeLabel})`)
@@ -372,6 +394,47 @@ exports.sendScheduledDailyReminders = onSchedule(
         hasNewSent = true;
       }
 
+      // 2) Különálló értesítés az eredményre váró tételekről ("Eredményre vár" címmel)
+      if (dueAwaiting.length > 0) {
+        const prebuiltAwaiting = dueAwaiting.find(
+          (it) => String(it.key || '').startsWith('bge_awaiting_grading_') && it.notificationBody
+        );
+
+        let awaitingBody = '';
+        if (prebuiltAwaiting) {
+          awaitingBody = prebuiltAwaiting.notificationBody;
+        } else if (dueAwaiting.length === 1) {
+          const single = dueAwaiting[0];
+          const dateStrHu = single.eventDate
+            ? `${String(single.eventDate).replace(/-/g, '.')}.`
+            : '';
+          awaitingBody = `${single.subjectName}: ${single.title}${dateStrHu ? ` (${dateStrHu})` : ''} — még nem rögzítetted az eredményt!`;
+        } else {
+          const lines = dueAwaiting
+            .slice(0, 4)
+            .map((it) => {
+              const dateStrHu = it.eventDate ? `${String(it.eventDate).replace(/-/g, '.')}.` : '';
+              return `${it.subjectName}: ${it.title}${dateStrHu ? ` (${dateStrHu})` : ''}`;
+            })
+            .join(' • ');
+          const extra = dueAwaiting.length > 4 ? ` (+${dueAwaiting.length - 4} további)` : '';
+          awaitingBody = `${lines}${extra}`;
+        }
+
+        sendTasks.push(
+          sendMulticastWithCleanup(tokens, {
+            tag: awaitingTag,
+            title: 'Eredményre vár',
+            body: awaitingBody,
+            url: '/'
+          })
+        );
+
+        newSentKeys[awaitingTag] = nowMs;
+        hasNewSent = true;
+      }
+
+      // 3) Időponthoz kötött mai tételek (órák, ZH-k, vizsgák, reggeli 06:00 összefoglaló)
       for (const { item, tag } of dueTimed) {
         const leadMins = Number(data.timedLeadMinutes) || 0;
         const whenText =
@@ -379,11 +442,24 @@ exports.sendScheduledDailyReminders = onSchedule(
             ? `${leadMins} perc múlva (${item.eventTime}-kor) kezdődik`
             : `Most (${item.eventTime}-kor) kezdődik`;
 
+        const isPrebuiltSummary =
+          String(item.key || '').startsWith('bge_morning_exam_zh_') ||
+          String(item.key || '').startsWith('bge_countdown_');
+
+        const title =
+          isPrebuiltSummary && item.notificationTitle
+            ? item.notificationTitle
+            : `⏰ ${item.badgeLabel}: ${item.subjectName}`;
+        const body =
+          isPrebuiltSummary && item.notificationBody
+            ? item.notificationBody
+            : `${item.title} — ${whenText}!`;
+
         sendTasks.push(
           sendMulticastWithCleanup(tokens, {
             tag,
-            title: `⏰ ${item.badgeLabel}: ${item.subjectName}`,
-            body: `${item.title} — ${whenText}!`,
+            title,
+            body,
             url: '/'
           })
         );

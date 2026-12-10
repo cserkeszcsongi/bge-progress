@@ -8607,9 +8607,19 @@ export default function App() {
  pendingJokerEntry.assessmentId &&
  zhAssessments.some(a => a.id === pendingJokerEntry.assessmentId)
  );
- const pendingJokerZhTitle = hasPendingJokerForSubject
- ? (zhAssessments.find(a => a.id === pendingJokerEntry.assessmentId)?.title || 'ZH')
- : '';
+ const pendingJokerZhObj = hasPendingJokerForSubject
+ ? (zhAssessments.find(a => a.id === pendingJokerEntry.assessmentId) || null)
+ : null;
+ const pendingJokerZhTitle = pendingJokerZhObj ? (pendingJokerZhObj.title || 'ZH') : '';
+ const pendingJokerCurrentRaw = pendingJokerZhObj ? getEffectiveScore(pendingJokerZhObj) : null;
+ const pendingJokerCurrentAchieved =
+ pendingJokerCurrentRaw !== null && pendingJokerCurrentRaw !== undefined && pendingJokerCurrentRaw !== '' && !isNaN(Number(pendingJokerCurrentRaw))
+ ? Number(pendingJokerCurrentRaw)
+ : 0;
+ const pendingJokerTargetScoreForZhMin =
+ hasPendingJokerForSubject && megajanlottZHHianyzik > 0
+ ? +(pendingJokerCurrentAchieved + megajanlottZHHianyzik).toFixed(2)
+ : null;
 
  const autoFailedByNoSignature = Boolean(
  !disablePointCalc &&
@@ -8815,6 +8825,7 @@ export default function App() {
  hasManualGrade,
  hasPendingJokerForSubject,
  pendingJokerZhTitle,
+ pendingJokerTargetScoreForZhMin,
  autoFailedByNoSignature,
  needsAutoExam,
  hasAutoExamScore,
@@ -15797,7 +15808,7 @@ export default function App() {
  : (st.megajanlottTeljesul
  ? `Megajánlott (${st.projectedGrade}) megvan`
  : st.megajanlottPontOk && !st.megajanlottZHOk && st.megajanlottZHHianyzik > 0
- ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell (min. ${formatHu(st.megajanlottMinZH)} p)`
+ ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell (min. ${formatHu(st.megajanlottMinZH)} p)${st.pendingJokerTargetScoreForZhMin !== null ? ` • ${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p` : ''}`
  : st.megajanlottEffectiveHianyzik > 0
  ? `Megajánlotthoz még ${formatHu(st.megajanlottEffectiveHianyzik)} p kell`
  : 'Megajánlott feltételek folyamatban')}
@@ -16108,7 +16119,7 @@ export default function App() {
  }`}>
  {st.megajanlottZHOk
  ? `ZH min. (${formatHu(st.megajanlottMinZH)} p) megvan`
- : `ZH min.-hoz (${formatHu(st.megajanlottMinZH)} p) még ${formatHu(st.megajanlottZHHianyzik)} p kell`}
+ : `ZH min.-hoz (${formatHu(st.megajanlottMinZH)} p) még ${formatHu(st.megajanlottZHHianyzik)} p kell${st.pendingJokerTargetScoreForZhMin !== null ? ` • ${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p` : ''}`}
  </span>
  )}
  </div>
@@ -20762,7 +20773,7 @@ export default function App() {
  : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
  }`}>
  {needsMoreZhPointsAfterTotalMet
- ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell`
+ ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell${st.pendingJokerTargetScoreForZhMin !== null ? ` (${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p)` : ''}`
  : nextGradeText}
  </span>
  )}
@@ -21054,9 +21065,16 @@ export default function App() {
  </span>
  )}
  {needsMoreZhPointsAfterTotalMet && (
+ <>
  <span className={darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold'}>
  ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell a megajánlott jegyhez (min. {formatHu(megajanlottMinZH)} p)
  </span>
+ {st.hasPendingJokerForSubject && st.pendingJokerTargetScoreForZhMin !== null && (
+ <span className={darkMode ? 'text-violet-300 font-semibold' : 'text-violet-700 font-semibold'}>
+ Ehhez a(z) {st.pendingJokerZhTitle}-t legalább {formatHu(st.pendingJokerTargetScoreForZhMin)} p-ra kell megírni
+ </span>
+ )}
+ </>
  )}
  <span className={!needsMoreZhPointsAfterTotalMet && (ms.allMaxed || ms.targetGrade > 2) ? 'text-emerald-500 font-semibold' : textMuted}>
  {nextGradeText}

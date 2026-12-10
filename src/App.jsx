@@ -11596,11 +11596,32 @@ export default function App() {
 
  useEffect(() => {
   if (!hasVisibleCountdowns) return;
-  setCountdownNowMs(Date.now());
-  const timerId = setInterval(() => {
-   setCountdownNowMs(Date.now());
-  }, 1000);
-  return () => clearInterval(timerId);
+  let timerId = null;
+  let cancelled = false;
+
+  const scheduleNextTick = () => {
+   if (cancelled) return;
+   const now = Date.now();
+   setCountdownNowMs(now);
+   const delay = Math.max(50, 1000 - (now % 1000) + 20);
+   timerId = setTimeout(scheduleNextTick, delay);
+  };
+
+  scheduleNextTick();
+
+  const onVis = () => {
+   if (document.visibilityState === 'visible') {
+    if (timerId) clearTimeout(timerId);
+    scheduleNextTick();
+   }
+  };
+  document.addEventListener('visibilitychange', onVis);
+
+  return () => {
+   cancelled = true;
+   if (timerId) clearTimeout(timerId);
+   document.removeEventListener('visibilitychange', onVis);
+  };
  }, [hasVisibleCountdowns, visibleCountdowns.length]);
 
  const getCountdownNotifyFlags = (cfg) => {
@@ -13065,11 +13086,13 @@ export default function App() {
        ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
        : 'bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-400';
 
+     const barWidthPct = Math.round(elapsedPct * 100) / 100;
+
      if (collapsed) {
       return (
        <div
         key={cId}
-        className={`relative rounded-2xl border overflow-hidden transition-all ${
+        className={`relative rounded-2xl border overflow-hidden transition-colors ${
          isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
         } ${borderTone}`}
        >
@@ -13106,9 +13129,8 @@ export default function App() {
 
          <div className="flex items-center gap-2 shrink-0">
           <span
-           className={`inline-flex flex-col items-center justify-center px-2.5 ${
-            !isNotStarted && !isExpired ? 'py-1 rounded-2xl' : 'py-1 rounded-full'
-           } text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
+           style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+           className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
             isNotStarted
              ? darkMode
               ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
@@ -13171,8 +13193,8 @@ export default function App() {
 
         <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
          <div
-          className={`h-full transition-[width] duration-700 ${barGradient}`}
-          style={{ width: `${elapsedPct}%` }}
+          className={`h-full ${barGradient}`}
+          style={{ width: `${barWidthPct}%` }}
          />
         </div>
        </div>
@@ -13182,7 +13204,7 @@ export default function App() {
      return (
       <div
        key={cId}
-       className={`rounded-2xl border p-3.5 sm:p-4 transition-all space-y-3 ${
+       className={`rounded-2xl border p-3.5 sm:p-4 transition-colors space-y-3 ${
         isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
        } ${borderTone}`}
       >

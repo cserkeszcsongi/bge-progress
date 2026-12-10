@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.17',
+    date: '2026. 12. 10.',
+    time: '15:33',
+    changes: [
+      'Visszaszámláló mód választó (Esemény elérkezéséig vs. Esemény időtartama): minden visszaszámlálónál beállítható, hogy egy esemény elérkezéséig számoljon vissza, vagy egy adott időszak (pl. vizsgaidőszak) időtartamát és előrehaladását mutassa a kezdetétől a végéig'
+    ]
+  },
+  {
     version: 'v3.14.16',
     date: '2026. 12. 10.',
     time: '07:19',
@@ -4696,6 +4704,7 @@ export default function App() {
  const [countdownTimeDraft, setCountdownTimeDraft] = useState('');
  const [countdownStartDateDraft, setCountdownStartDateDraft] = useState('');
  const [countdownStartTimeDraft, setCountdownStartTimeDraft] = useState('');
+ const [countdownModeDraft, setCountdownModeDraft] = useState('until');
  const [countdownAudienceDraft, setCountdownAudienceDraft] = useState('all');
  const [countdownNotifyDraft, setCountdownNotifyDraft] = useState({
   before1d: true,
@@ -12570,6 +12579,7 @@ export default function App() {
   setCountdownTimeDraft('');
   setCountdownStartDateDraft('');
   setCountdownStartTimeDraft('');
+  setCountdownModeDraft('until');
   setCountdownAudienceDraft('all');
   setCountdownNotifyDraft({
    before1d: true,
@@ -12589,6 +12599,7 @@ export default function App() {
    setCountdownTimeDraft(isEditAllDay ? '' : normalizeTimeHHMM(targetCountdown.targetTime, ''));
    setCountdownStartDateDraft(targetCountdown.hasCustomStartDate ? (normalizeDateToIso(targetCountdown.startDate) || '') : '');
    setCountdownStartTimeDraft(targetCountdown.hasCustomStartDate ? (normalizeTimeHHMM(targetCountdown.startTime, '') || '') : '');
+   setCountdownModeDraft(targetCountdown.mode === 'duration' ? 'duration' : 'until');
    setCountdownAudienceDraft(targetCountdown.targetAudience === 'gazdinfo' ? 'gazdinfo' : 'all');
    const nf = getCountdownNotifyFlags(targetCountdown);
    setCountdownNotifyDraft({
@@ -12633,7 +12644,12 @@ export default function App() {
    return;
   }
 
+  const countdownMode = countdownModeDraft === 'duration' ? 'duration' : 'until';
   const startDateIso = normalizeDateToIso(countdownStartDateDraft);
+  if (countdownMode === 'duration' && !startDateIso) {
+   alert('Esemény időtartama módban kérlek add meg az időszak kezdő dátumát is!');
+   return;
+  }
   const hasCustomStartDate = Boolean(startDateIso);
   let customStartAtMs = null;
   let startTimeNorm = '';
@@ -12644,7 +12660,11 @@ export default function App() {
    customStartAtMs = new Date(sy, sm - 1, sd, shh, smm, 0, 0).getTime();
    if (isNaN(customStartAtMs)) return;
    if (customStartAtMs >= targetAtMs) {
-    alert('A kezdő dátumnak és időpontnak korábbinak kell lennie a lejárat időpontjánál!');
+    alert(
+     countdownMode === 'duration'
+      ? 'Az időszak kezdetének korábbinak kell lennie a befejezés időpontjánál!'
+      : 'A kezdő dátumnak és időpontnak korábbinak kell lennie a lejárat időpontjánál!'
+    );
     return;
    }
   }
@@ -12673,6 +12693,7 @@ export default function App() {
     id: countdownId,
     active: true,
     acknowledgedByAdmin: false,
+    mode: countdownMode,
     title: trimmedTitle,
     targetDate: dateIso,
     targetTime: isAllDay ? '' : timeNorm,
@@ -12992,6 +13013,7 @@ export default function App() {
    <section className={`${extraMarginClass} space-y-2.5`}>
     {visibleCountdowns.map((cfg) => {
      const cId = cfg.id;
+     const isDurationMode = cfg.mode === 'duration';
      const targetAtMs = Number(cfg.targetAtMs);
      const startedAtMs = Number(cfg.startedAtMs) || (targetAtMs - 1000);
      const isNotStarted = countdownNowMs < startedAtMs;
@@ -13087,7 +13109,7 @@ export default function App() {
                 : 'bg-amber-100 text-amber-800 border border-amber-300'
            }`}
           >
-           {isNotStarted ? 'Hamarosan' : isExpired ? 'Lejárt!' : formatted.compactText}
+           {isNotStarted ? 'Hamarosan' : isExpired ? (isDurationMode ? 'Véget ért!' : 'Lejárt!') : formatted.compactText}
           </span>
 
           {isExpired && isAdmin && (
@@ -13153,6 +13175,17 @@ export default function App() {
            <h2 className={`text-sm sm:text-base font-extrabold leading-tight ${textStrong}`}>
             {cfg.title}
            </h2>
+           {isDurationMode && (
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border shrink-0 ${
+             isNotStarted
+              ? 'bg-sky-500/15 text-sky-400 border-sky-400/35'
+              : isExpired
+               ? 'bg-emerald-500/15 text-emerald-400 border-emerald-400/35'
+               : 'bg-violet-500/15 text-violet-400 border-violet-400/35'
+            }`}>
+             {isNotStarted ? 'Időtartam • Hamarosan' : isExpired ? 'Időtartam • Véget ért' : 'Folyamatban lévő időszak'}
+            </span>
+           )}
            {isAdmin && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
              Célközönség: {audienceLabel}
@@ -13165,9 +13198,11 @@ export default function App() {
              Kezdés: {cfg.startDate.replace(/-/g, '.')}.{cfg.startTime && cfg.startTime !== '00:00' ? ` ${cfg.startTime}` : ''} •
             </span>
            )}
-           <span>Lejárat: {targetLabel}</span>
+           <span>{isDurationMode ? 'Vége' : 'Lejárat'}: {targetLabel}</span>
            {isExpired && (
-            <span className="text-emerald-500 font-extrabold">• Az esemény elérkezett!</span>
+            <span className="text-emerald-500 font-extrabold">
+             {isDurationMode ? '• Az időszak véget ért!' : '• Az esemény elérkezett!'}
+            </span>
            )}
           </p>
          </div>
@@ -13222,13 +13257,17 @@ export default function App() {
         </div>
         <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-semibold">
          <span className={textMuted}>
-          {isNotStarted ? '0% • Hamarosan indul' : isExpired ? '100% • Lejárt' : `${formatHu(elapsedPct, 0)}% eltelt`}
+          {isNotStarted
+           ? '0% • Hamarosan indul'
+           : isExpired
+            ? (isDurationMode ? '100% • Véget ért' : '100% • Lejárt')
+            : `${formatHu(elapsedPct, 0)}% eltelt`}
          </span>
          <span className={isNotStarted ? 'text-sky-500 font-bold' : isExpired ? 'text-emerald-500 font-bold' : textMuted}>
           {isNotStarted
-           ? 'Még nem indult el'
+           ? (isDurationMode ? 'Még nem kezdődött el' : 'Még nem indult el')
            : isExpired
-            ? (isAdmin ? 'Admin jóváhagyásra vár' : 'Elérkezett a kitűzött időpont!')
+            ? (isAdmin ? 'Admin jóváhagyásra vár' : (isDurationMode ? 'Az időszak véget ért!' : 'Elérkezett a kitűzött időpont!'))
             : `${formatHu(Math.max(0, 100 - elapsedPct), 0)}% van hátra`}
          </span>
         </div>
@@ -28686,17 +28725,61 @@ export default function App() {
  type="text"
  required
  maxLength={100}
- placeholder="Pl. Tárgyfelvétel kezdete / ZH határidő"
+ placeholder={countdownModeDraft === 'duration' ? 'Pl. Vizsgaidőszak / Szorgalmi időszak' : 'Pl. Tárgyfelvétel kezdete / ZH határidő'}
  value={countdownTitleDraft}
  onChange={(e) => setCountdownTitleDraft(e.target.value)}
  className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
  />
  </div>
 
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Visszaszámláló típusa *
+ </label>
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+ <button
+ type="button"
+ onClick={() => setCountdownModeDraft('until')}
+ className={`p-3 rounded-xl text-left border transition cursor-pointer ${
+ countdownModeDraft === 'until'
+ ? 'bg-amber-400/20 border-amber-400 text-amber-500 shadow-xs'
+ : darkMode
+  ? 'bg-slate-800/70 text-slate-300 border-white/10 hover:bg-slate-800'
+  : 'bg-white/70 text-slate-700 border-slate-200 hover:bg-slate-100'
+ }`}
+ >
+ <span className={`block text-xs sm:text-sm font-extrabold ${countdownModeDraft === 'until' ? (darkMode ? 'text-amber-300' : 'text-amber-900') : textStrong}`}>
+ Esemény elérkezéséig
+ </span>
+ <span className={`block text-[10px] mt-0.5 leading-snug ${textMuted}`}>
+ Egy esemény kezdetéig vagy határidejéig hátralévő időt mutatja.
+ </span>
+ </button>
+ <button
+ type="button"
+ onClick={() => setCountdownModeDraft('duration')}
+ className={`p-3 rounded-xl text-left border transition cursor-pointer ${
+ countdownModeDraft === 'duration'
+ ? 'bg-violet-500/20 border-violet-400 text-violet-400 shadow-xs'
+ : darkMode
+  ? 'bg-slate-800/70 text-slate-300 border-white/10 hover:bg-slate-800'
+  : 'bg-white/70 text-slate-700 border-slate-200 hover:bg-slate-100'
+ }`}
+ >
+ <span className={`block text-xs sm:text-sm font-extrabold ${countdownModeDraft === 'duration' ? (darkMode ? 'text-violet-300' : 'text-violet-900') : textStrong}`}>
+ Esemény időtartama
+ </span>
+ <span className={`block text-[10px] mt-0.5 leading-snug ${textMuted}`}>
+ Egy időszak (pl. vizsgaidőszak) kezdetétől a végéig számol vissza.
+ </span>
+ </button>
+ </div>
+ </div>
+
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
  <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
- Lejárat dátuma *
+ {countdownModeDraft === 'duration' ? 'Időszak vége (dátum) *' : 'Lejárat dátuma *'}
  </label>
  <input
  type="date"
@@ -28709,7 +28792,7 @@ export default function App() {
  <div>
  <div className="flex items-center justify-between gap-2 mb-1.5">
  <label className={`block text-xs font-extrabold uppercase tracking-wider ${textMuted}`}>
- Lejárat ideje (opcionális)
+ {countdownModeDraft === 'duration' ? 'Időszak vége (idő, opcionális)' : 'Lejárat ideje (opcionális)'}
  </label>
  {countdownTimeDraft && (
  <button
@@ -28737,9 +28820,9 @@ export default function App() {
  <div className={`p-3.5 rounded-2xl border space-y-2.5 ${bgSubCard}`}>
  <div className="flex items-center justify-between gap-2">
  <span className={`text-[11px] font-extrabold uppercase tracking-wider ${textStrong}`}>
- Kezdő dátum (opcionális)
+ {countdownModeDraft === 'duration' ? 'Időszak kezdete *' : 'Kezdő dátum (opcionális)'}
  </span>
- {(countdownStartDateDraft || countdownStartTimeDraft) && (
+ {countdownModeDraft !== 'duration' && (countdownStartDateDraft || countdownStartTimeDraft) && (
  <button
  data-no-glass="true"
  type="button"
@@ -28756,10 +28839,11 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
  <label className={`block text-[11px] font-bold mb-1 ${textMuted}`}>
- Kezdés dátuma
+ {countdownModeDraft === 'duration' ? 'Kezdés dátuma *' : 'Kezdés dátuma'}
  </label>
  <input
  type="date"
+ required={countdownModeDraft === 'duration'}
  value={countdownStartDateDraft}
  onChange={(e) => setCountdownStartDateDraft(e.target.value)}
  className={`w-full border rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none ${inputStyle}`}
@@ -28779,7 +28863,9 @@ export default function App() {
  </div>
  </div>
  <p className={`text-[11px] leading-relaxed ${textMuted}`}>
- Ha üresen hagyod, a haladási sáv automatikusan a közzététel időpontjától számol vissza.
+ {countdownModeDraft === 'duration'
+  ? 'A kezdési időpontig „Hamarosan” felirat jelenik meg, majd elindul a visszaszámlálás az időszak végéig.'
+  : 'Ha üresen hagyod, a haladási sáv automatikusan a közzététel időpontjától számol vissza.'}
  </p>
  </div>
 

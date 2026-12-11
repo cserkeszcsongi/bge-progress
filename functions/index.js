@@ -116,6 +116,7 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
       items.push({
         key: `assess_${subj.id}_${a.id}`,
         kind: 'assessment',
+        category: a.category || '',
         eventDate: itemDateIso,
         subjectName: subj.name || 'Névtelen tárgy',
         title: a.title || (a.category === 'ZH' ? 'ZH' : 'Tétel'),
@@ -237,6 +238,68 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
     }
   });
 
+  // 5. Reggeli 06:00-s ZH / Vizsga / Joker ZH emlékeztető összefoglaló (bezárt appnál is!)
+  const morningExamItems = items.filter((it) => {
+    if (!it || it.isCompleted || it.isAwaitingGrading) return false;
+    return (
+      it.kind === 'joker_zh' ||
+      it.kind === 'auto_exam' ||
+      it.badgeLabel === 'Vizsga' ||
+      (it.kind === 'assessment' && it.category === 'ZH')
+    );
+  });
+
+  if (morningExamItems.length > 0) {
+    let morningTitle = '';
+    let morningBody = '';
+
+    if (morningExamItems.length === 1) {
+      const single = morningExamItems[0];
+      const isJoker = single.kind === 'joker_zh';
+      const isExam = single.kind === 'auto_exam' || single.badgeLabel === 'Vizsga';
+      morningTitle = isJoker
+        ? `👑 Ma esedékes Joker ZH: ${single.subjectName}`
+        : isExam
+        ? `🎓 Ma esedékes vizsga: ${single.subjectName}`
+        : `📝 Ma esedékes ZH: ${single.subjectName}`;
+      morningBody = `${single.title}${single.eventTime ? ` (${single.eventTime}-kor)` : ''} — ma írod, sok sikert!`;
+    } else {
+      const typeSet = [];
+      if (morningExamItems.some((it) => it.kind === 'assessment' && it.category === 'ZH' && it.badgeLabel !== 'Vizsga')) {
+        typeSet.push('ZH');
+      }
+      if (morningExamItems.some((it) => it.kind === 'auto_exam' || it.badgeLabel === 'Vizsga')) {
+        typeSet.push('vizsga');
+      }
+      if (morningExamItems.some((it) => it.kind === 'joker_zh')) {
+        typeSet.push('Joker ZH');
+      }
+      const typeLabelJoined = typeSet.length > 0 ? typeSet.join(' / ') : 'ZH / vizsga';
+      const summaryParts = morningExamItems
+        .slice(0, 4)
+        .map((it) => `${it.subjectName}: ${it.title}${it.eventTime ? ` (${it.eventTime})` : ''}`)
+        .join(' • ');
+      const extraTxt = morningExamItems.length > 4 ? ` (+${morningExamItems.length - 4} további)` : '';
+      morningTitle = `📝 Ma esedékes ${typeLabelJoined} (${morningExamItems.length} db)`;
+      morningBody = `${summaryParts}${extraTxt}`;
+    }
+
+    items.unshift({
+      key: `bge_morning_exam_zh_${todayIso}`,
+      kind: 'morning_exam_zh',
+      eventDate: todayIso,
+      subjectName: morningExamItems.length === 1 ? morningExamItems[0].subjectName : 'Mai számonkérések',
+      title: morningExamItems.map((it) => it.title).join(', '),
+      badgeLabel: 'Reggeli ZH / Vizsga',
+      eventTime: morningExamItems[0].eventTime || '06:00',
+      triggerMinutesOfDay: 6 * 60,
+      isCompleted: false,
+      isAwaitingGrading: false,
+      notificationTitle: morningTitle,
+      notificationBody: morningBody
+    });
+  }
+
   return items;
 }
 
@@ -355,7 +418,10 @@ exports.sendScheduledDailyReminders = onSchedule(
             dueUntimed.push(item);
           }
         } else {
-          const timedTag = `bge_timed_${dateIso}_${item.key}_${data.timedLeadMinutes ?? 20}`;
+          const isMorningZh = String(item.key || '').startsWith('bge_morning_exam_zh_');
+          const timedTag = isMorningZh
+            ? String(item.key)
+            : `bge_timed_${dateIso}_${item.key}_${data.timedLeadMinutes ?? 20}`;
           if (!sentKeys[timedTag]) {
             dueTimed.push({ item, tag: timedTag });
           }

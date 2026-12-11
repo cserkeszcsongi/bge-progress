@@ -4722,6 +4722,7 @@ export default function App() {
  const [countdownModalView, setCountdownModalView] = useState('list');
  const [editingCountdownId, setEditingCountdownId] = useState(null);
  const [countdownTitleDraft, setCountdownTitleDraft] = useState('');
+ const [countdownNotesDraft, setCountdownNotesDraft] = useState('');
  const [countdownDateDraft, setCountdownDateDraft] = useState('');
  const [countdownTimeDraft, setCountdownTimeDraft] = useState('');
  const [countdownStartDateDraft, setCountdownStartDateDraft] = useState('');
@@ -12727,6 +12728,7 @@ export default function App() {
   const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
   setEditingCountdownId(null);
   setCountdownTitleDraft('');
+  setCountdownNotesDraft('');
   setCountdownDateDraft(iso);
   setCountdownTimeDraft('');
   setCountdownStartDateDraft('');
@@ -12746,6 +12748,7 @@ export default function App() {
   if (targetCountdown && targetCountdown.id) {
    setEditingCountdownId(targetCountdown.id);
    setCountdownTitleDraft(targetCountdown.title || '');
+   setCountdownNotesDraft(targetCountdown.notes || '');
    setCountdownDateDraft(normalizeDateToIso(targetCountdown.targetDate) || getTodayIsoLocal());
    const isEditAllDay = Boolean(targetCountdown.isAllDay === true || targetCountdown.targetTime === '');
    setCountdownTimeDraft(isEditAllDay ? '' : normalizeTimeHHMM(targetCountdown.targetTime, ''));
@@ -12849,6 +12852,7 @@ export default function App() {
     acknowledgedByAdmin: false,
     mode: countdownMode,
     title: trimmedTitle,
+    notes: String(countdownNotesDraft || '').trim(),
     targetDate: dateIso,
     targetTime: isAllDay ? '' : timeNorm,
     isAllDay,
@@ -13234,6 +13238,25 @@ export default function App() {
          <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
           {cfg.title}
          </span>
+         {cfg.notes && String(cfg.notes).trim() !== '' && (
+          <button
+           type="button"
+           data-no-glass="true"
+           onClick={() => setInfoTooltipModal({
+            title: cfg.title || 'Megjegyzések',
+            body: String(cfg.notes).trim()
+           })}
+           title="Megjegyzések megtekintése"
+           aria-label="Megjegyzések megtekintése"
+           className={`bg-transparent p-1 rounded-full transition cursor-pointer shrink-0 ${
+            darkMode
+             ? 'text-slate-300 hover:text-amber-300 hover:bg-white/10'
+             : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
+           }`}
+          >
+           <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </button>
+         )}
          {isAdmin && (
           <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
            {audienceLabel}
@@ -19034,24 +19057,7 @@ export default function App() {
  <span className={`text-2xl sm:text-3xl font-extrabold ${textStrong}`}>
  {formatHu(group.avgWeighted, 2)}
  </span>
- <button
- data-no-glass="true"
- type="button"
- onClick={() => setInfoTooltipModal({
-  title: 'Tanéves súlyozott átlag',
-  body: 'Ez a súlyozott átlag. Minden tanév végén (tavasszal) a 2 félév átlagát összesítve nézik, és ez alapján sorolhatnak át önköltséges finanszírozásba, vagy államilag támogatottba.'
- })}
- title="Mi ez az átlag?"
- aria-label="Információ a tanéves súlyozott átlagról"
- className={`bg-transparent p-1 rounded-full transition cursor-pointer ${
-  darkMode
-   ? 'text-slate-400 hover:text-amber-300 hover:bg-slate-800/70'
-   : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
- }`}
- >
- <Info className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
- </button>
- {group.activeCount > 0 && (
+{group.activeCount > 0 && (
  <span className={`text-xs font-bold ${
  diffFromThreshold >= 0 ? 'text-emerald-500' : 'text-rose-500'
  }`}>
@@ -19989,30 +19995,7 @@ export default function App() {
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
  </div>
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <div className="flex items-center justify-between gap-1.5">
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Korrigált KI (KKI)</p>
- <button
- data-no-glass="true"
- type="button"
- onClick={() => setInfoTooltipModal({
-  kind: 'kki_breakdown',
-  title: 'Korrigált kreditindex (KKI) és átlag',
-  kki: kpis.kki,
-  atlag: kpis.atlag,
-  teljesitettKredit: kpis.teljesitettKredit,
-  felvettKredit: kpis.felvettKredit
- })}
- title="Mi az a KKI?"
- aria-label="Információ a korrigált kreditindexről (KKI)"
- className={`bg-transparent p-0.5 -mr-0.5 rounded-full transition cursor-pointer shrink-0 ${
-  darkMode
-   ? 'text-slate-400 hover:text-amber-300 hover:bg-slate-800/70'
-   : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
- }`}
- >
- <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
- </button>
- </div>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.kki}</p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Ösztöndíjakhoz nézik</p>
  </div>
@@ -25626,7 +25609,7 @@ export default function App() {
   </div>
  </div>
  ) : (
- <p className={`text-xs sm:text-sm leading-relaxed ${textStrong}`}>
+ <p className={`text-xs sm:text-sm leading-relaxed whitespace-pre-line ${textStrong}`}>
  {infoTooltipModal.body}
  </p>
  )}
@@ -28820,6 +28803,20 @@ export default function App() {
  value={countdownTitleDraft}
  onChange={(e) => setCountdownTitleDraft(e.target.value)}
  className={`w-full border rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <div>
+ <label className={`block text-xs font-extrabold uppercase tracking-wider mb-1.5 ${textMuted}`}>
+ Megjegyzések (opcionális)
+ </label>
+ <textarea
+ rows={3}
+ maxLength={600}
+ placeholder="Ide írhatsz plusz infókat, részleteket a visszaszámlálóhoz (a cím melletti (i) ikonra kattintva jelenik meg)..."
+ value={countdownNotesDraft}
+ onChange={(e) => setCountdownNotesDraft(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none resize-y ${inputStyle}`}
  />
  </div>
 

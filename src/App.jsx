@@ -19320,7 +19320,7 @@ export default function App() {
  darkMode ? 'border-slate-800' : 'border-slate-100'
  }`}>
  {(() => {
-  const reclassInfo = getReclassificationSubInfo(semName, semStats.atlagNum, semStats.teljesitettKredit > 0);
+  const reclassInfo = getReclassificationSubInfo(sem, semStats.atlagNum, semStats.teljesitettKredit > 0);
   return (
    <div className={`space-y-0.5 ${textMuted}`}>
     <div>

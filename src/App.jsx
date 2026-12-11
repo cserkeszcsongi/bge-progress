@@ -9102,17 +9102,29 @@ export default function App() {
  return list;
  }, [subjects, selectedSemester, sortMode, subjectStatsMap, customOrderMap]);
 
+ const getFinalGradeForAvgCalc = (subj) => {
+ const st = subjectStatsMap[subj.id] || calcStats(subj);
+ if (st.isFailed) return 1;
+ if ((st.isSubjectCompleted || st.hasManualGrade) && st.projectedGrade && st.projectedGrade >= 2 && st.projectedGrade <= 5) {
+ return st.projectedGrade;
+ }
+ return null;
+ };
+
+ const getDefaultGradeForAvgCalc = (subj) => {
+ const finalGrade = getFinalGradeForAvgCalc(subj);
+ if (finalGrade !== null) return finalGrade;
+ const st = subjectStatsMap[subj.id] || calcStats(subj);
+ if (st.projectedGrade && st.projectedGrade >= 2 && st.projectedGrade <= 5) {
+ return st.projectedGrade;
+ }
+ return 3;
+ };
+
  const handleOpenAvgCalcModal = () => {
  const initialMap = {};
  semesterSubjects.forEach(subj => {
- const st = subjectStatsMap[subj.id] || calcStats(subj);
- if (st.isFailed) {
- initialMap[subj.id] = 1;
- } else if (st.projectedGrade && st.projectedGrade >= 2 && st.projectedGrade <= 5) {
- initialMap[subj.id] = st.projectedGrade;
- } else {
- initialMap[subj.id] = 3;
- }
+ initialMap[subj.id] = getDefaultGradeForAvgCalc(subj);
  });
  setAvgCalcGrades(initialMap);
  setIsAvgCalcOpen(true);
@@ -22541,7 +22553,8 @@ export default function App() {
  onClick={() => {
  const allSet = {};
  semesterSubjects.forEach(s => {
- allSet[s.id] = presetGrade;
+ const finalGrade = getFinalGradeForAvgCalc(s);
+ allSet[s.id] = finalGrade !== null ? finalGrade : presetGrade;
  });
  setAvgCalcGrades(allSet);
  }}
@@ -22572,7 +22585,9 @@ export default function App() {
 
  <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-3 flex-1 min-h-0 max-w-3xl w-full mx-auto">
  {semesterSubjects.map(subj => {
- const currentVal = avgCalcGrades[subj.id] ?? 3;
+ const finalGrade = getFinalGradeForAvgCalc(subj);
+ const defaultGrade = getDefaultGradeForAvgCalc(subj);
+ const currentVal = avgCalcGrades[subj.id] ?? defaultGrade;
  const isExcluded = currentVal === 0;
  const isFailGrade = currentVal === 1;
 
@@ -22654,6 +22669,19 @@ export default function App() {
  }`}>
  {(subj.courseType || 'mandatory') === 'elective' ? 'Szab. vál.' : 'Kötelező'}
  </span>
+ {finalGrade !== null && (
+ <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold border ${
+ finalGrade === 1
+ ? darkMode
+ ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+ : 'bg-rose-50 text-rose-700 border-rose-300'
+ : darkMode
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+ : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ }`}>
+ {finalGrade === 1 ? 'Végleges: X' : `Végleges: ${finalGrade}`}
+ </span>
+ )}
  </div>
  <p className={`text-sm font-bold leading-snug mt-0.5 ${textStrong}`}>{subj.name}</p>
  </div>
@@ -22684,7 +22712,7 @@ export default function App() {
  onClick={() =>
  setAvgCalcGrades(prev => ({
  ...prev,
- [subj.id]: isExcluded ? 3 : 0
+ [subj.id]: isExcluded ? defaultGrade : 0
  }))
  }
  title="Tárgy kihagyása az átlagszámításból"

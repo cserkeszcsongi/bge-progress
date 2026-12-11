@@ -888,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.14.18',
+    date: '2026. 12. 11.',
+    time: '11:07',
+    changes: [
+      'Kreditindex (KI) eltávolítása: az alkalmazás minden nézetében és az Átlagszámolóban is kizárólag a Korrigált kreditindex (KKI) és a Súlyozott átlag jelenik meg',
+      'Egyértelmű magyarázó feliratok minden átlagkártya alatt: mindenhol látható, hogy a Korrigált kreditindexet az ösztöndíjakhoz, a Súlyozott átlagot pedig az átsoroláshoz nézik',
+      'Félévfüggő átsorolási kijelzés: őszi (/1) félévben a Súlyozott átlag kártyán és az Átlagszámolóban is megjelenik, minimum mekkora átlag kell még a tavaszi (/2) félévben; tavaszi (/2) félévben pedig az aktuális féléves mellett a 2 féléves tanéves átlag is látható'
+    ]
+  },
+  {
     version: 'v3.14.17',
     date: '2026. 12. 10.',
     time: '15:33',
@@ -9060,6 +9070,77 @@ export default function App() {
  };
  });
  }, [semesters, subjectsBySemesterMap, subjectStatsMap, semesterOrdinalMap, reclassificationThreshold]);
+
+ const getReclassificationSubInfo = (semName, currentAvgNum, hasCompletedCredits) => {
+  const info = parseAcademicYearInfo(semName);
+  if (info.term === 1) {
+   if (hasCompletedCredits) {
+    const needed = Math.max(0, +(reclassificationThreshold * 2 - currentAvgNum).toFixed(2));
+    return {
+     term: 1,
+     neededSpringAvg: needed,
+     annualAvg: null,
+     detailText: needed > 0
+      ? `/2-ben kell: min. ${formatHu(needed, 2)}`
+      : '/2-ben is biztos!',
+     isSafe: needed <= 5
+    };
+   }
+   return {
+    term: 1,
+    neededSpringAvg: null,
+    annualAvg: null,
+    detailText: `Küszöb: ${formatHu(reclassificationThreshold, 2)}`,
+    isSafe: true
+   };
+  }
+  if (info.term === 2) {
+   const group = academicYearGroups.find(g => g.yearKey === info.yearKey);
+   const fallItem = group?.items?.find(it => it.term === 1 && it.stats.teljesitettKredit > 0) || null;
+   if (fallItem && hasCompletedCredits) {
+    const annualAvg = (fallItem.stats.atlagNum + currentAvgNum) / 2;
+    return {
+     term: 2,
+     neededSpringAvg: null,
+     annualAvg,
+     detailText: `Éves átlag: ${formatHu(annualAvg, 2)}`,
+     isSafe: annualAvg >= reclassificationThreshold
+    };
+   }
+   if (fallItem && !hasCompletedCredits) {
+    return {
+     term: 2,
+     neededSpringAvg: null,
+     annualAvg: fallItem.stats.atlagNum,
+     detailText: `Éves (eddig): ${formatHu(fallItem.stats.atlagNum, 2)}`,
+     isSafe: fallItem.stats.atlagNum >= reclassificationThreshold
+    };
+   }
+   if (hasCompletedCredits) {
+    return {
+     term: 2,
+     neededSpringAvg: null,
+     annualAvg: currentAvgNum,
+     detailText: `Éves átlag: ${formatHu(currentAvgNum, 2)}`,
+     isSafe: currentAvgNum >= reclassificationThreshold
+    };
+   }
+   return {
+    term: 2,
+    neededSpringAvg: null,
+    annualAvg: null,
+    detailText: `Küszöb: ${formatHu(reclassificationThreshold, 2)}`,
+    isSafe: true
+   };
+  }
+  return {
+   term: null,
+   neededSpringAvg: null,
+   annualAvg: null,
+   detailText: `Küszöb: ${formatHu(reclassificationThreshold, 2)}`,
+   isSafe: currentAvgNum >= reclassificationThreshold
+  };
+ };
 
  const semesterSubjects = useMemo(() => {
  const rawList = subjects.filter(s => s.semester === selectedSemester);
@@ -19228,6 +19309,9 @@ export default function App() {
  <p className={`text-lg sm:text-xl font-extrabold mt-1 ${textStrong}`}>
  {semStats.kki}
  </p>
+ <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+ Ösztöndíjakhoz nézik
+ </p>
  </div>
  </div>
  </div>
@@ -19235,9 +19319,19 @@ export default function App() {
  <div className={`pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${
  darkMode ? 'border-slate-800' : 'border-slate-100'
  }`}>
- <span className={textMuted}>
- Súlyozott átlag: <strong className={textStrong}>{semStats.atlag}</strong> • Aláírás: <strong className={textStrong}>{semStats.alairtDb}/{semStats.osszesTargy}</strong>
- </span>
+ {(() => {
+  const reclassInfo = getReclassificationSubInfo(semName, semStats.atlagNum, semStats.teljesitettKredit > 0);
+  return (
+   <div className={`space-y-0.5 ${textMuted}`}>
+    <div>
+     Súlyozott átlag: <strong className={textStrong}>{semStats.atlag}</strong> • Aláírás: <strong className={textStrong}>{semStats.alairtDb}/{semStats.osszesTargy}</strong>
+    </div>
+    <div className="text-[10px]">
+     Átsoroláshoz nézik • <strong className={reclassInfo.isSafe ? 'text-emerald-500' : 'text-amber-500'}>{reclassInfo.detailText}</strong>
+    </div>
+   </div>
+  );
+ })()}
  <span className="font-semibold text-amber-500 group-hover:translate-x-0.5 transition-transform ml-auto">
  Megnyitás →
  </span>
@@ -19874,7 +19968,7 @@ export default function App() {
   </div>
  </section>
 
- <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
+ <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Aláírások</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.alairtDb} / {kpis.osszesTargy}</p>
@@ -19895,11 +19989,6 @@ export default function App() {
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
  </div>
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditindex (KI)</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.ki}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>30 kreditre vetítve</p>
- </div>
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <div className="flex items-center justify-between gap-1.5">
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Korrigált KI (KKI)</p>
  <button
@@ -19907,8 +19996,7 @@ export default function App() {
  type="button"
  onClick={() => setInfoTooltipModal({
   kind: 'kki_breakdown',
-  title: 'Kreditindex (KKI) és átlagok',
-  ki: kpis.ki,
+  title: 'Korrigált kreditindex (KKI) és átlag',
   kki: kpis.kki,
   atlag: kpis.atlag,
   teljesitettKredit: kpis.teljesitettKredit,
@@ -19926,18 +20014,26 @@ export default function App() {
  </button>
  </div>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.kki}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>ösztöndíj alapja</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Ösztöndíjakhoz nézik</p>
  </div>
+ {(() => {
+  const dashReclass = getReclassificationSubInfo(selectedSemester, kpis.atlagNum, kpis.teljesitettKredit > 0);
+  return (
+   <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+    <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Súlyozott átlag</p>
+    <p className={`text-xl sm:text-2xl font-bold mt-1 ${
+     kpis.teljesitettKredit > 0
+      ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
+      : textStrong
+    }`}>{kpis.atlag}</p>
+    <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Átsoroláshoz nézik</p>
+    <p className={`text-[10px] sm:text-[11px] font-bold mt-0.5 ${
+     dashReclass.isSafe ? 'text-emerald-500' : 'text-amber-500'
+    }`}>{dashReclass.detailText}</p>
+   </div>
+  );
+ })()}
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Súlyozott átlag</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${
- kpis.teljesitettKredit > 0
-  ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
-  : textStrong
- }`}>{kpis.atlag}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített tárgyak alapján</p>
- </div>
- <div className={`col-span-2 sm:col-span-3 lg:col-span-2 p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Féléves pontarány</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.pontArany}%</p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>
@@ -22530,35 +22626,43 @@ export default function App() {
  <div className={`px-4 sm:px-6 py-3.5 border-b shrink-0 ${
  darkMode ? 'bg-slate-900/90 border-slate-800' : 'bg-cyan-50/70 border-slate-200'
  }`}>
- <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
- <div className={`p-2.5 rounded-xl border ${bgCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Súlyozott átlag</span>
- <strong className={`text-lg sm:text-xl font-extrabold ${
- avgCalcSummary.weightedAvg >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500'
- }`}>
- {formatHu(avgCalcSummary.weightedAvg, 2)}
- </strong>
- </div>
- <div className={`p-2.5 rounded-xl border ${bgCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Kreditindex (KI)</span>
- <strong className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>
- {formatHu(avgCalcSummary.ki, 2)}
- </strong>
- </div>
- <div className={`p-2.5 rounded-xl border ${bgCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Korrigált KI (KKI)</span>
- <strong className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>
- {formatHu(avgCalcSummary.kki, 2)}
- </strong>
- </div>
- <div className={`p-2.5 rounded-xl border ${bgCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Teljesített kr.</span>
- <strong className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>
- {avgCalcSummary.completedCredits}{' '}
- <span className={`text-xs font-semibold ${textMuted}`}>/ {avgCalcSummary.totalTakenCredits}</span>
- </strong>
- </div>
- </div>
+ {(() => {
+  const avgReclass = getReclassificationSubInfo(
+   selectedSemester,
+   avgCalcSummary.weightedAvg,
+   avgCalcSummary.completedCredits > 0
+  );
+  return (
+   <div className="grid grid-cols-3 gap-2 text-center">
+    <div className={`p-2.5 rounded-xl border ${bgCard}`}>
+     <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Súlyozott átlag</span>
+     <strong className={`text-lg sm:text-xl font-extrabold block ${
+      avgCalcSummary.weightedAvg >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500'
+     }`}>
+      {formatHu(avgCalcSummary.weightedAvg, 2)}
+     </strong>
+     <span className={`text-[9px] sm:text-[10px] block mt-0.5 ${textMuted}`}>Átsoroláshoz nézik</span>
+     <span className={`text-[9px] sm:text-[10px] font-bold block ${
+      avgReclass.isSafe ? 'text-emerald-500' : 'text-amber-500'
+     }`}>{avgReclass.detailText}</span>
+    </div>
+    <div className={`p-2.5 rounded-xl border ${bgCard}`}>
+     <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Korrigált KI (KKI)</span>
+     <strong className={`text-lg sm:text-xl font-extrabold block ${textStrong}`}>
+      {formatHu(avgCalcSummary.kki, 2)}
+     </strong>
+     <span className={`text-[9px] sm:text-[10px] block mt-0.5 ${textMuted}`}>Ösztöndíjakhoz nézik</span>
+    </div>
+    <div className={`p-2.5 rounded-xl border ${bgCard}`}>
+     <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Teljesített kr.</span>
+     <strong className={`text-lg sm:text-xl font-extrabold block ${textStrong}`}>
+      {avgCalcSummary.completedCredits}{' '}
+      <span className={`text-xs font-semibold ${textMuted}`}>/ {avgCalcSummary.totalTakenCredits}</span>
+     </strong>
+    </div>
+   </div>
+  );
+ })()}
 
  <div className="flex flex-wrap items-center justify-between gap-1.5 mt-2.5">
  <span className={`text-[11px] font-semibold ${textMuted}`}>Gyors kitöltés:</span>
@@ -25460,33 +25564,23 @@ export default function App() {
       : 'bg-white border-slate-200 shadow-xs'
    }`}>
     <p className={`text-[11px] font-semibold uppercase tracking-wide ${textMuted}`}>
-     Kreditindex (KKI)
+     Aktuális értékeid
     </p>
     <div className="flex items-center flex-wrap gap-2 mt-1.5">
-     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-lg sm:text-xl font-extrabold ${
-      darkMode
-       ? 'bg-sky-500/15 border-sky-400/70 text-sky-200'
-       : 'bg-sky-50 border-sky-400 text-sky-900'
-     }`}>
-      <span className="w-4 h-4 rounded-full bg-sky-500 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">1</span>
-      {infoTooltipModal.ki}
-     </span>
      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-sm sm:text-base font-extrabold ${
       darkMode
        ? 'bg-amber-400/15 border-amber-400/80 text-amber-200'
        : 'bg-amber-50 border-amber-400 text-amber-900'
      }`}>
-      <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black inline-flex items-center justify-center shrink-0">2</span>
-      ({infoTooltipModal.kki})
+      <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black inline-flex items-center justify-center shrink-0">1</span>
+      KKI: {infoTooltipModal.kki}
      </span>
-    </div>
-    <div className="mt-2.5">
-     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-xs sm:text-sm font-bold ${
+     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 text-sm sm:text-base font-extrabold ${
       darkMode
        ? 'bg-emerald-500/15 border-emerald-400/70 text-emerald-200'
        : 'bg-emerald-50 border-emerald-400 text-emerald-900'
      }`}>
-      <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">3</span>
+      <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">2</span>
       Súlyozott átlag: {infoTooltipModal.atlag}
      </span>
     </div>
@@ -25503,29 +25597,15 @@ export default function App() {
   {/* Számozott, színkódolt magyarázatok */}
   <div className="space-y-2.5">
    <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
-    darkMode ? 'bg-sky-950/25 border-sky-500/35' : 'bg-sky-50/70 border-sky-200'
-   }`}>
-    <span className="w-5 h-5 rounded-full bg-sky-500 text-white text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">1</span>
-    <div className="min-w-0 text-xs leading-relaxed">
-     <p className={`font-extrabold ${darkMode ? 'text-sky-200' : 'text-sky-950'}`}>
-      Kreditindex (KI): <span className="font-black">{infoTooltipModal.ki}</span>
-     </p>
-     <p className={textMuted}>
-      A félévben teljesített kreditek és jegyek súlyozott összege osztva 30-cal. A féléves tanulmányi teljesítményedet mutatja.
-     </p>
-    </div>
-   </div>
-
-   <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
     darkMode ? 'bg-amber-950/25 border-amber-400/40' : 'bg-amber-50/80 border-amber-200'
    }`}>
-    <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">2</span>
+    <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">1</span>
     <div className="min-w-0 text-xs leading-relaxed">
      <p className={`font-extrabold ${darkMode ? 'text-amber-200' : 'text-amber-950'}`}>
       Korrigált kreditindex (KKI): <span className="font-black">{infoTooltipModal.kki}</span>
      </p>
      <p className={textMuted}>
-      A kreditindex a teljesített/felvett kreditek arányával korrigálva. <strong className={textStrong}>Minden félévben ezt nézik a tanulmányi ösztöndíjhoz!</strong>
+      A félévben teljesített kreditek és jegyek alapján, a teljesített/felvett kreditek arányával korrigálva. <strong className={textStrong}>Minden félévben ezt nézik a tanulmányi ösztöndíjakhoz!</strong>
      </p>
     </div>
    </div>
@@ -25533,7 +25613,7 @@ export default function App() {
    <div className={`p-3 rounded-2xl border flex items-start gap-2.5 ${
     darkMode ? 'bg-emerald-950/25 border-emerald-500/35' : 'bg-emerald-50/70 border-emerald-200'
    }`}>
-    <span className="w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">3</span>
+    <span className="w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">2</span>
     <div className="min-w-0 text-xs leading-relaxed">
      <p className={`font-extrabold ${darkMode ? 'text-emerald-200' : 'text-emerald-950'}`}>
       Súlyozott tanulmányi átlag: <span className="font-black">{infoTooltipModal.atlag}</span>

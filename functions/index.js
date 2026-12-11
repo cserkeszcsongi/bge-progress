@@ -1,5 +1,5 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const admin = require('firebase-admin');
 
 admin.initializeApp();
@@ -57,6 +57,66 @@ function parseTimeHHMMToMinutes(rawTime) {
 function toArraySafe(val) {
   if (Array.isArray(val)) return val;
   if (val && typeof val === 'object') return Object.values(val);
+  return [];
+}
+
+function getCountdownNotifyFlags(cfg) {
+  if (!cfg || cfg.notifyEnabled === false) {
+    return { before1d: false, before1h: false, before15m: false, atEvent: false, hasAny: false };
+  }
+  const nm = cfg.notifyMilestones;
+  if (nm && typeof nm === 'object') {
+    const before1d = nm.before1d !== false;
+    const before1h = nm.before1h !== false;
+    const before15m = nm.before15m !== false;
+    const atEvent = nm.atEvent !== false;
+    return {
+      before1d,
+      before1h,
+      before15m,
+      atEvent,
+      hasAny: before1d || before1h || before15m || atEvent
+    };
+  }
+  return { before1d: true, before1h: true, before15m: true, atEvent: true, hasAny: true };
+}
+
+function formatCountdownTargetHu(cfg) {
+  if (!cfg) return '';
+  const dateIso = normalizeDateToIso(cfg.targetDate);
+  const isAllDay = Boolean(cfg.isAllDay === true || cfg.targetTime === '');
+  const timeStr = isAllDay ? '' : String(cfg.targetTime || '').trim();
+  if (dateIso) {
+    return isAllDay
+      ? `${dateIso.replace(/-/g, '.')}. (egész napos)`
+      : `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
+  }
+  if (typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
+    const d = new Date(cfg.targetAtMs);
+    const fmt = new Intl.DateTimeFormat('hu-HU', {
+      timeZone: 'Europe/Budapest',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+    return fmt.format(d);
+  }
+  return '';
+}
+
+function extractActiveCountdownsFromDoc(cData) {
+  if (!cData || typeof cData !== 'object') return [];
+  if (Array.isArray(cData.items)) {
+    return cData.items.filter(
+      (c) => c && c.active !== false && !c.acknowledgedByAdmin && typeof Number(c.targetAtMs) === 'number' && !isNaN(Number(c.targetAtMs))
+    );
+  }
+  if (cData.active === true && !cData.acknowledgedByAdmin && typeof Number(cData.targetAtMs) === 'number' && !isNaN(Number(cData.targetAtMs))) {
+    return [cData];
+  }
   return [];
 }
 
@@ -407,6 +467,7 @@ exports.sendScheduledDailyReminders = onSchedule(
         const keyStr = String(item.key || '');
         const isMorningZh = keyStr.startsWith('bge_morning_exam_zh_') || item.kind === 'morning_exam_zh';
         const isCountdown = keyStr.startsWith('bge_countdown_');
+        if (isCountdown) return;
         const isAwaiting = Boolean(
           item.isAwaitingGrading ||
             item.statusLabel === 'Eredményre vár' ||
@@ -571,49 +632,99 @@ exports.sendScheduledDailyReminders = onSchedule(
       }
     }
 
-    // --- B) Lejáró admin visszaszámlálók (appConfig/countdown) ---
+    // --- B) Admin visszaszámlálók mérföldkő-értesítései (1 nap, 1 óra, 15 perc, 0 perc) bezárt appnál is ---
     const countdownRef = db.collection('appConfig').doc('countdown');
     const countdownSnap = await countdownRef.get();
     if (countdownSnap.exists) {
       const cData = countdownSnap.data() || {};
       const sentCountdowns = cData.sentCountdownIds || {};
-      const newSentCountdowns = { ...sentCountdowns };
-      let hasNewCountdownSent = false;
+      const sentMilestones = cData.sentCountdownMilestones || {};
+      const newSentMilestones = { ...sentMilestones };
+      let hasNewMilestoneSent = false;
 
-      const list = Array.isArray(cData.items)
-        ? cData.items.filter(Boolean)
-        : cData.active && typeof cData.targetAtMs === 'number'
-        ? [cData]
-        : [];
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const ONE_HOUR_MS = 60 * 60 * 1000;
+      const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+      const DUE_WINDOW_MS = 5 * 60 * 1000;
+
+      const list = extractActiveCountdownsFromDoc(cData);
 
       for (const item of list) {
         const targetMs = Number(item.targetAtMs);
+        const startedMs = Number(item.startedAtMs) || targetMs;
         if (isNaN(targetMs)) continue;
-        const cId = String(item.id || targetMs);
-        if (sentCountdowns[cId]) continue;
 
-        // Ha épp most járt le (max 5 perces ablakban)
-        if (nowMs >= targetMs && nowMs <= targetMs + 5 * 60 * 1000) {
-          const audience = item.audience || item.targetAudience || 'all';
-          const tokens = await getTokensForAudience(audience);
-          if (tokens.length > 0) {
-            sendTasks.push(
-              sendMulticastWithCleanup(tokens, {
-                tag: `bge_countdown_${cId}`,
-                title: `⏳ Lejárt a visszaszámlálás!`,
-                body: item.title || 'Egy fontos határidő épp most érkezett el.',
-                url: '/'
-              })
-            );
+        const nf = getCountdownNotifyFlags(item);
+        if (!nf.hasAny) continue;
+
+        const cId = String(item.id || targetMs);
+        const title = item.title || 'Visszaszámláló';
+        const targetLabel = formatCountdownTargetHu(item);
+        const isDurationMode = item.mode === 'duration';
+        const totalDurationMs = Math.max(0, targetMs - startedMs);
+        const audience = item.targetAudience || item.audience || 'all';
+
+        const milestones = [];
+        if (nf.before1d && totalDurationMs >= ONE_DAY_MS - 60000) {
+          milestones.push({
+            tag: `bge_countdown_1d_${cId}`,
+            atMs: targetMs - ONE_DAY_MS,
+            notifTitle: `⏳ 1 nap múlva ${isDurationMode ? 'véget ér' : 'lejár'}: ${title}`,
+            notifBody: `Kevesebb mint 24 óra van hátra (${targetLabel}).`
+          });
+        }
+        if (nf.before1h && totalDurationMs >= ONE_HOUR_MS - 60000) {
+          milestones.push({
+            tag: `bge_countdown_1h_${cId}`,
+            atMs: targetMs - ONE_HOUR_MS,
+            notifTitle: `⏰ 1 óra múlva ${isDurationMode ? 'véget ér' : 'lejár'}: ${title}`,
+            notifBody: `Kevesebb mint 1 óra van hátra (${targetLabel}).`
+          });
+        }
+        if (nf.before15m && totalDurationMs >= FIFTEEN_MIN_MS - 60000) {
+          milestones.push({
+            tag: `bge_countdown_15m_${cId}`,
+            atMs: targetMs - FIFTEEN_MIN_MS,
+            notifTitle: `🔔 15 perc múlva: ${title}`,
+            notifBody: `Mindjárt itt az idő! ${isDurationMode ? 'Vége' : 'Lejárat'}: ${targetLabel}.`
+          });
+        }
+        if (nf.atEvent) {
+          milestones.push({
+            tag: `bge_countdown_0m_${cId}`,
+            atMs: targetMs,
+            notifTitle: isDurationMode ? `🏁 Véget ért: ${title}` : `🚨 Elérkezett az idő: ${title}`,
+            notifBody: isDurationMode
+              ? `Az időszak véget ért (${targetLabel})!`
+              : `A visszaszámláló lejárt (${targetLabel})!`
+          });
+        }
+
+        for (const ms of milestones) {
+          if (sentMilestones[ms.tag]) continue;
+          if (ms.tag === `bge_countdown_0m_${cId}` && sentCountdowns[cId]) continue;
+
+          if (nowMs >= ms.atMs && nowMs <= ms.atMs + DUE_WINDOW_MS) {
+            const tokens = await getTokensForAudience(audience);
+            if (tokens.length > 0) {
+              sendTasks.push(
+                sendMulticastWithCleanup(tokens, {
+                  tag: ms.tag,
+                  title: ms.notifTitle,
+                  body: ms.notifBody,
+                  url: '/'
+                })
+              );
+            }
+            newSentMilestones[ms.tag] = nowMs;
+            hasNewMilestoneSent = true;
           }
-          newSentCountdowns[cId] = nowMs;
-          hasNewCountdownSent = true;
         }
       }
 
-      if (hasNewCountdownSent) {
+      if (hasNewMilestoneSent) {
         sendTasks.push(
-          countdownRef.set({ sentCountdownIds: newSentCountdowns }, { merge: true })
+          countdownRef.set({ sentCountdownMilestones: newSentMilestones }, { merge: true })
         );
       }
     }
@@ -673,6 +784,71 @@ exports.onNewAppRelease = onDocumentCreated(
       body: firstChange.slice(0, 180),
       url: '/'
     });
+  }
+);
+
+// 4. Új admin visszaszámláló létrehozásakor azonnali push értesítés az érintett hallgatóknak (ha az értesítés be van kapcsolva)
+exports.onCountdownConfigWritten = onDocumentWritten(
+  {
+    document: 'appConfig/countdown',
+    region: 'europe-west1'
+  },
+  async (event) => {
+    const afterSnap = event.data?.after;
+    if (!afterSnap || !afterSnap.exists) return;
+
+    const beforeData = event.data?.before?.exists ? (event.data.before.data() || {}) : {};
+    const afterData = afterSnap.data() || {};
+
+    const beforeIds = new Set(
+      extractActiveCountdownsFromDoc(beforeData).map((c) => String(c.id || c.targetAtMs))
+    );
+    const afterList = extractActiveCountdownsFromDoc(afterData);
+    const sentCreatedIds = afterData.sentCreatedIds || {};
+    const newSentCreatedIds = { ...sentCreatedIds };
+    let hasNewCreated = false;
+
+    const nowMs = Date.now();
+    const sendTasks = [];
+
+    for (const item of afterList) {
+      const cId = String(item.id || item.targetAtMs);
+      if (beforeIds.has(cId) || sentCreatedIds[cId]) continue;
+
+      // Csak akkor küldjük ki, ha a visszaszámlálónál nincs teljesen kikapcsolva az értesítés
+      const nf = getCountdownNotifyFlags(item);
+      if (!nf.hasAny) {
+        newSentCreatedIds[cId] = nowMs;
+        hasNewCreated = true;
+        continue;
+      }
+
+      const audience = item.targetAudience || item.audience || 'all';
+      const tokens = await getTokensForAudience(audience);
+      if (tokens.length > 0) {
+        const targetLabel = formatCountdownTargetHu(item);
+        const isDurationMode = item.mode === 'duration';
+        sendTasks.push(
+          sendMulticastWithCleanup(tokens, {
+            tag: `bge_countdown_created_${cId}`,
+            title: `⏳ Új visszaszámláló: ${item.title || 'Fontos határidő'}`,
+            body: `${isDurationMode ? 'Vége' : 'Lejárat'}: ${targetLabel}`,
+            url: '/'
+          })
+        );
+      }
+
+      newSentCreatedIds[cId] = nowMs;
+      hasNewCreated = true;
+    }
+
+    if (hasNewCreated) {
+      sendTasks.push(
+        afterSnap.ref.set({ sentCreatedIds: newSentCreatedIds }, { merge: true })
+      );
+    }
+
+    await Promise.all(sendTasks);
   }
 );
 

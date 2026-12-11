@@ -64,6 +64,8 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
   const untimedReminderTime = prefs.untimedReminderTime || '08:00';
   const untimedMins = parseTimeHHMMToMinutes(untimedReminderTime) ?? 8 * 60;
   const leadMins = Math.max(0, Number(prefs.timedLeadMinutes ?? 20) || 0);
+  const morningExamReminderTime = prefs.morningExamReminderTime || '06:00';
+  const morningExamMins = parseTimeHHMMToMinutes(morningExamReminderTime) ?? 6 * 60;
   const jokerPendingBySem = prefs.jokerPendingBySem || {};
 
   const items = [];
@@ -285,14 +287,14 @@ function buildDailyItemsForUser(subjects, prefs, todayIso) {
     }
 
     items.unshift({
-      key: `bge_morning_exam_zh_${todayIso}`,
+      key: `bge_morning_exam_zh_${todayIso}_${morningExamReminderTime}`,
       kind: 'morning_exam_zh',
       eventDate: todayIso,
       subjectName: morningExamItems.length === 1 ? morningExamItems[0].subjectName : 'Mai számonkérések',
       title: morningExamItems.map((it) => it.title).join(', '),
       badgeLabel: 'Reggeli ZH / Vizsga',
-      eventTime: morningExamItems[0].eventTime || '06:00',
-      triggerMinutesOfDay: 6 * 60,
+      eventTime: morningExamItems[0].eventTime || morningExamReminderTime,
+      triggerMinutesOfDay: morningExamMins,
       isCompleted: false,
       isAwaitingGrading: false,
       notificationTitle: morningTitle,
@@ -343,6 +345,7 @@ exports.buildDailyRemindersForAllUsers = onSchedule(
             date: dateIso,
             untimedReminderTime: prefs.untimedReminderTime || '08:00',
             timedLeadMinutes: Number(prefs.timedLeadMinutes ?? 20) || 0,
+            morningExamReminderTime: prefs.morningExamReminderTime || '06:00',
             items,
             sentKeys: {},
             updatedAtMs: Date.now()
@@ -385,8 +388,14 @@ exports.sendScheduledDailyReminders = onSchedule(
       let hasNewSent = false;
 
       const untimedTimeKey = data.untimedReminderTime || '08:00';
+      const untimedTargetMins = parseTimeHHMMToMinutes(untimedTimeKey) ?? 8 * 60;
+      const leadMins = Math.max(0, Number(data.timedLeadMinutes ?? 20) || 0);
+      const morningTimeKey = data.morningExamReminderTime || '06:00';
+      const morningTargetMins = parseTimeHHMMToMinutes(morningTimeKey) ?? 6 * 60;
+
       const untimedTag = `bge_untimed_${dateIso}_${untimedTimeKey}`;
       const awaitingTag = `bge_awaiting_grading_${dateIso}_${untimedTimeKey}`;
+      const morningTag = `bge_morning_exam_zh_${dateIso}_${morningTimeKey}`;
 
       const dueUntimed = [];
       const dueAwaiting = [];
@@ -394,21 +403,47 @@ exports.sendScheduledDailyReminders = onSchedule(
 
       items.forEach((item) => {
         if (!item || item.isCompleted) return;
-        const triggerMin = Number(item.triggerMinutesOfDay);
+
+        const keyStr = String(item.key || '');
+        const isMorningZh = keyStr.startsWith('bge_morning_exam_zh_') || item.kind === 'morning_exam_zh';
+        const isCountdown = keyStr.startsWith('bge_countdown_');
+        const isAwaiting = Boolean(
+          item.isAwaitingGrading ||
+            item.statusLabel === 'Eredményre vár' ||
+            keyStr.startsWith('bge_awaiting_grading_')
+        );
+
+        let triggerMin = Number(item.triggerMinutesOfDay);
+        if (isAwaiting) {
+          triggerMin = untimedTargetMins;
+        } else if (isMorningZh) {
+          triggerMin = morningTargetMins;
+        } else if (!isCountdown) {
+          if (!item.eventTime) {
+            triggerMin = untimedTargetMins;
+          } else {
+            const evStartMins = parseTimeHHMMToMinutes(item.eventTime);
+            if (evStartMins !== null) {
+              triggerMin = Math.max(0, evStartMins - leadMins);
+            }
+          }
+        }
+
         if (isNaN(triggerMin)) return;
 
         const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 2;
         if (!isDueWindow) return;
 
-        const isAwaiting = Boolean(
-          item.isAwaitingGrading ||
-            item.statusLabel === 'Eredményre vár' ||
-            String(item.key || '').startsWith('bge_awaiting_grading_')
-        );
-
         if (isAwaiting) {
           if (!sentKeys[awaitingTag]) {
             dueAwaiting.push(item);
+          }
+          return;
+        }
+
+        if (isMorningZh) {
+          if (!sentKeys[morningTag]) {
+            dueTimed.push({ item, tag: morningTag });
           }
           return;
         }
@@ -418,10 +453,7 @@ exports.sendScheduledDailyReminders = onSchedule(
             dueUntimed.push(item);
           }
         } else {
-          const isMorningZh = String(item.key || '').startsWith('bge_morning_exam_zh_');
-          const timedTag = isMorningZh
-            ? String(item.key)
-            : `bge_timed_${dateIso}_${item.key}_${data.timedLeadMinutes ?? 20}`;
+          const timedTag = `bge_timed_${dateIso}_${item.key}_${leadMins}`;
           if (!sentKeys[timedTag]) {
             dueTimed.push({ item, tag: timedTag });
           }

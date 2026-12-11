@@ -19874,7 +19874,7 @@ export default function App() {
   </div>
  </section>
 
- <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
+ <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Aláírások</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.alairtDb} / {kpis.osszesTargy}</p>
@@ -19895,8 +19895,13 @@ export default function App() {
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
  </div>
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditindex (KI)</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.ki}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>30 kreditre vetítve</p>
+ </div>
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <div className="flex items-center justify-between gap-1.5">
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditindex (KKI)</p>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Korrigált KI (KKI)</p>
  <button
  data-no-glass="true"
  type="button"
@@ -19920,12 +19925,19 @@ export default function App() {
  <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
  </button>
  </div>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>
- {kpis.ki} <span className={`text-xs sm:text-sm font-medium ${textMuted}`}>({kpis.kki})</span>
- </p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Súlyozott átlag: {kpis.atlag}</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.kki}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>ösztöndíj alapja</p>
  </div>
- <div className={`col-span-2 sm:col-span-1 p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Súlyozott átlag</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${
+ kpis.teljesitettKredit > 0
+  ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
+  : textStrong
+ }`}>{kpis.atlag}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített tárgyak alapján</p>
+ </div>
+ <div className={`col-span-2 sm:col-span-3 lg:col-span-2 p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
  <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Féléves pontarány</p>
  <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.pontArany}%</p>
  <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>
@@ -22518,7 +22530,7 @@ export default function App() {
  <div className={`px-4 sm:px-6 py-3.5 border-b shrink-0 ${
  darkMode ? 'bg-slate-900/90 border-slate-800' : 'bg-cyan-50/70 border-slate-200'
  }`}>
- <div className="grid grid-cols-3 gap-2 text-center">
+ <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
  <div className={`p-2.5 rounded-xl border ${bgCard}`}>
  <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Súlyozott átlag</span>
  <strong className={`text-lg sm:text-xl font-extrabold ${
@@ -22528,10 +22540,15 @@ export default function App() {
  </strong>
  </div>
  <div className={`p-2.5 rounded-xl border ${bgCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>KI / KKI</span>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Kreditindex (KI)</span>
  <strong className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>
- {formatHu(avgCalcSummary.ki, 2)}{' '}
- <span className={`text-xs font-semibold ${textMuted}`}>({formatHu(avgCalcSummary.kki, 2)})</span>
+ {formatHu(avgCalcSummary.ki, 2)}
+ </strong>
+ </div>
+ <div className={`p-2.5 rounded-xl border ${bgCard}`}>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Korrigált KI (KKI)</span>
+ <strong className={`text-lg sm:text-xl font-extrabold ${textStrong}`}>
+ {formatHu(avgCalcSummary.kki, 2)}
  </strong>
  </div>
  <div className={`p-2.5 rounded-xl border ${bgCard}`}>

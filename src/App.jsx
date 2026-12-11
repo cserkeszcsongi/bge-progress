@@ -4594,8 +4594,19 @@ export default function App() {
  const [fcmToken, setFcmToken] = useState('');
  const [isRequestingNotifPerm, setIsRequestingNotifPerm] = useState(false);
  const [isNotifSettingsModalOpen, setIsNotifSettingsModalOpen] = useState(false);
+ const [morningExamReminderTime, setMorningExamReminderTime] = useState(() => {
+ try {
+ const raw = localStorage.getItem(NOTIF_PREFS_STORAGE_KEY);
+ if (!raw) return MORNING_EXAM_REMINDER_TIME;
+ const parsed = JSON.parse(raw);
+ return normalizeTimeHHMM(parsed.morningExamReminderTime, MORNING_EXAM_REMINDER_TIME);
+ } catch {
+ return MORNING_EXAM_REMINDER_TIME;
+ }
+ });
  const [untimedTimeDraft, setUntimedTimeDraft] = useState(DEFAULT_UNTIMED_REMINDER_TIME);
  const [leadMinutesDraft, setLeadMinutesDraft] = useState(String(DEFAULT_TIMED_LEAD_MINUTES));
+ const [morningExamTimeDraft, setMorningExamTimeDraft] = useState(MORNING_EXAM_REMINDER_TIME);
  const [isSavingNotifPrefs, setIsSavingNotifPrefs] = useState(false);
  const initialNoticeIdsLoadedRef = useRef(false);
  const knownNoticeIdsRef = useRef(new Set());
@@ -6029,19 +6040,22 @@ export default function App() {
  }
  };
 
- const persistNotificationPrefs = async (nextEnabled, nextUntimedTime, nextLeadMins) => {
+ const persistNotificationPrefs = async (nextEnabled, nextUntimedTime, nextLeadMins, nextMorningTime = morningExamReminderTime) => {
   const normTime = normalizeTimeHHMM(nextUntimedTime, DEFAULT_UNTIMED_REMINDER_TIME);
   const normLead = Math.min(240, Math.max(0, parseInt(nextLeadMins, 10) || 0));
+  const normMorning = normalizeTimeHHMM(nextMorningTime, MORNING_EXAM_REMINDER_TIME);
 
   setNotifEnabled(Boolean(nextEnabled));
   setUntimedReminderTime(normTime);
   setTimedLeadMinutes(normLead);
+  setMorningExamReminderTime(normMorning);
 
   try {
    localStorage.setItem(NOTIF_PREFS_STORAGE_KEY, JSON.stringify({
     enabled: Boolean(nextEnabled),
     untimedReminderTime: normTime,
-    timedLeadMinutes: normLead
+    timedLeadMinutes: normLead,
+    morningExamReminderTime: normMorning
    }));
   } catch {
    // ignore
@@ -6054,6 +6068,7 @@ export default function App() {
      notificationsEnabled: Boolean(nextEnabled),
      untimedReminderTime: normTime,
      timedLeadMinutes: normLead,
+     morningExamReminderTime: normMorning,
      notifPrefsUpdatedAtMs: Date.now()
     },
     { merge: true }
@@ -6068,6 +6083,7 @@ export default function App() {
       enabled: Boolean(nextEnabled),
       untimedReminderTime: normTime,
       timedLeadMinutes: normLead,
+      morningExamReminderTime: normMorning,
       updatedAtMs: Date.now()
      },
      { merge: true }
@@ -6122,6 +6138,7 @@ export default function App() {
  const handleOpenNotifSettingsModal = () => {
   setUntimedTimeDraft(untimedReminderTime || DEFAULT_UNTIMED_REMINDER_TIME);
   setLeadMinutesDraft(String(timedLeadMinutes ?? DEFAULT_TIMED_LEAD_MINUTES));
+  setMorningExamTimeDraft(morningExamReminderTime || MORNING_EXAM_REMINDER_TIME);
   setIsNotifSettingsModalOpen(true);
  };
 
@@ -6131,12 +6148,13 @@ export default function App() {
   const parsedLead = parseInt(String(leadMinutesDraft).trim(), 10);
   if (isNaN(parsedLead) || parsedLead < 0 || parsedLead > 240) return;
   const normTime = normalizeTimeHHMM(untimedTimeDraft, DEFAULT_UNTIMED_REMINDER_TIME);
+  const normMorning = normalizeTimeHHMM(morningExamTimeDraft, MORNING_EXAM_REMINDER_TIME);
 
   setIsSavingNotifPrefs(true);
   try {
-   await persistNotificationPrefs(notifEnabled, normTime, parsedLead);
+   await persistNotificationPrefs(notifEnabled, normTime, parsedLead, normMorning);
    setIsNotifSettingsModalOpen(false);
-   showToast(`Értesítési időzítések mentve (${normTime} • ${parsedLead} perccel előtte).`);
+   showToast(`Értesítési időzítések mentve (${normTime} • ${parsedLead} p előtte • Reggeli ZH: ${normMorning}).`);
   } finally {
    setIsSavingNotifPrefs(false);
   }
@@ -6467,13 +6485,16 @@ export default function App() {
   const nextLead = !isNaN(parseInt(data.timedLeadMinutes, 10))
    ? Math.min(240, Math.max(0, parseInt(data.timedLeadMinutes, 10)))
    : DEFAULT_TIMED_LEAD_MINUTES;
+  const nextMorning = normalizeTimeHHMM(data.morningExamReminderTime, MORNING_EXAM_REMINDER_TIME);
   setUntimedReminderTime(nextUntimed);
   setTimedLeadMinutes(nextLead);
+  setMorningExamReminderTime(nextMorning);
   try {
    localStorage.setItem(NOTIF_PREFS_STORAGE_KEY, JSON.stringify({
     enabled: nextEn,
     untimedReminderTime: nextUntimed,
-    timedLeadMinutes: nextLead
+    timedLeadMinutes: nextLead,
+    morningExamReminderTime: nextMorning
    }));
   } catch {
    // ignore
@@ -6485,6 +6506,9 @@ export default function App() {
   if (data.timedLeadMinutes !== undefined && data.timedLeadMinutes !== null) {
    const nLead = parseInt(data.timedLeadMinutes, 10);
    if (!isNaN(nLead) && nLead >= 0 && nLead <= 240) setTimedLeadMinutes(nLead);
+  }
+  if (typeof data.morningExamReminderTime === 'string') {
+   setMorningExamReminderTime(normalizeTimeHHMM(data.morningExamReminderTime, MORNING_EXAM_REMINDER_TIME));
   }
  }
  if (data.jokerPendingBySem && typeof data.jokerPendingBySem === 'object') {
@@ -12223,7 +12247,8 @@ export default function App() {
   });
 
   if (morningExamItemsForSync.length > 0) {
-   const morningMins = parseTimeHHMMToMinutes(MORNING_EXAM_REMINDER_TIME) ?? (6 * 60);
+   const effectiveMorningTime = normalizeTimeHHMM(morningExamReminderTime, MORNING_EXAM_REMINDER_TIME);
+   const morningMins = parseTimeHHMMToMinutes(effectiveMorningTime) ?? (6 * 60);
    let morningTitle = '';
    let morningBody = '';
 
@@ -12253,14 +12278,14 @@ export default function App() {
    }
 
    scheduledEntries.unshift({
-    key: `bge_morning_exam_zh_${currentIso}`,
+    key: `bge_morning_exam_zh_${currentIso}_${effectiveMorningTime}`,
     date: currentIso,
     eventDate: currentIso,
     subjectName: morningExamItemsForSync.length === 1 ? morningExamItemsForSync[0].subjectName : 'Mai számonkérések',
     title: morningExamItemsForSync.map(it => it.title).join(', '),
     badgeLabel: 'Reggeli ZH / Vizsga',
-    eventTime: morningExamItemsForSync[0]?.time || MORNING_EXAM_REMINDER_TIME,
-    triggerTime: MORNING_EXAM_REMINDER_TIME,
+    eventTime: morningExamItemsForSync[0]?.time || effectiveMorningTime,
+    triggerTime: effectiveMorningTime,
     triggerMinutesOfDay: morningMins,
     isAwaitingGrading: false,
     statusLabel: 'Ma esedékes',
@@ -12278,14 +12303,14 @@ export default function App() {
     enabled: Boolean(notifEnabled),
     untimedReminderTime,
     timedLeadMinutes: leadMins,
-    morningExamReminderTime: MORNING_EXAM_REMINDER_TIME,
+    morningExamReminderTime: normalizeTimeHHMM(morningExamReminderTime, MORNING_EXAM_REMINDER_TIME),
     items: scheduledEntries,
     awaitingItems: awaitingStructuredList,
     updatedAtMs: Date.now()
    },
    { merge: true }
   ).catch(() => {});
- }, [user, userDataLoaded, todayDueItems, visibleCountdowns, todayIso, notifEnabled, untimedReminderTime, timedLeadMinutes]);
+ }, [user, userDataLoaded, todayDueItems, visibleCountdowns, todayIso, notifEnabled, untimedReminderTime, timedLeadMinutes, morningExamReminderTime]);
 
  // Live client-side reminder scheduler (fires exact notifications while app/tab/PWA is open)
  useEffect(() => {
@@ -12311,7 +12336,8 @@ export default function App() {
    );
 
    // 0) Morning 06:00 reminder for any ZH / Vizsga / Joker ZH scheduled strictly for TODAY
-   const morningExamTargetMins = parseTimeHHMMToMinutes(MORNING_EXAM_REMINDER_TIME) ?? (6 * 60);
+   const effectiveMorningTime = normalizeTimeHHMM(morningExamReminderTime, MORNING_EXAM_REMINDER_TIME);
+   const morningExamTargetMins = parseTimeHHMMToMinutes(effectiveMorningTime) ?? (6 * 60);
    const morningExamsDueToday = todayDueItems.filter(it => {
     if (!it || it.isCompleted || isItemAwaitingToday(it)) return false;
     if (it.dateIso && it.dateIso !== currentIso) return false;
@@ -12353,7 +12379,7 @@ export default function App() {
     }
 
     dispatchSystemNotification({
-     tag: `bge_morning_exam_zh_${currentIso}`,
+     tag: `bge_morning_exam_zh_${currentIso}_${effectiveMorningTime}`,
      title: morningTitle,
      body: morningBody
     });
@@ -12445,7 +12471,7 @@ export default function App() {
    clearInterval(intervalId);
    document.removeEventListener('visibilitychange', onVis);
   };
- }, [user, notifEnabled, notifPermissionState, todayDueItems, todayIso, untimedReminderTime, timedLeadMinutes]);
+ }, [user, notifEnabled, notifPermissionState, todayDueItems, todayIso, untimedReminderTime, timedLeadMinutes, morningExamReminderTime]);
 
 
 
@@ -17342,11 +17368,15 @@ export default function App() {
  </button>
  </div>
 
- <div className={`w-full px-4 py-3 rounded-2xl text-xs font-semibold border flex items-center justify-between gap-2 ${
+ <button
+ type="button"
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenNotifSettingsModal(); }}
+ className={`w-full px-4 py-3 rounded-2xl text-xs font-semibold border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
  darkMode
- ? 'bg-violet-950/25 border-violet-500/30 text-violet-100'
- : 'bg-violet-50/80 border-violet-200 text-violet-950'
- }`}>
+ ? 'bg-violet-950/25 hover:bg-violet-950/40 border-violet-500/30 text-violet-100'
+ : 'bg-violet-50/80 hover:bg-violet-100/80 border-violet-200 text-violet-950'
+ }`}
+ >
  <span className="flex items-center gap-2.5 min-w-0">
  <GraduationCap className="w-4 h-4 text-violet-500 shrink-0" />
  <span className="min-w-0">
@@ -17357,9 +17387,9 @@ export default function App() {
  </span>
  </span>
  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-violet-500/20 text-violet-400 border border-violet-500/35 shrink-0">
- {MORNING_EXAM_REMINDER_TIME}
+ {morningExamReminderTime}
  </span>
- </div>
+ </button>
 
  <div className="flex items-center justify-between gap-2 pt-0.5">
  <button
@@ -27975,6 +28005,42 @@ export default function App() {
  className={`w-28 border rounded-xl px-3 py-2 font-extrabold focus:outline-none ${inputStyle}`}
  />
  <span className={`text-xs font-semibold ${textMuted}`}>perccel a kezdés előtt (0–240 perc)</span>
+ </div>
+ </div>
+
+ <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
+ <label className={`block text-xs font-extrabold ${textStrong}`}>
+ 3. Reggeli ZH / Vizsga / Joker ZH értesítő ideje
+ </label>
+ <p className={`text-[11px] leading-relaxed ${textMuted}`}>
+ Ha aznapra van ütemezve ZH, vizsga vagy Joker ZH, hány órakor érkezzen a reggeli emlékeztető?
+ </p>
+ <div className="flex items-center gap-2 pt-1">
+ <input
+ type="time"
+ required
+ value={morningExamTimeDraft}
+ onChange={(e) => setMorningExamTimeDraft(e.target.value)}
+ className={`border rounded-xl px-3.5 py-2.5 font-extrabold focus:outline-none ${inputStyle}`}
+ />
+ <div className="flex items-center gap-1.5 flex-wrap">
+ {['06:00', '06:30', '07:00'].map(presetT => (
+ <button
+ key={presetT}
+ type="button"
+ onClick={() => setMorningExamTimeDraft(presetT)}
+ className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+ morningExamTimeDraft === presetT
+ ? 'bg-violet-500 text-white border-violet-500'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ {presetT}
+ </button>
+ ))}
+ </div>
  </div>
  </div>
 

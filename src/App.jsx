@@ -888,6 +888,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.15.0',
+    date: '2026. 12. 12.',
+    time: '00:55',
+    changes: [
+      '„Jobb jegyet kaptál?” opció a tárgyakon belül: amint egy tantárgyból minden ZH vagy vizsga megírásra került, a tárgy adatlapjának tetején megjelenik egy kártya, ahol egyetlen koppintással beállíthatod, ha jobb végleges jegyet kaptál (és bármikor vissza is állíthatod)',
+      'Új „Félév statisztikái” külön oldal a féléves dashboardon a korábbi lenyitható csempe helyett: külön görgethető szekciókban jeleníti meg a gyakorlati és előadás jelenléti statisztikákat, a ZH eredményeket és összteljesítést, a legjobb és legrosszabb ZH eredményt, valamint a megajánlott / végleges jegyek eloszlását'
+    ]
+  },
+  {
     version: 'v3.14.18',
     date: '2026. 12. 11.',
     time: '11:07',
@@ -5018,6 +5027,7 @@ export default function App() {
  const [simManualGrades, setSimManualGrades] = useState({});
 
  const [isAvgCalcOpen, setIsAvgCalcOpen] = useState(false);
+ const [isSemesterStatsOpen, setIsSemesterStatsOpen] = useState(false);
  const [avgCalcGrades, setAvgCalcGrades] = useState({});
 
  const [isCollectorMenuOpen, setIsCollectorMenuOpen] = useState(false);
@@ -10117,6 +10127,7 @@ export default function App() {
  isCustomSortModalOpen ||
  Boolean(itemCustomSortModal) ||
  isAvgCalcOpen ||
+ isSemesterStatsOpen ||
  isStatsModalOpen ||
  isInstallGuideOpen ||
  mustAcceptGdpr ||
@@ -10170,6 +10181,7 @@ export default function App() {
  if (isJokerModalOpen && !isSavingJoker) { requestCloseJokerModal(); return; }
  if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
+ if (isSemesterStatsOpen) { setIsSemesterStatsOpen(false); return; }
  if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
  if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
  if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
@@ -10294,6 +10306,7 @@ export default function App() {
   if (isEditingNickname && activeView === 'menu') depth += 1;
   if (isJokerModalOpen) depth += 1;
   if (isAvgCalcOpen) depth += 1;
+  if (isSemesterStatsOpen) depth += 1;
   if (isSubjectModalOpen) depth += 1;
   if (itemModal) depth += 1;
   if (bucketModal) depth += 1;
@@ -10435,6 +10448,7 @@ export default function App() {
    if (isGdprModalOpen) { setIsGdprModalOpen(false); return; }
    if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
    if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
+ if (isSemesterStatsOpen) { setIsSemesterStatsOpen(false); return; }
    if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
    if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
    if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
@@ -11661,6 +11675,71 @@ export default function App() {
  overallPct
  };
  }, [semesterSubjects, isSim, simScores]);
+
+ const semesterExtraStats = useMemo(() => {
+  const gradedList = [];
+  (semesterZhSummary.rows || []).forEach((sRow) => {
+   (sRow.items || []).forEach((it) => {
+    if (!it.hasScore) return;
+    gradedList.push({
+     subjectId: sRow.id,
+     subjectName: sRow.name,
+     zhId: it.id,
+     zhTitle: it.title,
+     earned: it.earned,
+     maxPts: it.maxPts,
+     pct: it.pct
+    });
+   });
+  });
+
+  const compareZh = (a, b) => {
+   if (a.pct !== null && b.pct !== null && a.pct !== b.pct) return a.pct - b.pct;
+   if (a.pct !== null && b.pct === null) return 1;
+   if (a.pct === null && b.pct !== null) return -1;
+   return (a.earned ?? 0) - (b.earned ?? 0);
+  };
+
+  let bestZh = null;
+  let worstZh = null;
+  if (gradedList.length > 0) {
+   const sorted = [...gradedList].sort(compareZh);
+   worstZh = sorted[0];
+   bestZh = sorted[sorted.length - 1];
+  }
+
+  const dist = {
+   5: { count: 0, credits: 0 },
+   4: { count: 0, credits: 0 },
+   3: { count: 0, credits: 0 },
+   2: { count: 0, credits: 0 },
+   failed: { count: 0, credits: 0 },
+   pending: { count: 0, credits: 0 }
+  };
+
+  semesterSubjects.forEach((subj) => {
+   const st = subjectStatsMap[subj.id] || calcStats(subj);
+   const cred = Number(subj.credits) || 0;
+   if (st.isFailed) {
+    dist.failed.count += 1;
+    dist.failed.credits += cred;
+   } else if (st.projectedGrade && st.projectedGrade >= 2 && st.projectedGrade <= 5) {
+    dist[st.projectedGrade].count += 1;
+    dist[st.projectedGrade].credits += cred;
+   } else {
+    dist.pending.count += 1;
+    dist.pending.credits += cred;
+   }
+  });
+
+  return {
+   bestZh,
+   worstZh,
+   gradedCount: gradedList.length,
+   gradeDist: dist,
+   totalSubjects: semesterSubjects.length
+  };
+ }, [semesterZhSummary, semesterSubjects, subjectStatsMap]);
 
  const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(false);
  const [isAwaitingBoxCollapsed, setIsAwaitingBoxCollapsed] = useState(false);
@@ -15581,6 +15660,109 @@ export default function App() {
  key={`detail-${activeSubject?.id || 'none'}-${detailTab}-${attendanceSubTab}`}
  className="bge-step-enter space-y-5 sm:space-y-6"
  >
+ {(() => {
+  if (st.disablePointCalc || st.isFailed) return null;
+  const allAssessmentsDone =
+   (st.isExamCourse && st.hasExamScore) ||
+   (st.needsAutoExam && st.hasAutoExamScore) ||
+   (!st.isExamCourse && !st.needsAutoExam && st.allZhsFilled && !st.hasPendingJokerForSubject);
+  if (!allAssessmentsDone) return null;
+
+  const naturalGrade =
+   st.isExamCourse || st.needsAutoExam
+    ? (st.osszElert >= 59.5 ? getGradeFromScore(st.osszElert) : null)
+    : st.megajanlottTeljesul
+     ? getGradeFromScore(st.regularOsszElert)
+     : null;
+
+  const betterGradeOptions = [2, 3, 4, 5].filter((g) => (naturalGrade !== null ? g > naturalGrade : true));
+  if (!st.hasManualGrade && betterGradeOptions.length === 0) return null;
+
+  const handleSetBetterGrade = async (gradeVal) => {
+   const nextVal = gradeVal ? String(gradeVal) : '';
+   if (isSim) {
+    setSimManualGrades((prev) => ({ ...prev, [activeSubject.id]: nextVal }));
+    showToast(nextVal ? `Szimulált jobb jegy beállítva: ${nextVal}` : 'Szimulált jegy visszaállítva.');
+    return;
+   }
+   if (!user) return;
+   await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), {
+    manualGrade: nextVal
+   });
+   showToast(
+    nextVal
+     ? `Jobb jegy (${nextVal}) rögzítve a(z) „${activeSubject.name}” tárgyhoz!`
+     : 'Visszaállítva a pontszámok alapján számolt jegyre.'
+   );
+  };
+
+  return (
+   <div className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+    st.hasManualGrade
+     ? darkMode
+      ? 'bg-emerald-950/30 border-emerald-500/45'
+      : 'bg-emerald-50/85 border-emerald-300'
+     : darkMode
+      ? 'bg-amber-950/25 border-amber-400/40'
+      : 'bg-amber-50/85 border-amber-300'
+   }`}>
+    <div className="min-w-0">
+     <p className={`text-xs sm:text-sm font-extrabold flex items-center gap-1.5 ${textStrong}`}>
+      <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+      <span>
+       {st.hasManualGrade
+        ? `Jobb jegy rögzítve: ${st.projectedGrade}`
+        : 'Minden ZH / vizsga megírva — jobb jegyet kaptál a tárgyból?'}
+      </span>
+     </p>
+     <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
+      {st.hasManualGrade
+       ? (naturalGrade !== null
+        ? `A pontjaid alapján ${naturalGrade}-es lenne, de jelenleg ${st.projectedGrade}-essel számol az átlag.`
+        : `Jelenleg a manuálisan beállított ${st.projectedGrade}-es jeggyel számol az átlag.`)
+       : (naturalGrade !== null
+        ? `A pontjaid alapján jelenleg ${naturalGrade}-es a jegyed. Ha a tanár jobb jegyet adott, válaszd ki:`
+        : 'Ha mégis kaptál megajánlott / végleges jegyet, itt beállíthatod:')}
+     </p>
+    </div>
+    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+     {betterGradeOptions.map((g) => {
+      const isSelected = st.hasManualGrade && Number(st.projectedGrade) === g;
+      return (
+       <button
+        key={g}
+        type="button"
+        onClick={() => handleSetBetterGrade(g)}
+        className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+         isSelected
+          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+          : darkMode
+           ? 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-700'
+           : 'bg-white hover:bg-amber-100 text-slate-900 border-slate-200'
+        }`}
+       >
+        {g}-es
+       </button>
+      );
+     })}
+     {st.hasManualGrade && (
+      <button
+       type="button"
+       onClick={() => handleSetBetterGrade('')}
+       className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
+        darkMode
+         ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+         : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+       }`}
+      >
+       <RotateCcw className="w-3.5 h-3.5" />
+       <span>Visszaállítás</span>
+      </button>
+     )}
+    </div>
+   </div>
+  );
+ })()}
  {st.disablePointCalc ? (
  <div className="space-y-4">
  <div className={`p-5 rounded-2xl border-2 text-center space-y-3 ${
@@ -20028,364 +20210,35 @@ export default function App() {
  <div className="mb-5">
  <button
  type="button"
- onClick={() => setIsAttendanceDashboardExpanded(prev => !prev)}
- aria-expanded={isAttendanceDashboardExpanded}
- className={`w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border shadow-sm flex items-center justify-between gap-2.5 transition cursor-pointer ${
- isAttendanceDashboardExpanded
- ? darkMode
- ? 'bg-slate-900 border-amber-400/50 text-slate-100'
- : 'bg-white border-amber-400 text-slate-900'
- : darkMode
- ? 'bg-slate-900 hover:bg-slate-800/90 border-slate-800 text-slate-100'
- : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-900'
+ onClick={() => setIsSemesterStatsOpen(true)}
+ className={`w-full px-3.5 sm:px-4 py-3 sm:py-3.5 rounded-xl border shadow-sm flex items-center justify-between gap-2.5 transition cursor-pointer ${
+ darkMode
+ ? 'bg-slate-900 hover:bg-slate-800/90 border-slate-800 hover:border-amber-400/50 text-slate-100'
+ : 'bg-white hover:bg-amber-50/40 border-slate-200 hover:border-amber-400 text-slate-900'
  }`}
  >
  <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
- <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
- <Calendar className="w-4 h-4 text-amber-500 shrink-0" />
- <span>Jelenlét és ZH statisztika</span>
+ <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+ <BarChart3 className="w-4 h-4 text-amber-500 shrink-0" />
+ <span>Félév statisztikái</span>
  </span>
- {!isAttendanceDashboardExpanded && (
  <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
  <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
- Gyak.: {semesterAttendanceSummary.practicePct !== null ? `${semesterAttendanceSummary.practicePct}%` : '—'} ({semesterAttendanceSummary.totalPracticePresent}/{semesterAttendanceSummary.totalPracticeClasses})
+ Gyak.: {semesterAttendanceSummary.practicePct !== null ? `${semesterAttendanceSummary.practicePct}%` : '—'}
  </span>
  <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-sky-500/15 text-sky-300' : 'bg-sky-50 text-sky-800 border border-sky-200'}`}>
- Előad.: {semesterAttendanceSummary.lecturePct !== null ? `${semesterAttendanceSummary.lecturePct}%` : '—'} ({semesterAttendanceSummary.totalLecturePresent}/{semesterAttendanceSummary.totalLectureClasses})
+ Előad.: {semesterAttendanceSummary.lecturePct !== null ? `${semesterAttendanceSummary.lecturePct}%` : '—'}
  </span>
  <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
  ZH: {semesterZhSummary.overallPct !== null ? `${formatHu(semesterZhSummary.overallPct, 1)}%` : '—'}
  </span>
  </div>
- )}
  </div>
- <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0">
- <span>{isAttendanceDashboardExpanded ? 'Bezárás' : 'Részletek'}</span>
- <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isAttendanceDashboardExpanded ? 'rotate-180' : ''}`} />
+ <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-500 shrink-0">
+ <span>Megnyitás</span>
+ <ChevronRight className="w-4 h-4" />
  </span>
  </button>
-
- <AnimatedPresence show={Boolean(isAttendanceDashboardExpanded)} variant="collapse" duration={220}>
- {isAttendanceDashboardExpanded && (
- <section className="bge-fluid-reveal grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4 mt-2.5 sm:mt-3">
- {/* MINI KÁRTYA 1: GYAKORLATOK JELENLÉTE */}
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm flex flex-col justify-between gap-2.5 ${bgCard}`}>
- <div className="space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-amber-500">
- Gyakorlatok jelenléte
- </p>
- <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
- <span className={`text-xl sm:text-2xl font-extrabold ${textStrong}`}>
- {semesterAttendanceSummary.practicePct !== null ? `${semesterAttendanceSummary.practicePct}%` : '—'}
- </span>
- <span className={`text-[11px] sm:text-xs font-medium ${textMuted}`}>
- {semesterAttendanceSummary.totalPracticePresent} / {semesterAttendanceSummary.totalPracticeClasses} alkalom
- </span>
- </div>
- </div>
- <div className="flex items-center gap-1.5 flex-wrap justify-end text-[10px] sm:text-[11px] font-bold shrink-0">
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'}`}>
- Jelen: {semesterAttendanceSummary.totalPracticePresent}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-100 text-rose-700'}`}>
- Hiányzás: {semesterAttendanceSummary.totalPracticeAbsent}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
- Hátra: {semesterAttendanceSummary.practiceRemaining}
- </span>
- </div>
- </div>
-
- <div className={`w-full h-2 rounded-full overflow-hidden flex ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div
- className="h-full bg-emerald-500 transition-all duration-300"
- style={{ width: `${semesterAttendanceSummary.practicePct ?? 0}%` }}
- />
- <div
- className="h-full bg-rose-500 transition-all duration-300"
- style={{ width: `${semesterAttendanceSummary.practiceAbsentPct}%` }}
- />
- </div>
- </div>
-
- {semesterAttendanceSummary.practiceRows.length > 0 ? (
- <div className={`pt-2 border-t space-y-1.5 max-h-36 overflow-y-auto pr-0.5 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
- {semesterAttendanceSummary.practiceRows.map((row) => (
- <button
- data-no-glass="ghost"
- key={`prac_${row.id}`}
- type="button"
- onClick={() => openSubjectPage(row.id, 'attendance', 'practice')}
- title={`${row.name} — Gyakorlati jelenlét megnyitása`}
- className={`w-full text-left px-2 py-1 rounded-lg transition cursor-pointer ${
- darkMode ? 'hover:bg-slate-800/80' : 'hover:bg-slate-50'
- }`}
- >
- <div className="flex items-center justify-between gap-2 text-[11px]">
- <span className="flex items-center gap-1.5 min-w-0">
- <span className={`font-semibold truncate ${textStrong}`}>{row.name}</span>
- {row.hasReachedMegajanlottAttendance ? (
- <span
- title={`Megajánlott jegy gyakorlati jelenléti minimuma elérve (${row.practicePresent}/${row.minAttMegajanlott} alkalom)`}
- className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 ${
- darkMode
- ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-400/40'
- : 'bg-emerald-100 text-emerald-600 ring-1 ring-emerald-500/35'
- }`}
- >
- <Check className="w-2.5 h-2.5 stroke-[3]" />
- </span>
- ) : row.hasReachedAlairasAttendance ? (
- <span
- title={`Aláírás gyakorlati jelenléti minimuma elérve (${row.practicePresent}/${row.minAttAlairas} alkalom)`}
- className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 ${
- darkMode
- ? 'bg-sky-500/20 text-sky-400 ring-1 ring-sky-400/40'
- : 'bg-sky-100 text-sky-600 ring-1 ring-sky-500/35'
- }`}
- >
- <Check className="w-2.5 h-2.5 stroke-[3]" />
- </span>
- ) : null}
- </span>
- <span className="flex items-center gap-1.5 shrink-0 font-bold">
- {row.practiceTotal > 0 ? (
- <>
- <span className={
- !row.attendanceAlairasPossible
- ? 'text-rose-500'
- : row.practicePresent >= row.minAttAlairas
- ? 'text-emerald-500'
- : textStrong
- }>
- {row.practicePresent}/{row.practiceTotal}
- </span>
- {row.practiceAbsent > 0 && (
- <span className="text-rose-500 text-[10px]">({row.practiceAbsent} h.)</span>
- )}
- <span className={`text-[10px] ${textMuted}`}>{row.practicePresentPct}%</span>
- </>
- ) : (
- <span className={`text-[10px] font-normal ${textMuted}`}>Nincs beállítva</span>
- )}
- </span>
- </div>
- {row.practiceTotal > 0 && (
- <div className={`w-full h-1.5 rounded-full overflow-hidden flex mt-1 ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div
- className="h-full bg-emerald-500 transition-all duration-300"
- style={{ width: `${row.practicePresentPct ?? 0}%` }}
- />
- <div
- className="h-full bg-rose-500 transition-all duration-300"
- style={{ width: `${row.practiceAbsentPct}%` }}
- />
- </div>
- )}
- </button>
- ))}
- </div>
- ) : (
- <p className={`text-[11px] italic ${textMuted}`}>Nincs gyakorlati jelenléttel rendelkező tárgy.</p>
- )}
- </div>
-
- {/* MINI KÁRTYA 2: ELŐADÁSOK JELENLÉTE */}
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm flex flex-col justify-between gap-2.5 ${bgCard}`}>
- <div className="space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-sky-500">
- Előadások jelenléte <span className={`normal-case font-medium ${textMuted}`}>(nincs min.)</span>
- </p>
- <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
- <span className={`text-xl sm:text-2xl font-extrabold ${textStrong}`}>
- {semesterAttendanceSummary.lecturePct !== null ? `${semesterAttendanceSummary.lecturePct}%` : '—'}
- </span>
- <span className={`text-[11px] sm:text-xs font-medium ${textMuted}`}>
- {semesterAttendanceSummary.totalLecturePresent} / {semesterAttendanceSummary.totalLectureClasses} alkalom
- </span>
- </div>
- </div>
- <div className="flex items-center gap-1.5 flex-wrap justify-end text-[10px] sm:text-[11px] font-bold shrink-0">
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-100 text-sky-700'}`}>
- Jelen: {semesterAttendanceSummary.totalLecturePresent}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-100 text-rose-700'}`}>
- Hiányzás: {semesterAttendanceSummary.totalLectureAbsent}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
- Hátra: {semesterAttendanceSummary.lectureRemaining}
- </span>
- </div>
- </div>
-
- <div className={`w-full h-2 rounded-full overflow-hidden flex ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div
- className="h-full bg-sky-500 transition-all duration-300"
- style={{ width: `${semesterAttendanceSummary.lecturePct ?? 0}%` }}
- />
- <div
- className="h-full bg-rose-500 transition-all duration-300"
- style={{ width: `${semesterAttendanceSummary.lectureAbsentPct}%` }}
- />
- </div>
- </div>
-
- {semesterAttendanceSummary.lectureRows.length > 0 ? (
- <div className={`pt-2 border-t space-y-1.5 max-h-36 overflow-y-auto pr-0.5 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
- {semesterAttendanceSummary.lectureRows.map((row) => (
- <button
- data-no-glass="ghost"
- key={`lec_${row.id}`}
- type="button"
- onClick={() => openSubjectPage(row.id, 'attendance', 'lecture')}
- title={`${row.name} — Előadás jelenlét megnyitása`}
- className={`w-full text-left px-2 py-1 rounded-lg transition cursor-pointer ${
- darkMode ? 'hover:bg-slate-800/80' : 'hover:bg-slate-50'
- }`}
- >
- <div className="flex items-center justify-between gap-2 text-[11px]">
- <span className={`font-semibold truncate ${textStrong}`}>{row.name}</span>
- <span className="flex items-center gap-1.5 shrink-0 font-bold">
- {row.lectureTotal > 0 ? (
- <>
- <span className={textStrong}>
- {row.lecturePresent}/{row.lectureTotal}
- </span>
- {row.lectureAbsent > 0 && (
- <span className="text-rose-500 text-[10px]">({row.lectureAbsent} h.)</span>
- )}
- <span className={`text-[10px] ${textMuted}`}>{row.lecturePresentPct}%</span>
- </>
- ) : (
- <span className={`text-[10px] font-normal ${textMuted}`}>Nincs beállítva</span>
- )}
- </span>
- </div>
- {row.lectureTotal > 0 && (
- <div className={`w-full h-1.5 rounded-full overflow-hidden flex mt-1 ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div
- className="h-full bg-sky-500 transition-all duration-300"
- style={{ width: `${row.lecturePresentPct ?? 0}%` }}
- />
- <div
- className="h-full bg-rose-500 transition-all duration-300"
- style={{ width: `${row.lectureAbsentPct}%` }}
- />
- </div>
- )}
- </button>
- ))}
- </div>
- ) : (
- <p className={`text-[11px] italic ${textMuted}`}>Nincs előadás jelenléttel rendelkező tárgy.</p>
- )}
- </div>
-
- {/* 3. TÁBLÁZATOS ZH STATISZTIKA */}
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm flex flex-col justify-between gap-2.5 md:col-span-2 xl:col-span-1 ${bgCard}`}>
- <div className="space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-emerald-500">
- ZH statisztika
- </p>
- <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
- <span className={`text-xl sm:text-2xl font-extrabold ${textStrong}`}>
- {semesterZhSummary.overallPct !== null ? `${formatHu(semesterZhSummary.overallPct, 1)}%` : '—'}
- </span>
- <span className={`text-[11px] sm:text-xs font-medium ${textMuted}`}>
- {formatHu(semesterZhSummary.totalEarned)} / {semesterZhSummary.totalMax > 0 ? formatHu(semesterZhSummary.totalMax) : '—'} p
- </span>
- </div>
- </div>
- <div className="flex items-center gap-1.5 flex-wrap justify-end text-[10px] sm:text-[11px] font-bold shrink-0">
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'}`}>
- Teljes ZH arány: {semesterZhSummary.overallPct !== null ? `${formatHu(semesterZhSummary.overallPct, 1)}%` : '—'}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
- {semesterZhSummary.gradedZhCount}/{semesterZhSummary.totalZhCount} ZH
- </span>
- </div>
- </div>
-
- <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div
- className="h-full bg-emerald-500 transition-all duration-300"
- style={{ width: `${semesterZhSummary.overallPct ?? 0}%` }}
- />
- </div>
- </div>
-
- {semesterZhSummary.rows.length > 0 ? (
- <div className={`pt-2 mx-0.5 mr-2.5 border-t max-h-44 overflow-y-auto overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
- <table className="w-full text-left border-collapse text-[11px] tabular-nums">
- <thead>
- <tr className={`border-b text-[10px] uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
- <th className="py-1.5 pr-1.5 font-bold">Tárgy / ZH</th>
- <th className="py-1.5 px-1 font-bold text-right">Pont</th>
- <th className="py-1.5 pl-1.5 pr-2 font-bold text-right">Arány</th>
- </tr>
- </thead>
- <tbody className="divide-y divide-slate-800/20">
- {semesterZhSummary.rows.map((sRow) => (
- <React.Fragment key={`zh_grp_${sRow.id}`}>
- <tr
- onClick={() => openSubjectPage(sRow.id, 'points')}
- title={`${sRow.name} — Részletek megnyitása`}
- className={`cursor-pointer transition-colors duration-150 ${
- darkMode ? 'bg-slate-800/45 hover:bg-slate-800/80' : 'bg-slate-50/90 hover:bg-amber-50/60'
- }`}
- >
- <td className={`py-1.5 pr-1.5 font-extrabold truncate max-w-[130px] ${textStrong}`}>
- {sRow.name}
- </td>
- <td className={`py-1.5 px-1 text-right font-bold whitespace-nowrap ${textStrong}`}>
- {formatHu(sRow.subjEarned)}{sRow.subjMax > 0 ? `/${formatHu(sRow.subjMax)} p` : ' p'}
- </td>
- <td className="py-1.5 pl-1.5 pr-2 text-right font-extrabold whitespace-nowrap text-emerald-500">
- {sRow.subjPct !== null ? `${formatHu(sRow.subjPct, 1)}%` : '—'}
- </td>
- </tr>
- {sRow.items.map((zhItem) => (
- <tr
- key={zhItem.id}
- onClick={() => openSubjectPage(sRow.id, 'points')}
- className={`cursor-pointer transition-colors duration-150 ${
- darkMode ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'
- }`}
- >
- <td className={`py-1 pl-2.5 pr-1.5 font-medium ${textMuted}`}>
- {zhItem.title}
- </td>
- <td className={`py-1 px-1 text-right font-semibold whitespace-nowrap ${zhItem.hasScore ? textStrong : textMuted}`}>
- {zhItem.hasScore
- ? `${formatHu(zhItem.earned)}${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ' p'}`
- : `—${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ''}`
- }
- </td>
- <td className={`py-1 pl-1.5 pr-2 text-right font-bold whitespace-nowrap ${
- zhItem.pct !== null ? 'text-emerald-500' : textMuted
- }`}>
- {zhItem.pct !== null ? `${formatHu(zhItem.pct, 1)}%` : '—'}
- </td>
- </tr>
- ))}
- </React.Fragment>
- ))}
- </tbody>
- </table>
- </div>
- ) : (
- <p className={`text-[11px] italic ${textMuted}`}>Nincs rögzített ZH ebben a félévben.</p>
- )}
- </div>
- </section>
- )}
- </AnimatedPresence>
  </div>
 
  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -22575,6 +22428,401 @@ export default function App() {
  </AnimatedPresence>
 
  {/* ÁTLAGSZÁMOLÓ MODAL */}
+ <AnimatedPresence show={Boolean(isSemesterStatsOpen)} variant="modal" duration={240}>
+ {isSemesterStatsOpen && (
+ <div
+ data-top-modal="true"
+ className={`bge-fullpage-overlay ${isOledMode ? 'bg-black text-slate-100' : darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}
+ >
+ <div className={`bge-modal-panel flex flex-col w-full min-h-[100dvh] ${bgCard}`}>
+ <div className={`sticky top-0 z-30 backdrop-blur-xl px-4 sm:px-6 py-4 border-b flex items-center justify-between gap-3 shrink-0 ${
+ isOledMode ? 'border-white/15 bg-black/95' : darkMode ? 'border-slate-800 bg-slate-900/90' : 'border-slate-200 bg-white/90'
+ }`}>
+ <div className="flex items-center gap-2.5 min-w-0">
+ <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-500 flex items-center justify-center shrink-0">
+ <BarChart3 className="w-5 h-5" />
+ </div>
+ <div className="min-w-0">
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight">Félév statisztikái</h2>
+ <p className={`text-[11px] truncate ${textMuted}`}>
+ {formatSemesterLabel(selectedSemester)} • Jelenlétek, ZH-k és jegyeloszlás
+ </p>
+ </div>
+ </div>
+ <button
+ type="button"
+ onClick={() => setIsSemesterStatsOpen(false)}
+ className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </div>
+
+ <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0 max-w-4xl w-full mx-auto">
+ {/* 1. FÉLÉVES ÖSSZESÍTŐ */}
+ <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Teljesített tárgy</span>
+ <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.teljesitettTargyDb} / {kpis.osszesTargy}</strong>
+ </div>
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Kreditek</span>
+ <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.teljesitettKredit} / {kpis.felvettKredit}</strong>
+ </div>
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Korrigált KI (KKI)</span>
+ <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.kki}</strong>
+ </div>
+ <div className={`p-3 rounded-xl border ${bgSubCard}`}>
+ <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Súlyozott átlag</span>
+ <strong className={`text-lg font-extrabold ${
+ kpis.teljesitettKredit > 0
+ ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
+ : textStrong
+ }`}>{kpis.atlag}</strong>
+ </div>
+ </section>
+
+ {/* 2. LEGJOBB & LEGROSSZABB ZH EREDMÉNY */}
+ <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div
+ onClick={() => {
+ if (semesterExtraStats.bestZh) {
+ setIsSemesterStatsOpen(false);
+ openSubjectPage(semesterExtraStats.bestZh.subjectId, 'points');
+ }
+ }}
+ className={`p-4 rounded-2xl border transition ${
+ semesterExtraStats.bestZh ? 'cursor-pointer' : ''
+ } ${darkMode ? 'bg-emerald-950/25 border-emerald-500/40 hover:border-emerald-400/70' : 'bg-emerald-50/75 border-emerald-200 hover:border-emerald-400'}`}
+ >
+ <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-500">
+ Legjobb ZH eredmény
+ </p>
+ {semesterExtraStats.bestZh ? (
+ <div className="mt-1.5 flex items-end justify-between gap-2">
+ <div className="min-w-0">
+ <p className={`text-sm font-extrabold truncate ${textStrong}`}>{semesterExtraStats.bestZh.subjectName}</p>
+ <p className={`text-xs ${textMuted}`}>{semesterExtraStats.bestZh.zhTitle}</p>
+ </div>
+ <div className="text-right shrink-0">
+ <p className="text-lg font-black text-emerald-500">
+ {semesterExtraStats.bestZh.pct !== null ? `${formatHu(semesterExtraStats.bestZh.pct, 1)}%` : `${formatHu(semesterExtraStats.bestZh.earned)} p`}
+ </p>
+ <p className={`text-[11px] font-semibold ${textMuted}`}>
+ {formatHu(semesterExtraStats.bestZh.earned)}{semesterExtraStats.bestZh.maxPts ? ` / ${formatHu(semesterExtraStats.bestZh.maxPts)} p` : ' p'}
+ </p>
+ </div>
+ </div>
+ ) : (
+ <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH eredmény.</p>
+ )}
+ </div>
+
+ <div
+ onClick={() => {
+ if (semesterExtraStats.worstZh) {
+ setIsSemesterStatsOpen(false);
+ openSubjectPage(semesterExtraStats.worstZh.subjectId, 'points');
+ }
+ }}
+ className={`p-4 rounded-2xl border transition ${
+ semesterExtraStats.worstZh ? 'cursor-pointer' : ''
+ } ${darkMode ? 'bg-rose-950/25 border-rose-500/40 hover:border-rose-400/70' : 'bg-rose-50/75 border-rose-200 hover:border-rose-400'}`}
+ >
+ <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-500">
+ Legrosszabb ZH eredmény
+ </p>
+ {semesterExtraStats.worstZh ? (
+ <div className="mt-1.5 flex items-end justify-between gap-2">
+ <div className="min-w-0">
+ <p className={`text-sm font-extrabold truncate ${textStrong}`}>{semesterExtraStats.worstZh.subjectName}</p>
+ <p className={`text-xs ${textMuted}`}>{semesterExtraStats.worstZh.zhTitle}</p>
+ </div>
+ <div className="text-right shrink-0">
+ <p className="text-lg font-black text-rose-500">
+ {semesterExtraStats.worstZh.pct !== null ? `${formatHu(semesterExtraStats.worstZh.pct, 1)}%` : `${formatHu(semesterExtraStats.worstZh.earned)} p`}
+ </p>
+ <p className={`text-[11px] font-semibold ${textMuted}`}>
+ {formatHu(semesterExtraStats.worstZh.earned)}{semesterExtraStats.worstZh.maxPts ? ` / ${formatHu(semesterExtraStats.worstZh.maxPts)} p` : ' p'}
+ </p>
+ </div>
+ </div>
+ ) : (
+ <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH eredmény.</p>
+ )}
+ </div>
+ </section>
+
+ {/* 3. MEGAJÁNLOTT / VÉGLEGES JEGYEK ELOSZLÁSA */}
+ <section className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex items-center justify-between gap-2">
+ <p className={`text-xs sm:text-sm font-extrabold uppercase tracking-wide ${textStrong}`}>
+ Megajánlott / végleges jegyek eloszlása
+ </p>
+ <span className={`text-[11px] font-bold ${textMuted}`}>
+ {semesterExtraStats.totalSubjects} tárgy
+ </span>
+ </div>
+ <div className="space-y-2">
+ {[
+ { key: 5, label: '5 (Jeles)', bar: 'bg-emerald-500', badge: 'bg-emerald-600 text-white' },
+ { key: 4, label: '4 (Jó)', bar: 'bg-lime-400', badge: 'bg-lime-400 text-slate-950' },
+ { key: 3, label: '3 (Közepes)', bar: 'bg-yellow-300', badge: 'bg-yellow-300 text-slate-950' },
+ { key: 2, label: '2 (Elégséges)', bar: 'bg-orange-500', badge: 'bg-orange-500 text-white' },
+ { key: 'failed', label: 'X (Nincs teljesítve)', bar: 'bg-rose-500', badge: 'bg-rose-600 text-white' },
+ { key: 'pending', label: 'Folyamatban / Vizsga', bar: 'bg-slate-400', badge: darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-200 text-slate-700' }
+ ].map((row) => {
+ const item = semesterExtraStats.gradeDist[row.key] || { count: 0, credits: 0 };
+ const pct = semesterExtraStats.totalSubjects > 0
+ ? Math.round((item.count / semesterExtraStats.totalSubjects) * 100)
+ : 0;
+ return (
+ <div key={String(row.key)} className="space-y-1">
+ <div className="flex items-center justify-between gap-2 text-xs">
+ <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${row.badge}`}>
+ {row.label}
+ </span>
+ <span className={`font-bold ${textStrong}`}>
+ {item.count} db <span className={`font-normal ${textMuted}`}>({item.credits} kr. • {pct}%)</span>
+ </span>
+ </div>
+ <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+ <div className={`h-full rounded-full transition-all duration-300 ${row.bar}`} style={{ width: `${pct}%` }} />
+ </div>
+ </div>
+ );
+ })}
+ </div>
+ </section>
+
+ {/* 4. GYAKORLATOK & ELŐADÁSOK JELENLÉTE (KÜLÖN GÖRGETHETŐ SZEKCIÓK) */}
+ <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+ {/* GYAKORLATOK JELENLÉTE */}
+ <div className={`p-4 rounded-2xl border flex flex-col gap-3 ${bgSubCard}`}>
+ <div className="space-y-2">
+ <div className="flex items-start justify-between gap-2">
+ <div>
+ <p className="text-xs font-extrabold uppercase tracking-wide text-amber-500">
+ Gyakorlatok jelenléte
+ </p>
+ <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+ <span className={`text-2xl font-extrabold ${textStrong}`}>
+ {semesterAttendanceSummary.practicePct !== null ? `${semesterAttendanceSummary.practicePct}%` : '—'}
+ </span>
+ <span className={`text-xs ${textMuted}`}>
+ {semesterAttendanceSummary.totalPracticePresent} / {semesterAttendanceSummary.totalPracticeClasses} alkalom
+ </span>
+ </div>
+ </div>
+ <div className="flex items-center gap-1.5 flex-wrap justify-end text-[10px] font-bold">
+ <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-100 text-rose-700'}`}>
+ Hiányzás: {semesterAttendanceSummary.totalPracticeAbsent}
+ </span>
+ <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
+ Hátra: {semesterAttendanceSummary.totalPracticeRemaining}
+ </span>
+ </div>
+ </div>
+ <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+ <div className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${semesterAttendanceSummary.practicePct ?? 0}%` }} />
+ </div>
+ </div>
+
+ {semesterAttendanceSummary.practiceItems.length > 0 ? (
+ <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ {semesterAttendanceSummary.practiceItems.map((it) => (
+ <button
+ key={`stat_prac_${it.id}`}
+ type="button"
+ onClick={() => {
+ setIsSemesterStatsOpen(false);
+ openSubjectPage(it.id, 'attendance', 'practice');
+ }}
+ className={`w-full text-left px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs transition cursor-pointer ${
+ darkMode ? 'bg-slate-900/70 border-slate-800 hover:border-amber-400/50' : 'bg-white border-slate-200 hover:border-amber-400'
+ }`}
+ >
+ <span className={`font-bold truncate flex items-center gap-1.5 ${textStrong}`}>
+ <span className="truncate">{it.name}</span>
+ {it.metMegajanlott ? (
+ <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" title="Megajánlott jelenléti minimum teljesült" />
+ ) : it.metAlairas ? (
+ <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" title="Aláírási jelenléti minimum teljesült" />
+ ) : null}
+ </span>
+ <span className="shrink-0 font-bold text-[11px] flex items-center gap-1.5">
+ <span className={it.possible ? 'text-emerald-500' : 'text-rose-500'}>{it.present}/{it.total}</span>
+ <span className={textMuted}>• -{it.absent}</span>
+ </span>
+ </button>
+ ))}
+ </div>
+ ) : (
+ <p className={`text-xs italic ${textMuted}`}>Nincs gyakorlati jelenléttel rendelkező tárgy.</p>
+ )}
+ </div>
+
+ {/* ELŐADÁSOK JELENLÉTE */}
+ <div className={`p-4 rounded-2xl border flex flex-col gap-3 ${bgSubCard}`}>
+ <div className="space-y-2">
+ <div className="flex items-start justify-between gap-2">
+ <div>
+ <p className="text-xs font-extrabold uppercase tracking-wide text-sky-500">
+ Előadások jelenléte
+ </p>
+ <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+ <span className={`text-2xl font-extrabold ${textStrong}`}>
+ {semesterAttendanceSummary.lecturePct !== null ? `${semesterAttendanceSummary.lecturePct}%` : '—'}
+ </span>
+ <span className={`text-xs ${textMuted}`}>
+ {semesterAttendanceSummary.totalLecturePresent} / {semesterAttendanceSummary.totalLectureClasses} alkalom
+ </span>
+ </div>
+ </div>
+ <div className="flex items-center gap-1.5 flex-wrap justify-end text-[10px] font-bold">
+ <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-rose-500/20 text-rose-300' : 'bg-rose-100 text-rose-700'}`}>
+ Hiányzás: {semesterAttendanceSummary.totalLectureAbsent}
+ </span>
+ <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
+ Hátra: {semesterAttendanceSummary.totalLectureRemaining}
+ </span>
+ </div>
+ </div>
+ <div className={`w-full h-2 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+ <div className="h-full bg-sky-500 transition-all duration-300" style={{ width: `${semesterAttendanceSummary.lecturePct ?? 0}%` }} />
+ </div>
+ </div>
+
+ {semesterAttendanceSummary.lectureItems.length > 0 ? (
+ <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ {semesterAttendanceSummary.lectureItems.map((it) => (
+ <button
+ key={`stat_lec_${it.id}`}
+ type="button"
+ onClick={() => {
+ setIsSemesterStatsOpen(false);
+ openSubjectPage(it.id, 'attendance', 'lecture');
+ }}
+ className={`w-full text-left px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs transition cursor-pointer ${
+ darkMode ? 'bg-slate-900/70 border-slate-800 hover:border-sky-400/50' : 'bg-white border-slate-200 hover:border-sky-400'
+ }`}
+ >
+ <span className={`font-bold truncate ${textStrong}`}>{it.name}</span>
+ <span className="shrink-0 font-bold text-[11px] flex items-center gap-1.5">
+ <span className="text-sky-500">{it.present}/{it.total}</span>
+ <span className={textMuted}>• -{it.absent}</span>
+ </span>
+ </button>
+ ))}
+ </div>
+ ) : (
+ <p className={`text-xs italic ${textMuted}`}>Nincs előadás jelenléttel rendelkező tárgy.</p>
+ )}
+ </div>
+ </section>
+
+ {/* 5. ZH EREDMÉNYEK & ÖSSZ TELJESÍTÉS (KÜLÖN GÖRGETHETŐ SZEKCIÓ) */}
+ <section className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex items-start justify-between gap-2 flex-wrap">
+ <div>
+ <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-500">
+ ZH eredmények & össz teljesítés
+ </p>
+ <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+ <span className={`text-2xl font-extrabold ${textStrong}`}>
+ {semesterZhSummary.overallPct !== null ? `${formatHu(semesterZhSummary.overallPct, 1)}%` : '—'}
+ </span>
+ <span className={`text-xs ${textMuted}`}>
+ {formatHu(semesterZhSummary.totalEarned)} / {semesterZhSummary.totalMax > 0 ? formatHu(semesterZhSummary.totalMax) : '—'} p
+ </span>
+ </div>
+ </div>
+ <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
+ {semesterZhSummary.gradedZhCount} / {semesterZhSummary.totalZhCount} ZH megírva
+ </span>
+ </div>
+
+ <div className={`w-full h-2.5 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+ <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${semesterZhSummary.overallPct ?? 0}%` }} />
+ </div>
+
+ {semesterZhSummary.rows.length > 0 ? (
+ <div className={`pt-2 border-t max-h-72 overflow-y-auto overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ <table className="w-full text-left border-collapse text-xs tabular-nums">
+ <thead>
+ <tr className={`border-b text-[10px] uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+ <th className="py-1.5 pr-2 font-bold">Tárgy / ZH</th>
+ <th className="py-1.5 px-2 font-bold text-right">Pont</th>
+ <th className="py-1.5 pl-2 font-bold text-right">Arány</th>
+ </tr>
+ </thead>
+ <tbody className="divide-y divide-slate-800/20">
+ {semesterZhSummary.rows.map((sRow) => (
+ <React.Fragment key={`sem_stat_zh_${sRow.id}`}>
+ <tr
+ onClick={() => {
+ setIsSemesterStatsOpen(false);
+ openSubjectPage(sRow.id, 'points');
+ }}
+ className={`cursor-pointer transition-colors ${
+ darkMode ? 'bg-slate-900/70 hover:bg-slate-800' : 'bg-slate-100/80 hover:bg-amber-50'
+ }`}
+ >
+ <td className={`py-2 pr-2 font-extrabold ${textStrong}`}>{sRow.name}</td>
+ <td className={`py-2 px-2 text-right font-bold whitespace-nowrap ${textStrong}`}>
+ {sRow.subjGradedCount > 0
+ ? `${formatHu(sRow.subjEarned)}${sRow.subjMax > 0 ? ` / ${formatHu(sRow.subjMax)} p` : ' p'}`
+ : `—${sRow.subjMax > 0 ? ` / ${formatHu(sRow.subjMax)} p` : ''}`}
+ </td>
+ <td className={`py-2 pl-2 text-right font-extrabold whitespace-nowrap ${
+ sRow.subjPct !== null ? 'text-emerald-500' : textMuted
+ }`}>
+ {sRow.subjPct !== null ? `${formatHu(sRow.subjPct, 1)}%` : '—'}
+ </td>
+ </tr>
+ {sRow.items.map((zhItem) => (
+ <tr key={zhItem.id}>
+ <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>{zhItem.title}</td>
+ <td className={`py-1.5 px-2 text-right whitespace-nowrap ${textStrong}`}>
+ {zhItem.hasScore
+ ? `${formatHu(zhItem.earned)}${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ' p'}`
+ : `—${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ''}`}
+ </td>
+ <td className={`py-1.5 pl-2 text-right font-bold whitespace-nowrap ${
+ zhItem.pct !== null ? 'text-emerald-500' : textMuted
+ }`}>
+ {zhItem.pct !== null ? `${formatHu(zhItem.pct, 1)}%` : '—'}
+ </td>
+ </tr>
+ ))}
+ </React.Fragment>
+ ))}
+ </tbody>
+ </table>
+ </div>
+ ) : (
+ <p className={`text-xs italic ${textMuted}`}>Nincs rögzített ZH ebben a félévben.</p>
+ )}
+ </section>
+ </div>
+
+ <div className={`px-4 sm:px-6 py-3.5 border-t flex items-center justify-end shrink-0 ${
+ darkMode ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-slate-50'
+ }`}>
+ <button
+ type="button"
+ onClick={() => setIsSemesterStatsOpen(false)}
+ className="px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer"
+ >
+ Bezárás
+ </button>
+ </div>
+ </div>
+ </div>
+ )}
+ </AnimatedPresence>
+
  <AnimatedPresence show={Boolean(isAvgCalcOpen)} variant="modal" duration={240}>
  {isAvgCalcOpen && (
  <div

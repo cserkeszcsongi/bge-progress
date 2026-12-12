@@ -22822,16 +22822,7 @@ export default function App() {
  </tr>
  {sRow.items.map((zhItem) => (
  <tr key={zhItem.id}>
- <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>
- <span className="inline-flex items-center gap-1.5">
- <span>{zhItem.title}</span>
- {zhItem.isExam && (
- <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${darkMode ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'}`}>
- Vizsga
- </span>
- )}
- </span>
- </td>
+ <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>{zhItem.title}</td>
  <td className={`py-1.5 px-2 text-right whitespace-nowrap ${textStrong}`}>
  {zhItem.hasScore
  ? `${formatHu(zhItem.earned)}${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ' p'}`

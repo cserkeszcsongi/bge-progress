@@ -22620,7 +22620,7 @@ export default function App() {
  Hiányzás: {semesterAttendanceSummary.totalPracticeAbsent}
  </span>
  <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
- Hátra: {semesterAttendanceSummary.totalPracticeRemaining}
+ Hátra: {semesterAttendanceSummary.practiceRemaining}
  </span>
  </div>
  </div>
@@ -22629,9 +22629,9 @@ export default function App() {
  </div>
  </div>
 
- {semesterAttendanceSummary.practiceItems.length > 0 ? (
+ {(semesterAttendanceSummary.practiceRows || []).length > 0 ? (
  <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
- {semesterAttendanceSummary.practiceItems.map((it) => (
+ {(semesterAttendanceSummary.practiceRows || []).map((it) => (
  <button
  key={`stat_prac_${it.id}`}
  type="button"
@@ -22645,15 +22645,15 @@ export default function App() {
  >
  <span className={`font-bold truncate flex items-center gap-1.5 ${textStrong}`}>
  <span className="truncate">{it.name}</span>
- {it.metMegajanlott ? (
+ {it.hasReachedMegajanlottAttendance ? (
  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" title="Megajánlott jelenléti minimum teljesült" />
- ) : it.metAlairas ? (
+ ) : it.hasReachedAlairasAttendance ? (
  <CheckCircle2 className="w-3.5 h-3.5 text-sky-500 shrink-0" title="Aláírási jelenléti minimum teljesült" />
  ) : null}
  </span>
  <span className="shrink-0 font-bold text-[11px] flex items-center gap-1.5">
- <span className={it.possible ? 'text-emerald-500' : 'text-rose-500'}>{it.present}/{it.total}</span>
- <span className={textMuted}>• -{it.absent}</span>
+ <span className={it.attendanceAlairasPossible ? 'text-emerald-500' : 'text-rose-500'}>{it.practicePresent}/{it.practiceTotal}</span>
+ <span className={textMuted}>• -{it.practiceAbsent}</span>
  </span>
  </button>
  ))}
@@ -22685,7 +22685,7 @@ export default function App() {
  Hiányzás: {semesterAttendanceSummary.totalLectureAbsent}
  </span>
  <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
- Hátra: {semesterAttendanceSummary.totalLectureRemaining}
+ Hátra: {semesterAttendanceSummary.lectureRemaining}
  </span>
  </div>
  </div>
@@ -22694,9 +22694,9 @@ export default function App() {
  </div>
  </div>
 
- {semesterAttendanceSummary.lectureItems.length > 0 ? (
+ {(semesterAttendanceSummary.lectureRows || []).length > 0 ? (
  <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
- {semesterAttendanceSummary.lectureItems.map((it) => (
+ {(semesterAttendanceSummary.lectureRows || []).map((it) => (
  <button
  key={`stat_lec_${it.id}`}
  type="button"
@@ -22710,8 +22710,8 @@ export default function App() {
  >
  <span className={`font-bold truncate ${textStrong}`}>{it.name}</span>
  <span className="shrink-0 font-bold text-[11px] flex items-center gap-1.5">
- <span className="text-sky-500">{it.present}/{it.total}</span>
- <span className={textMuted}>• -{it.absent}</span>
+ <span className="text-sky-500">{it.lecturePresent}/{it.lectureTotal}</span>
+ <span className={textMuted}>• -{it.lectureAbsent}</span>
  </span>
  </button>
  ))}

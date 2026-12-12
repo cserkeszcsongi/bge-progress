@@ -20166,23 +20166,10 @@ export default function App() {
  : 'bg-white hover:bg-amber-50/40 border-slate-200 hover:border-amber-400 text-slate-900'
  }`}
  >
- <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
- <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+ <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold min-w-0">
  <BarChart3 className="w-4 h-4 text-amber-500 shrink-0" />
- <span>Félév statisztikái</span>
+ <span className="truncate">Félév statisztikái</span>
  </span>
- <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
- Gyak.: {semesterAttendanceSummary.practicePct !== null ? `${semesterAttendanceSummary.practicePct}%` : '—'}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-sky-500/15 text-sky-300' : 'bg-sky-50 text-sky-800 border border-sky-200'}`}>
- Előad.: {semesterAttendanceSummary.lecturePct !== null ? `${semesterAttendanceSummary.lecturePct}%` : '—'}
- </span>
- <span className={`px-2 py-0.5 rounded-full ${darkMode ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
- ZH: {semesterZhSummary.overallPct !== null ? `${formatHu(semesterZhSummary.overallPct, 1)}%` : '—'}
- </span>
- </div>
- </div>
  <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-500 shrink-0">
  <span>Megnyitás</span>
  <ChevronRight className="w-4 h-4" />
@@ -22411,7 +22398,7 @@ export default function App() {
  </button>
  </div>
 
- <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0">
+ <div className="p-4 sm:p-6 pb-8 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0">
  {/* 1. FÉLÉVES ÖSSZESÍTŐ (6 STATISZTIKAI CSEMPE) */}
  <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
@@ -22611,7 +22598,7 @@ export default function App() {
  </div>
 
  {(semesterAttendanceSummary.practiceRows || []).length > 0 ? (
- <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ <div className={`space-y-1.5 pt-2 border-t ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
  {(semesterAttendanceSummary.practiceRows || []).map((it) => (
  <button
  key={`stat_prac_${it.id}`}
@@ -22676,7 +22663,7 @@ export default function App() {
  </div>
 
  {(semesterAttendanceSummary.lectureRows || []).length > 0 ? (
- <div className={`space-y-1.5 pt-2 border-t max-h-60 overflow-y-auto pr-1 ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ <div className={`space-y-1.5 pt-2 border-t ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
  {(semesterAttendanceSummary.lectureRows || []).map((it) => (
  <button
  key={`stat_lec_${it.id}`}
@@ -22729,7 +22716,7 @@ export default function App() {
  </div>
 
  {semesterZhSummary.rows.length > 0 ? (
- <div className={`pt-2 border-t max-h-72 overflow-y-auto overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ <div className={`pt-2 border-t overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
  <table className="w-full text-left border-collapse text-xs tabular-nums">
  <thead>
  <tr className={`border-b text-[10px] uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
@@ -22788,17 +22775,6 @@ export default function App() {
  </section>
  </div>
 
- <div className={`px-4 sm:px-6 py-3.5 border-t flex items-center justify-end shrink-0 ${
- darkMode ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-slate-50'
- }`}>
- <button
- type="button"
- onClick={() => setIsSemesterStatsOpen(false)}
- className="px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer"
- >
- Bezárás
- </button>
- </div>
  </div>
  </div>
  )}

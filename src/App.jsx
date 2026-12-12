@@ -11604,44 +11604,114 @@ export default function App() {
  const rows = [];
 
  semesterSubjects.forEach((subj) => {
- if (!subj || subj.courseKind === 'exam' || subj.disablePointCalc) return;
- const zhs = toArraySafe(subj.assessments).filter(a => a && a.category === 'ZH');
- if (zhs.length === 0) return;
+ if (!subj || subj.disablePointCalc) return;
+ const st = subjectStatsMap[subj.id] || calcStats(subj);
+ const assessments = toArraySafe(subj.assessments);
+ const items = [];
 
- const items = zhs.map((zh, zIdx) => {
- const eff = getEffectiveScore(zh);
- const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
- const basePts = hasScore ? Number(eff) : 0;
- const bonusPts = (zh.bonusPoints !== null && zh.bonusPoints !== undefined && zh.bonusPoints !== '' && !isNaN(Number(zh.bonusPoints)))
- ? Number(zh.bonusPoints)
- : 0;
- const earned = hasScore ? +(basePts + bonusPts).toFixed(2) : null;
- const maxPts = (zh.max !== null && zh.max !== undefined && zh.max !== '' && !isNaN(Number(zh.max)))
- ? Number(zh.max)
- : null;
+ if (subj.courseKind === 'exam') {
+  const zhs = assessments.filter(a => a && a.category === 'ZH');
+  const examAttemptsAll = zhs.length > 0 ? zhs : assessments;
+  const activeExam = examAttemptsAll[0] || null;
+  if (activeExam) {
+   const eff = getEffectiveScore(activeExam);
+   const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+   const earned = hasScore ? +Number(eff).toFixed(2) : null;
+   const maxPts = (activeExam.max !== null && activeExam.max !== undefined && activeExam.max !== '' && !isNaN(Number(activeExam.max)))
+    ? Number(activeExam.max)
+    : 100;
 
- totalZhCount += 1;
- if (hasScore) {
- gradedZhCount += 1;
- totalEarned += earned;
+   totalZhCount += 1;
+   if (hasScore) {
+    gradedZhCount += 1;
+    totalEarned += earned;
+   }
+   if (maxPts > 0) {
+    totalMax += maxPts;
+   }
+
+   const pct = (hasScore && maxPts > 0)
+    ? Math.min(100, Math.max(0, +((earned / maxPts) * 100).toFixed(1)))
+    : null;
+
+   items.push({
+    id: activeExam.id || `exam_${subj.id}`,
+    title: activeExam.title || 'Vizsga',
+    hasScore,
+    earned,
+    maxPts,
+    pct,
+    isExam: true
+   });
+  }
+ } else {
+  const zhs = assessments.filter(a => a && a.category === 'ZH');
+  zhs.forEach((zh, zIdx) => {
+   const eff = getEffectiveScore(zh);
+   const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+   const basePts = hasScore ? Number(eff) : 0;
+   const bonusPts = (zh.bonusPoints !== null && zh.bonusPoints !== undefined && zh.bonusPoints !== '' && !isNaN(Number(zh.bonusPoints)))
+    ? Number(zh.bonusPoints)
+    : 0;
+   const earned = hasScore ? +(basePts + bonusPts).toFixed(2) : null;
+   const maxPts = (zh.max !== null && zh.max !== undefined && zh.max !== '' && !isNaN(Number(zh.max)))
+    ? Number(zh.max)
+    : null;
+
+   totalZhCount += 1;
+   if (hasScore) {
+    gradedZhCount += 1;
+    totalEarned += earned;
+   }
+   if (maxPts !== null && maxPts > 0) {
+    totalMax += maxPts;
+   }
+
+   const pct = (hasScore && maxPts && maxPts > 0)
+    ? Math.min(100, Math.max(0, +((earned / maxPts) * 100).toFixed(1)))
+    : null;
+
+   items.push({
+    id: zh.id || `zh_${subj.id}_${zIdx}`,
+    title: zh.title || `${zIdx + 1}. ZH`,
+    hasScore,
+    earned,
+    maxPts,
+    pct,
+    isExam: false
+   });
+  });
+
+  if (st.needsAutoExam) {
+   const autoExamRaw = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
+   const hasScore = autoExamRaw !== null && autoExamRaw !== undefined && autoExamRaw !== '' && !isNaN(Number(autoExamRaw));
+   const earned = hasScore ? +Number(autoExamRaw).toFixed(2) : null;
+   const maxPts = 100;
+
+   totalZhCount += 1;
+   if (hasScore) {
+    gradedZhCount += 1;
+    totalEarned += earned;
+   }
+   totalMax += maxPts;
+
+   const pct = hasScore
+    ? Math.min(100, Math.max(0, +((earned / maxPts) * 100).toFixed(1)))
+    : null;
+
+   items.push({
+    id: `auto_exam_${subj.id}`,
+    title: st.autoExamAttemptCount > 1 ? `${st.autoExamAttemptCount}. vizsga` : 'Vizsga',
+    hasScore,
+    earned,
+    maxPts,
+    pct,
+    isExam: true
+   });
+  }
  }
- if (maxPts !== null && maxPts > 0) {
- totalMax += maxPts;
- }
 
- const pct = (hasScore && maxPts && maxPts > 0)
- ? Math.min(100, Math.max(0, +((earned / maxPts) * 100).toFixed(1)))
- : null;
-
- return {
- id: zh.id || `zh_${subj.id}_${zIdx}`,
- title: zh.title || `${zIdx + 1}. ZH`,
- hasScore,
- earned,
- maxPts,
- pct
- };
- });
+ if (items.length === 0) return;
 
  const subjEarned = items.reduce((acc, it) => acc + (it.hasScore ? it.earned : 0), 0);
  const subjMax = items.reduce((acc, it) => acc + (it.maxPts && it.maxPts > 0 ? it.maxPts : 0), 0);
@@ -11653,6 +11723,7 @@ export default function App() {
  rows.push({
  id: subj.id,
  name: subj.name || 'Névtelen tárgy',
+ isExamCourse: subj.courseKind === 'exam',
  items,
  subjEarned: +subjEarned.toFixed(2),
  subjMax: +subjMax.toFixed(2),
@@ -11674,7 +11745,7 @@ export default function App() {
  totalZhCount,
  overallPct
  };
- }, [semesterSubjects, isSim, simScores]);
+ }, [semesterSubjects, subjectStatsMap, isSim, simScores]);
 
  const semesterExtraStats = useMemo(() => {
   const gradedList = [];
@@ -22465,7 +22536,7 @@ export default function App() {
  } ${darkMode ? 'bg-emerald-950/25 border-emerald-500/40 hover:border-emerald-400/70' : 'bg-emerald-50/75 border-emerald-200 hover:border-emerald-400'}`}
  >
  <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-500">
- Legjobb ZH eredmény
+ Legjobb ZH / vizsga eredmény
  </p>
  {semesterExtraStats.bestZh ? (
  <div className="mt-1.5 flex items-end justify-between gap-2">
@@ -22483,7 +22554,7 @@ export default function App() {
  </div>
  </div>
  ) : (
- <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH eredmény.</p>
+ <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH vagy vizsga eredmény.</p>
  )}
  </div>
 
@@ -22499,7 +22570,7 @@ export default function App() {
  } ${darkMode ? 'bg-rose-950/25 border-rose-500/40 hover:border-rose-400/70' : 'bg-rose-50/75 border-rose-200 hover:border-rose-400'}`}
  >
  <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-500">
- Legrosszabb ZH eredmény
+ Legrosszabb ZH / vizsga eredmény
  </p>
  {semesterExtraStats.worstZh ? (
  <div className="mt-1.5 flex items-end justify-between gap-2">
@@ -22517,7 +22588,7 @@ export default function App() {
  </div>
  </div>
  ) : (
- <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH eredmény.</p>
+ <p className={`text-xs italic mt-1.5 ${textMuted}`}>Még nincs rögzített ZH vagy vizsga eredmény.</p>
  )}
  </div>
  </section>
@@ -22695,7 +22766,7 @@ export default function App() {
  <div className="flex items-start justify-between gap-2 flex-wrap">
  <div>
  <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-500">
- ZH eredmények & össz teljesítés
+ ZH és vizsga eredmények & össz teljesítés
  </p>
  <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
  <span className={`text-2xl font-extrabold ${textStrong}`}>
@@ -22707,7 +22778,7 @@ export default function App() {
  </div>
  </div>
  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'}`}>
- {semesterZhSummary.gradedZhCount} / {semesterZhSummary.totalZhCount} ZH megírva
+ {semesterZhSummary.gradedZhCount} / {semesterZhSummary.totalZhCount} megírva
  </span>
  </div>
 
@@ -22720,7 +22791,7 @@ export default function App() {
  <table className="w-full text-left border-collapse text-xs tabular-nums">
  <thead>
  <tr className={`border-b text-[10px] uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
- <th className="py-1.5 pr-2 font-bold">Tárgy / ZH</th>
+ <th className="py-1.5 pr-2 font-bold">Tárgy / ZH / Vizsga</th>
  <th className="py-1.5 px-2 font-bold text-right">Pont</th>
  <th className="py-1.5 pl-2 font-bold text-right">Arány</th>
  </tr>
@@ -22751,7 +22822,16 @@ export default function App() {
  </tr>
  {sRow.items.map((zhItem) => (
  <tr key={zhItem.id}>
- <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>{zhItem.title}</td>
+ <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>
+ <span className="inline-flex items-center gap-1.5">
+ <span>{zhItem.title}</span>
+ {zhItem.isExam && (
+ <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${darkMode ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'}`}>
+ Vizsga
+ </span>
+ )}
+ </span>
+ </td>
  <td className={`py-1.5 px-2 text-right whitespace-nowrap ${textStrong}`}>
  {zhItem.hasScore
  ? `${formatHu(zhItem.earned)}${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ' p'}`
@@ -22770,7 +22850,7 @@ export default function App() {
  </table>
  </div>
  ) : (
- <p className={`text-xs italic ${textMuted}`}>Nincs rögzített ZH ebben a félévben.</p>
+ <p className={`text-xs italic ${textMuted}`}>Nincs rögzített ZH vagy vizsga ebben a félévben.</p>
  )}
  </section>
  </div>

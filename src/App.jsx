@@ -20156,57 +20156,6 @@ export default function App() {
   </div>
  </section>
 
- <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4 mb-2.5 sm:mb-4">
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Aláírások</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.alairtDb} / {kpis.osszesTargy}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy aláírási szinten</p>
- </div>
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Teljesített tárgyak</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${
- kpis.osszesTargy > 0 && kpis.teljesitettTargyDb === kpis.osszesTargy
- ? 'text-emerald-500'
- : textStrong
- }`}>{kpis.teljesitettTargyDb} / {kpis.osszesTargy}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy teljesítve</p>
- </div>
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditek</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.teljesitettKredit} / {kpis.felvettKredit}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
- </div>
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Korrigált KI (KKI)</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.kki}</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Ösztöndíjakhoz nézik</p>
- </div>
- {(() => {
-  const dashReclass = getReclassificationSubInfo(selectedSemester, kpis.atlagNum, kpis.teljesitettKredit > 0);
-  return (
-   <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
-    <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Súlyozott átlag</p>
-    <p className={`text-xl sm:text-2xl font-bold mt-1 ${
-     kpis.teljesitettKredit > 0
-      ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
-      : textStrong
-    }`}>{kpis.atlag}</p>
-    <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Átsoroláshoz nézik</p>
-    <p className={`text-[10px] sm:text-[11px] font-bold mt-0.5 ${
-     dashReclass.isSafe ? 'text-emerald-500' : 'text-amber-500'
-    }`}>{dashReclass.detailText}</p>
-   </div>
-  );
- })()}
- <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgCard}`}>
- <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Féléves pontarány</p>
- <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.pontArany}%</p>
- <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>
- {kpis.fMax > 0 ? `${kpis.fElert} / ${kpis.fMax} összpont` : `${kpis.fElert} összpont`}
- </p>
- </div>
- </section>
-
  <div className="mb-5">
  <button
  type="button"
@@ -22432,54 +22381,86 @@ export default function App() {
  {isSemesterStatsOpen && (
  <div
  data-top-modal="true"
- className={`bge-fullpage-overlay ${isOledMode ? 'bg-black text-slate-100' : darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}
+ onClick={() => setIsSemesterStatsOpen(false)}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
- <div className={`bge-modal-panel flex flex-col w-full min-h-[100dvh] ${bgCard}`}>
- <div className={`sticky top-0 z-30 backdrop-blur-xl px-4 sm:px-6 py-4 border-b flex items-center justify-between gap-3 shrink-0 ${
- isOledMode ? 'border-white/15 bg-black/95' : darkMode ? 'border-slate-800 bg-slate-900/90' : 'border-slate-200 bg-white/90'
- }`}>
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-4xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ >
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-500 flex items-center justify-center shrink-0">
  <BarChart3 className="w-5 h-5" />
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Félév statisztikái</h2>
- <p className={`text-[11px] truncate ${textMuted}`}>
+ <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
  {formatSemesterLabel(selectedSemester)} • Jelenlétek, ZH-k és jegyeloszlás
  </p>
  </div>
  </div>
  <button
+ data-no-glass="true"
  type="button"
  onClick={() => setIsSemesterStatsOpen(false)}
- className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
+ aria-label="Bezárás"
+ className={`p-1.5 bg-transparent border-0 shadow-none cursor-pointer shrink-0 ${modalCloseBtn}`}
  >
  <X className="w-5 h-5" />
  </button>
  </div>
 
- <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0 max-w-4xl w-full mx-auto">
- {/* 1. FÉLÉVES ÖSSZESÍTŐ */}
- <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Teljesített tárgy</span>
- <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.teljesitettTargyDb} / {kpis.osszesTargy}</strong>
+ <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0">
+ {/* 1. FÉLÉVES ÖSSZESÍTŐ (6 STATISZTIKAI CSEMPE) */}
+ <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Aláírások</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.alairtDb} / {kpis.osszesTargy}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy aláírási szinten</p>
  </div>
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Kreditek</span>
- <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.teljesitettKredit} / {kpis.felvettKredit}</strong>
- </div>
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Korrigált KI (KKI)</span>
- <strong className={`text-lg font-extrabold ${textStrong}`}>{kpis.kki}</strong>
- </div>
- <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <span className={`text-[10px] uppercase font-bold block ${textMuted}`}>Súlyozott átlag</span>
- <strong className={`text-lg font-extrabold ${
- kpis.teljesitettKredit > 0
- ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Teljesített tárgyak</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${
+ kpis.osszesTargy > 0 && kpis.teljesitettTargyDb === kpis.osszesTargy
+ ? 'text-emerald-500'
  : textStrong
- }`}>{kpis.atlag}</strong>
+ }`}>{kpis.teljesitettTargyDb} / {kpis.osszesTargy}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>tárgy teljesítve</p>
+ </div>
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Kreditek</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.teljesitettKredit} / {kpis.felvettKredit}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>teljesített / felvett kredit</p>
+ </div>
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Korrigált KI (KKI)</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.kki}</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Ösztöndíjakhoz nézik</p>
+ </div>
+ {(() => {
+  const dashReclass = getReclassificationSubInfo(selectedSemester, kpis.atlagNum, kpis.teljesitettKredit > 0);
+  return (
+   <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+    <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Súlyozott átlag</p>
+    <p className={`text-xl sm:text-2xl font-bold mt-1 ${
+     kpis.teljesitettKredit > 0
+      ? (kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500')
+      : textStrong
+    }`}>{kpis.atlag}</p>
+    <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>Átsoroláshoz nézik</p>
+    <p className={`text-[10px] sm:text-[11px] font-bold mt-0.5 ${
+     dashReclass.isSafe ? 'text-emerald-500' : 'text-amber-500'
+    }`}>{dashReclass.detailText}</p>
+   </div>
+  );
+ })()}
+ <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
+ <p className={`text-[11px] sm:text-xs font-medium uppercase ${textMuted}`}>Féléves pontarány</p>
+ <p className={`text-xl sm:text-2xl font-bold mt-1 ${textStrong}`}>{kpis.pontArany}%</p>
+ <p className={`text-[11px] sm:text-xs mt-1 ${textMuted}`}>
+ {kpis.fMax > 0 ? `${kpis.fElert} / ${kpis.fMax} összpont` : `${kpis.fElert} összpont`}
+ </p>
  </div>
  </section>
 

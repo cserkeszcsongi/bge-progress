@@ -18443,6 +18443,15 @@ export default function App() {
  animation: bgeStepMorph 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
  }
 
+ @keyframes bgeStatsPatternDrift {
+ 0% { transform: translate3d(0, 0, 0) rotate(-10deg); }
+ 100% { transform: translate3d(-50%, 0, 0) rotate(-10deg); }
+ }
+ .bge-stats-pattern-track {
+ animation: bgeStatsPatternDrift 28s linear infinite;
+ will-change: transform;
+ }
+
  .bge-fluid-app.bge-reduce-motion,
  .bge-fluid-app.bge-reduce-motion *,
  .bge-fluid-app.bge-reduce-motion *::before,
@@ -20251,19 +20260,124 @@ export default function App() {
  <button
  type="button"
  onClick={() => setIsSemesterStatsOpen(true)}
- className={`w-full px-3.5 sm:px-4 py-3 sm:py-3.5 rounded-xl border shadow-sm flex items-center justify-between gap-2.5 transition cursor-pointer ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800/90 border-slate-800 hover:border-amber-400/50 text-slate-100'
- : 'bg-white hover:bg-amber-50/40 border-slate-200 hover:border-amber-400 text-slate-900'
+ className={`group relative overflow-hidden w-full px-4 sm:px-5 py-4 sm:py-5 rounded-2xl border-2 shadow-md hover:shadow-lg flex items-center justify-between gap-3 transition-all duration-300 cursor-pointer ${
+ isOledMode
+ ? 'bg-black hover:bg-slate-950 border-amber-400/40 hover:border-amber-400/75 text-slate-100'
+ : darkMode
+ ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/35 hover:from-slate-800/95 hover:to-amber-950/50 border-amber-400/35 hover:border-amber-400/70 text-slate-100'
+ : 'bg-gradient-to-r from-white via-amber-50/40 to-amber-100/50 hover:from-amber-50/60 hover:to-amber-100/80 border-amber-300/80 hover:border-amber-400 text-slate-900'
  }`}
  >
- <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold min-w-0">
- <BarChart3 className="w-4 h-4 text-amber-500 shrink-0" />
- <span className="truncate">Félév statisztikái</span>
+ {/* Animated faint pattern background with statistical icons & BGE logo */}
+ <div
+ aria-hidden="true"
+ className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
+ darkMode
+ ? 'opacity-[0.09] group-hover:opacity-[0.14]'
+ : 'opacity-[0.08] group-hover:opacity-[0.13]'
+ }`}
+ style={{
+ maskImage: 'linear-gradient(90deg, transparent 0%, black 14%, black 86%, transparent 100%)',
+ WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 14%, black 86%, transparent 100%)'
+ }}
+ >
+ <div className="bge-stats-pattern-track absolute -top-6 -bottom-6 left-0 flex items-center w-[200%]">
+ {[0, 1].map((dupIdx) => (
+ <div key={dupIdx} className="w-1/2 shrink-0 flex flex-col justify-center gap-3.5 py-1">
+ {[0, 1].map((rowIdx) => (
+ <div
+ key={rowIdx}
+ className={`flex items-center justify-around gap-7 ${rowIdx === 1 ? 'translate-x-8' : ''}`}
+ >
+ {[0, 1, 2, 3, 4, 5].map((cellIdx) => {
+ const kind = (cellIdx + rowIdx * 2) % 4;
+ if (kind === 0) {
+ return (
+ <img
+ key={cellIdx}
+ src="/logo.png"
+ onError={(e) => {
+ e.currentTarget.onerror = null;
+ e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
+ }}
+ alt=""
+ className={`w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0 ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
+ />
+ );
+ }
+ if (kind === 1) {
+ return (
+ <BarChart3
+ key={cellIdx}
+ className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
+ />
+ );
+ }
+ if (kind === 2) {
+ return (
+ <svg
+ key={cellIdx}
+ viewBox="0 0 24 24"
+ fill="none"
+ stroke="currentColor"
+ strokeWidth="2"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
+ >
+ <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+ <path d="M22 12A10 10 0 0 0 12 2v10z" />
+ </svg>
+ );
+ }
+ return (
+ <svg
+ key={cellIdx}
+ viewBox="0 0 24 24"
+ fill="none"
+ stroke="currentColor"
+ strokeWidth="2"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
+ >
+ <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+ <polyline points="16 7 22 7 22 13" />
+ </svg>
+ );
+ })}
+ </div>
+ ))}
+ </div>
+ ))}
+ </div>
+ </div>
+
+ <span className="relative z-10 inline-flex items-center gap-3 min-w-0 text-left">
+ <span className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-xs transition-transform duration-300 group-hover:scale-105 ${
+ darkMode
+ ? 'bg-amber-400/15 border-amber-400/35 text-amber-400'
+ : 'bg-amber-100 border-amber-300 text-amber-600'
+ }`}>
+ <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />
  </span>
- <span className="inline-flex items-center gap-1 text-xs font-extrabold text-amber-500 shrink-0">
+ <span className="min-w-0">
+ <span className="block text-sm sm:text-base font-extrabold tracking-tight truncate">
+ Félév statisztikái
+ </span>
+ <span className={`block text-[11px] sm:text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+ Jelenlétek, ZH / vizsga eredmények és jegyeloszlás
+ </span>
+ </span>
+ </span>
+
+ <span className={`relative z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 border transition-all duration-300 ${
+ darkMode
+ ? 'bg-amber-400/15 border-amber-400/35 text-amber-400 group-hover:bg-amber-400 group-hover:text-slate-950'
+ : 'bg-amber-400/20 border-amber-400/50 text-amber-700 group-hover:bg-amber-400 group-hover:text-slate-950'
+ }`}>
  <span>Megnyitás</span>
- <ChevronRight className="w-4 h-4" />
+ <ChevronRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
  </span>
  </button>
  </div>

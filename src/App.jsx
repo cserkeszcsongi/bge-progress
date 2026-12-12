@@ -20281,15 +20281,15 @@ export default function App() {
  WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 14%, black 86%, transparent 100%)'
  }}
  >
- <div className="bge-stats-pattern-track absolute -top-6 -bottom-6 left-0 flex items-center w-[200%]">
+ <div className="bge-stats-pattern-track absolute -top-8 -bottom-8 left-0 flex items-center w-[200%]">
  {[0, 1].map((dupIdx) => (
- <div key={dupIdx} className="w-1/2 shrink-0 flex flex-col justify-center gap-3.5 py-1">
- {[0, 1].map((rowIdx) => (
+ <div key={dupIdx} className="w-1/2 shrink-0 flex flex-col justify-center gap-2 py-0.5">
+ {[0, 1, 2].map((rowIdx) => (
  <div
  key={rowIdx}
- className={`flex items-center justify-around gap-7 ${rowIdx === 1 ? 'translate-x-8' : ''}`}
+ className={`flex items-center justify-around gap-3 sm:gap-4 ${rowIdx % 2 === 1 ? 'translate-x-4' : ''}`}
  >
- {[0, 1, 2, 3, 4, 5].map((cellIdx) => {
+ {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((cellIdx) => {
  const kind = (cellIdx + rowIdx * 2) % 4;
  if (kind === 0) {
  return (
@@ -20301,7 +20301,7 @@ export default function App() {
  e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
  }}
  alt=""
- className={`w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0 ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
+ className={`w-5 h-5 sm:w-5.5 sm:h-5.5 object-contain shrink-0 ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
  />
  );
  }
@@ -20309,7 +20309,7 @@ export default function App() {
  return (
  <BarChart3
  key={cellIdx}
- className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
+ className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
  />
  );
  }
@@ -20323,7 +20323,7 @@ export default function App() {
  strokeWidth="2"
  strokeLinecap="round"
  strokeLinejoin="round"
- className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
+ className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
  >
  <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
  <path d="M22 12A10 10 0 0 0 12 2v10z" />
@@ -20339,7 +20339,7 @@ export default function App() {
  strokeWidth="2"
  strokeLinecap="round"
  strokeLinejoin="round"
- className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
+ className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
  >
  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
  <polyline points="16 7 22 7 22 13" />

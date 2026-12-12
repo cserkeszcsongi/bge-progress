@@ -15746,6 +15746,26 @@ export default function App() {
      ? getGradeFromScore(st.regularOsszElert)
      : null;
 
+  const formatGradeNominal = (g) => {
+   const n = Number(g);
+   if (n === 3) return '3-as';
+   if (n === 5) return '5-ös';
+   if (n === 2) return '2-es';
+   if (n === 4) return '4-es';
+   if (n === 1) return '1-es';
+   return `${g}`;
+  };
+
+  const formatGradeInstrumental = (g) => {
+   const n = Number(g);
+   if (n === 3) return '3-assal';
+   if (n === 5) return '5-össel';
+   if (n === 2) return '2-essel';
+   if (n === 4) return '4-essel';
+   if (n === 1) return '1-essel';
+   return `${g}`;
+  };
+
   const betterGradeOptions = [2, 3, 4, 5].filter((g) => (naturalGrade !== null ? g > naturalGrade : true));
   if (!st.hasManualGrade && betterGradeOptions.length === 0) return null;
 
@@ -15753,7 +15773,7 @@ export default function App() {
    const nextVal = gradeVal ? String(gradeVal) : '';
    if (isSim) {
     setSimManualGrades((prev) => ({ ...prev, [activeSubject.id]: nextVal }));
-    showToast(nextVal ? `Szimulált jobb jegy beállítva: ${nextVal}` : 'Szimulált jegy visszaállítva.');
+    showToast(nextVal ? `Szimulált jobb jegy beállítva: ${formatGradeNominal(nextVal)}` : 'Szimulált jegy visszaállítva.');
     return;
    }
    if (!user) return;
@@ -15762,7 +15782,7 @@ export default function App() {
    });
    showToast(
     nextVal
-     ? `Jobb jegy (${nextVal}) rögzítve a(z) „${activeSubject.name}” tárgyhoz!`
+     ? `Jobb jegy (${formatGradeNominal(nextVal)}) rögzítve a(z) „${activeSubject.name}” tárgyhoz!`
      : 'Visszaállítva a pontszámok alapján számolt jegyre.'
    );
   };
@@ -15782,17 +15802,17 @@ export default function App() {
       <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
       <span>
        {st.hasManualGrade
-        ? `Jobb jegy rögzítve: ${st.projectedGrade}`
+        ? `Jobb jegy rögzítve: ${formatGradeNominal(st.projectedGrade)}`
         : 'Minden ZH / vizsga megírva — jobb jegyet kaptál a tárgyból?'}
       </span>
      </p>
      <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
       {st.hasManualGrade
        ? (naturalGrade !== null
-        ? `A pontjaid alapján ${naturalGrade}-es lenne, de jelenleg ${st.projectedGrade}-essel számol az átlag.`
-        : `Jelenleg a manuálisan beállított ${st.projectedGrade}-es jeggyel számol az átlag.`)
+        ? `A pontjaid alapján ${formatGradeNominal(naturalGrade)} lenne, de jelenleg ${formatGradeInstrumental(st.projectedGrade)} számol az átlag.`
+        : `Jelenleg a manuálisan beállított ${formatGradeNominal(st.projectedGrade)} jeggyel számol az átlag.`)
        : (naturalGrade !== null
-        ? `A pontjaid alapján jelenleg ${naturalGrade}-es a jegyed. Ha a tanár jobb jegyet adott, válaszd ki:`
+        ? `A pontjaid alapján jelenleg ${formatGradeNominal(naturalGrade)} a jegyed. Ha a tanár jobb jegyet adott, válaszd ki:`
         : 'Ha mégis kaptál megajánlott / végleges jegyet, itt beállíthatod:')}
      </p>
     </div>
@@ -15812,7 +15832,7 @@ export default function App() {
            : 'bg-white hover:bg-amber-100 text-slate-900 border-slate-200'
         }`}
        >
-        {g}-es
+        {formatGradeNominal(g)}
        </button>
       );
      })}

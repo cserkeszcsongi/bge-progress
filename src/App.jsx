@@ -18444,11 +18444,11 @@ export default function App() {
  }
 
  @keyframes bgeStatsPatternDrift {
- 0% { transform: translate3d(0, 0, 0) rotate(-10deg); }
- 100% { transform: translate3d(-50%, 0, 0) rotate(-10deg); }
+ 0% { transform: translate3d(0, 0, 0); }
+ 100% { transform: translate3d(-50%, 0, 0); }
  }
  .bge-stats-pattern-track {
- animation: bgeStatsPatternDrift 28s linear infinite;
+ animation: bgeStatsPatternDrift 30s linear infinite;
  will-change: transform;
  }
 
@@ -20273,83 +20273,78 @@ export default function App() {
  aria-hidden="true"
  className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
  darkMode
- ? 'opacity-[0.09] group-hover:opacity-[0.14]'
- : 'opacity-[0.08] group-hover:opacity-[0.13]'
+ ? 'opacity-[0.10] group-hover:opacity-[0.15]'
+ : 'opacity-[0.09] group-hover:opacity-[0.14]'
  }`}
- style={{
- maskImage: 'linear-gradient(90deg, transparent 0%, black 14%, black 86%, transparent 100%)',
- WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, black 14%, black 86%, transparent 100%)'
- }}
  >
- <div className="bge-stats-pattern-track absolute -top-8 -bottom-8 left-0 flex items-center w-[200%]">
+ <div
+ className="absolute -inset-x-20 -inset-y-16 flex items-center"
+ style={{ transform: 'rotate(-8deg)' }}
+ >
+ <div className="bge-stats-pattern-track flex w-max shrink-0">
  {[0, 1].map((dupIdx) => (
- <div key={dupIdx} className="w-1/2 shrink-0 flex flex-col justify-center gap-2 py-0.5">
- {[0, 1, 2].map((rowIdx) => (
+ <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
+ {[0, 1, 2, 3, 4].map((rowIdx) => (
  <div
  key={rowIdx}
- className={`flex items-center justify-around gap-3 sm:gap-4 ${rowIdx % 2 === 1 ? 'translate-x-4' : ''}`}
+ className={`flex items-center ${rowIdx % 2 === 1 ? 'translate-x-[20px]' : ''}`}
  >
- {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((cellIdx) => {
+ {Array.from({ length: 24 }, (_, cellIdx) => {
  const kind = (cellIdx + rowIdx * 2) % 4;
- if (kind === 0) {
  return (
- <img
+ <span
  key={cellIdx}
+ className="w-10 h-7 flex items-center justify-center shrink-0"
+ >
+ {kind === 0 ? (
+ <img
  src="/logo.png"
  onError={(e) => {
  e.currentTarget.onerror = null;
  e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
  }}
  alt=""
- className={`w-5 h-5 sm:w-5.5 sm:h-5.5 object-contain shrink-0 ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
+ className={`w-5 h-5 object-contain ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
  />
- );
- }
- if (kind === 1) {
- return (
+ ) : kind === 1 ? (
  <BarChart3
- key={cellIdx}
- className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
+ className={`w-4 h-4 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
  />
- );
- }
- if (kind === 2) {
- return (
+ ) : kind === 2 ? (
  <svg
- key={cellIdx}
  viewBox="0 0 24 24"
  fill="none"
  stroke="currentColor"
  strokeWidth="2"
  strokeLinecap="round"
  strokeLinejoin="round"
- className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
+ className={`w-4 h-4 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
  >
  <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
  <path d="M22 12A10 10 0 0 0 12 2v10z" />
  </svg>
- );
- }
- return (
+ ) : (
  <svg
- key={cellIdx}
  viewBox="0 0 24 24"
  fill="none"
  stroke="currentColor"
  strokeWidth="2"
  strokeLinecap="round"
  strokeLinejoin="round"
- className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
+ className={`w-4 h-4 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
  >
  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
  <polyline points="16 7 22 7 22 13" />
  </svg>
+ )}
+ </span>
  );
  })}
  </div>
  ))}
  </div>
  ))}
+ </div>
  </div>
  </div>
 

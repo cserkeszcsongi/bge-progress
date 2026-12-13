@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.15.1',
+    date: '2026. 12. 13.',
+    time: '16:03',
+    changes: [
+      'Kisebb hibajavítások a kinézetben és az értesítésekben'
+    ]
+  },
+  {
     version: 'v3.15.0',
     date: '2026. 12. 12.',
     time: '00:55',
@@ -20272,9 +20280,11 @@ export default function App() {
  <div
  aria-hidden="true"
  className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
- darkMode
- ? 'opacity-[0.10] group-hover:opacity-[0.15]'
- : 'opacity-[0.09] group-hover:opacity-[0.14]'
+ isOledMode
+ ? 'opacity-[0.22] group-hover:opacity-[0.30]'
+ : darkMode
+ ? 'opacity-[0.15] group-hover:opacity-[0.22]'
+ : 'opacity-[0.18] group-hover:opacity-[0.26]'
  }`}
  >
  <div
@@ -20304,7 +20314,7 @@ export default function App() {
  e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
  }}
  alt=""
- className={`w-5 h-5 object-contain ${darkMode ? 'grayscale brightness-150' : 'grayscale brightness-75'}`}
+ className={`w-5 h-5 object-contain ${isOledMode ? 'grayscale brightness-200 contrast-125' : darkMode ? 'grayscale brightness-150' : 'grayscale brightness-50 contrast-125'}`}
  />
  ) : kind === 1 ? (
  <BarChart3

@@ -645,7 +645,7 @@ exports.sendScheduledDailyReminders = onSchedule(
       const ONE_DAY_MS = 24 * 60 * 60 * 1000;
       const ONE_HOUR_MS = 60 * 60 * 1000;
       const FIFTEEN_MIN_MS = 15 * 60 * 1000;
-      const DUE_WINDOW_MS = 5 * 60 * 1000;
+      const DUE_WINDOW_MS = 15 * 60 * 1000;
 
       const list = extractActiveCountdownsFromDoc(cData);
 
@@ -865,41 +865,92 @@ async function getTokensForAudience(audience = 'all') {
   );
 }
 
-// Segédfüggvény: WebPush magas prioritással + érvénytelen/lejárt tokenek automatikus törlése
+// Segédfüggvény: WebPush + Android + APNs (iOS) natív notification + data magas prioritással,
+// hogy bezárt / memóriából kilőtt app mellett is garantáltan megérkezzen minden értesítés,
+// 500-as chunkolással és érvénytelen/lejárt tokenek automatikus törlésével.
 async function sendMulticastWithCleanup(tokens, payloadData) {
-  const message = {
-    tokens,
-    data: {
-      title: String(payloadData.title || 'BGE Progress'),
-      body: String(payloadData.body || ''),
-      tag: String(payloadData.tag || `bge_${Date.now()}`),
-      url: String(payloadData.url || '/')
-    },
-    android: {
-      priority: 'high'
-    },
-    webpush: {
-      headers: {
-        Urgency: 'high',
-        TTL: '3600'
-      }
-    }
-  };
+  const uniqueTokens = Array.from(new Set((tokens || []).filter(Boolean)));
+  if (uniqueTokens.length === 0) return;
 
-  const response = await admin.messaging().sendEachForMulticast(message);
+  const notifTitle = String(payloadData.title || 'BGE Progress');
+  const notifBody = String(payloadData.body || '');
+  const notifTag = String(payloadData.tag || `bge_${Date.now()}`);
+  const notifUrl = String(payloadData.url || '/');
 
+  const CHUNK_SIZE = 500;
   const invalidTokens = [];
-  response.responses.forEach((resp, idx) => {
-    if (!resp.success) {
-      const code = resp.error?.code || '';
-      if (
-        code === 'messaging/registration-token-not-registered' ||
-        code === 'messaging/invalid-registration-token'
-      ) {
-        invalidTokens.push(tokens[idx]);
+
+  for (let i = 0; i < uniqueTokens.length; i += CHUNK_SIZE) {
+    const chunk = uniqueTokens.slice(i, i + CHUNK_SIZE);
+    const message = {
+      tokens: chunk,
+      notification: {
+        title: notifTitle,
+        body: notifBody
+      },
+      data: {
+        title: notifTitle,
+        body: notifBody,
+        tag: notifTag,
+        url: notifUrl
+      },
+      android: {
+        priority: 'high',
+        ttl: 3600 * 1000,
+        notification: {
+          tag: notifTag,
+          sound: 'default',
+          defaultSound: true,
+          clickAction: notifUrl
+        }
+      },
+      apns: {
+        headers: {
+          'apns-priority': '10'
+        },
+        payload: {
+          aps: {
+            sound: 'default',
+            'content-available': 1
+          }
+        }
+      },
+      webpush: {
+        headers: {
+          Urgency: 'high',
+          TTL: '3600'
+        },
+        notification: {
+          title: notifTitle,
+          body: notifBody,
+          icon: '/icon-512.png',
+          badge: '/icon-512.png',
+          tag: notifTag,
+          renotify: true,
+          data: {
+            url: notifUrl,
+            tag: notifTag
+          }
+        },
+        fcmOptions: {
+          link: notifUrl
+        }
       }
-    }
-  });
+    };
+
+    const response = await admin.messaging().sendEachForMulticast(message);
+    response.responses.forEach((resp, idx) => {
+      if (!resp.success) {
+        const code = resp.error?.code || '';
+        if (
+          code === 'messaging/registration-token-not-registered' ||
+          code === 'messaging/invalid-registration-token'
+        ) {
+          invalidTokens.push(chunk[idx]);
+        }
+      }
+    });
+  }
 
   if (invalidTokens.length > 0) {
     const cleanupBatch = db.batch();

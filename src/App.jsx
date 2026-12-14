@@ -888,6 +888,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.16.1',
+    date: '2026. 12. 14.',
+    time: '20:53',
+    changes: [
+      'Visszaszámlálók státusz szerinti egységes színkódolása világos, sötét és OLED módban is: a „Folyamatban” státuszú (aktív időszakos) visszaszámlálók sötét zöld, a „múlva” státuszúak kék, a „Hamarosan” státuszúak pedig szürke színt kaptak'
+    ]
+  },
+  {
     version: 'v3.16.0',
     date: '2026. 12. 14.',
     time: '12:48',
@@ -13402,26 +13410,34 @@ export default function App() {
      const isAckingThis = acknowledgingCountdownId === cId;
 
      const borderTone = isNotStarted
-      ? darkMode
-       ? 'border-sky-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(14,165,233,0.16)]'
-       : 'border-sky-400/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(14,165,233,0.12)]'
+      ? isOledMode
+       ? 'border-slate-500/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_28px_rgba(148,163,184,0.12)]'
+       : darkMode
+        ? 'border-slate-500/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(15,23,42,0.35)]'
+        : 'border-slate-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(100,116,139,0.12)]'
       : isExpired
        ? darkMode
         ? 'border-emerald-400/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(16,185,129,0.22)]'
         : 'border-emerald-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(16,185,129,0.16)]'
-       : isUrgent
-        ? darkMode
-         ? 'border-rose-400/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(244,63,94,0.2)]'
-         : 'border-rose-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(244,63,94,0.14)]'
-        : darkMode
-         ? 'border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-         : 'border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
+       : isDurationMode
+        ? isOledMode
+         ? 'border-emerald-600/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(6,95,70,0.3)]'
+         : darkMode
+          ? 'border-emerald-600/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(6,95,70,0.26)]'
+          : 'border-emerald-700/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(4,120,87,0.14)]'
+        : isOledMode
+         ? 'border-blue-500/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(37,99,235,0.25)]'
+         : darkMode
+          ? 'border-blue-500/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(37,99,235,0.22)]'
+          : 'border-blue-500/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(37,99,235,0.14)]';
 
-     const barGradient = isExpired
-      ? 'bg-emerald-500'
-      : isUrgent
-       ? 'bg-gradient-to-r from-rose-500 via-amber-400 to-rose-400'
-       : 'bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-400';
+     const barGradient = isNotStarted
+      ? 'bg-slate-400'
+      : isExpired
+       ? 'bg-emerald-500'
+       : isDurationMode
+        ? 'bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-500'
+        : 'bg-gradient-to-r from-blue-600 via-blue-500 to-sky-400';
 
      const barWidthPct = Math.round(elapsedPct * 100) / 100;
 
@@ -13437,12 +13453,12 @@ export default function App() {
          <div
           className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
            isNotStarted
-            ? 'bg-sky-500 text-white'
+            ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
             : isExpired
              ? 'bg-emerald-500 text-white'
-             : isUrgent
-              ? 'bg-rose-500 text-white'
-              : 'bg-amber-400 text-slate-950'
+             : isDurationMode
+              ? 'bg-emerald-700 text-white'
+              : 'bg-blue-600 text-white'
           }`}
          >
           {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
@@ -13481,16 +13497,24 @@ export default function App() {
           style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
           className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
            isNotStarted
-            ? darkMode
-             ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
-             : 'bg-sky-100 text-sky-800 border border-sky-300'
+            ? isOledMode
+             ? 'bg-slate-800 text-slate-200 border border-slate-500/60'
+             : darkMode
+              ? 'bg-slate-700/75 text-slate-200 border border-slate-500/50'
+              : 'bg-slate-200 text-slate-800 border border-slate-300'
             : isExpired
              ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-             : isUrgent
-              ? 'bg-rose-500/20 text-rose-500 border border-rose-500/35'
-              : darkMode
-               ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-               : 'bg-amber-100 text-amber-800 border border-amber-300'
+             : isDurationMode
+              ? isOledMode
+               ? 'bg-emerald-950 text-emerald-300 border border-emerald-600/70'
+               : darkMode
+                ? 'bg-emerald-900/75 text-emerald-200 border border-emerald-600/60'
+                : 'bg-emerald-800 text-white border border-emerald-900'
+              : isOledMode
+               ? 'bg-blue-950 text-blue-300 border border-blue-500/65'
+               : darkMode
+                ? 'bg-blue-600/25 text-blue-300 border border-blue-400/45'
+                : 'bg-blue-100 text-blue-800 border border-blue-300'
           }`}
          >
           {isNotStarted ? (
@@ -29832,10 +29856,12 @@ export default function App() {
  </div>
  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
  itemNotStarted
- ? 'bg-sky-500 text-white'
+ ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
  : itemExpired
  ? 'bg-emerald-500 text-white'
- : 'bg-amber-400 text-slate-950'
+ : cfg.mode === 'duration'
+ ? 'bg-emerald-700 text-white'
+ : 'bg-blue-600 text-white'
  }`}>
  {itemNotStarted ? 'Hamarosan' : itemExpired ? 'Lejárt' : formatCountdownRemaining(Number(cfg.targetAtMs) - countdownNowMs).compactText}
  </span>

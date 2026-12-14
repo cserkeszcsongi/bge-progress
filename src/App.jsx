@@ -892,7 +892,7 @@ const APP_RELEASES = [
     date: '2026. 12. 14.',
     time: '12:48',
     changes: [
-      'Új „Félévek összehasonlítása (KKI & ZH / Vizsga átlag)” kettős tengelyű pontdiagram a Félév statisztikái oldalon a Legjobb / Legrosszabb ZH-k alatt: egy grafikonon mutatja a jelenlegi és a korábbi félévek korrigált kreditindexét (KKI) és átlagos ZH / vizsga eredményeit',
+      'Új „Félévek összehasonlítása (KKI & ZH / Vizsga átlag)” kettős tengelyű oszlop- és vonaldiagram a Félév statisztikái oldalon a Legjobb / Legrosszabb ZH-k alatt: oszlopdiagramon mutatja a jelenlegi és a korábbi félévek korrigált kreditindexét (KKI), vonaldiagramon pedig az átlagos ZH / vizsga eredményeket',
       'Automatikus szöveges összehasonlító elemzés a grafikon alatt: kiszámolja, hány ponttal és százalékkal jobb vagy alacsonyabb a jelenlegi KKI az előző félévnél, a korábbi rekordodnál és az 1. félévnél, valamint hány százalékponttal változott a ZH / vizsga átlag',
       'Intenzív heti kurzusok letisztítása: eltávolítva a duplikált gyakorlati vizsga számláló, a felesleges „Van gyakorlat” lépés és jelenlétkövetés, valamint a dashboard kártyáról a ZH számláló jelvény'
     ]
@@ -23070,7 +23070,7 @@ export default function App() {
  </div>
  <div className="flex items-center gap-3 text-[11px] font-bold">
  <span className="inline-flex items-center gap-1.5 text-amber-500">
- <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+ <span className="w-3 h-2.5 rounded-[3px] bg-amber-500/80 border border-amber-400 inline-block" />
  KKI (0–{maxKkiVal})
  </span>
  <span className="inline-flex items-center gap-1.5 text-sky-500">
@@ -23122,66 +23122,31 @@ export default function App() {
  );
  })}
 
- {/* KKI connecting line */}
- {pointsData.length >= 2 && (
- <path
- d={kkiPath}
- fill="none"
- stroke="#f59e0b"
- strokeWidth="2.5"
- strokeLinecap="round"
- strokeLinejoin="round"
- opacity="0.85"
- />
- )}
-
- {/* ZH / Exam avg connecting line */}
- {zhValidPoints.length >= 2 && (
- <path
- d={zhPath}
- fill="none"
- stroke="#0ea5e9"
- strokeWidth="2.5"
- strokeDasharray="5 4"
- strokeLinecap="round"
- strokeLinejoin="round"
- opacity="0.85"
- />
- )}
-
- {/* Data points & labels */}
+ {/* KKI bars (oszlopdiagram) */}
  {pointsData.map((d, idx) => {
  const cx = getX(idx);
  const cyKki = getYKki(d.kki);
+ const barW = pointsData.length <= 3 ? 42 : pointsData.length <= 5 ? 32 : 24;
+ const barH = Math.max(0, padT + plotH - cyKki);
  const cyZh = d.avgZhPct !== null ? getYZh(d.avgZhPct) : null;
  const tooClose = cyZh !== null && Math.abs(cyKki - cyZh) < 22;
- const kkiLabelY = tooClose && cyKki >= cyZh ? cyKki + 17 : cyKki - 11;
- const zhLabelY = cyZh !== null ? (tooClose && cyZh > cyKki ? cyZh + 17 : cyZh - 11) : 0;
+ const kkiLabelY = tooClose && cyKki >= cyZh ? cyKki + 15 : cyKki - 7;
 
  return (
- <g key={d.semName}>
- {/* Vertical highlight for selected semester */}
- {d.isSelected && (
- <line
- x1={cx}
- y1={padT}
- x2={cx}
- y2={padT + plotH}
- stroke={darkMode ? 'rgba(251,191,36,0.22)' : 'rgba(245,158,11,0.25)'}
- strokeWidth="1.5"
- strokeDasharray="3 3"
+ <g key={`bar_${d.semName}`}>
+ {barH > 0 && (
+ <rect
+ x={cx - barW / 2}
+ y={cyKki}
+ width={barW}
+ height={barH}
+ rx="6"
+ ry="6"
+ fill={d.isSelected ? '#f59e0b' : (darkMode ? 'rgba(245,158,11,0.45)' : 'rgba(245,158,11,0.52)')}
+ stroke={d.isSelected ? '#fbbf24' : 'rgba(245,158,11,0.75)'}
+ strokeWidth={d.isSelected ? '1.8' : '1.2'}
  />
  )}
-
- {/* KKI dot */}
- <circle
- cx={cx}
- cy={cyKki}
- r={d.isSelected ? 6.5 : 5}
- fill="#f59e0b"
- stroke={darkMode ? '#0f172a' : '#ffffff'}
- strokeWidth="2"
- />
  <text
  x={cx}
  y={Math.max(12, Math.min(padT + plotH - 4, kkiLabelY))}
@@ -23196,13 +23161,49 @@ export default function App() {
  {formatHu(d.kki, 2)}
  </text>
 
- {/* ZH / Exam avg dot */}
- {cyZh !== null && (
- <>
+ {/* X-axis semester label */}
+ <text
+ x={cx}
+ y={H - 12}
+ textAnchor="middle"
+ fontSize="10.5"
+ fontWeight={d.isSelected ? '800' : '600'}
+ fill={d.isSelected ? (darkMode ? '#fbbf24' : '#b45309') : (darkMode ? '#94a3b8' : '#64748b')}
+ >
+ {d.shortLabel}
+ </text>
+ </g>
+ );
+ })}
+
+ {/* ZH / Exam avg connecting line (vonaldiagram) */}
+ {zhValidPoints.length >= 2 && (
+ <path
+ d={zhPath}
+ fill="none"
+ stroke="#0ea5e9"
+ strokeWidth="2.8"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ opacity="0.95"
+ />
+ )}
+
+ {/* ZH / Exam avg dots & labels on top */}
+ {pointsData.map((d, idx) => {
+ if (d.avgZhPct === null) return null;
+ const cx = getX(idx);
+ const cyKki = getYKki(d.kki);
+ const cyZh = getYZh(d.avgZhPct);
+ const tooClose = Math.abs(cyKki - cyZh) < 22;
+ const zhLabelY = tooClose && cyZh > cyKki ? cyZh + 17 : cyZh - 11;
+
+ return (
+ <g key={`zh_${d.semName}`}>
  <circle
  cx={cx}
  cy={cyZh}
- r={d.isSelected ? 6.5 : 5}
+ r={d.isSelected ? 6 : 4.8}
  fill="#0ea5e9"
  stroke={darkMode ? '#0f172a' : '#ffffff'}
  strokeWidth="2"
@@ -23219,20 +23220,6 @@ export default function App() {
  paintOrder="stroke"
  >
  {formatHu(d.avgZhPct, 1)}%
- </text>
- </>
- )}
-
- {/* X-axis semester label */}
- <text
- x={cx}
- y={H - 12}
- textAnchor="middle"
- fontSize="10.5"
- fontWeight={d.isSelected ? '800' : '600'}
- fill={d.isSelected ? (darkMode ? '#fbbf24' : '#b45309') : (darkMode ? '#94a3b8' : '#64748b')}
- >
- {d.shortLabel}
  </text>
  </g>
  );

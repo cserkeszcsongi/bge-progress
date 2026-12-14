@@ -890,9 +890,10 @@ const APP_RELEASES = [
   {
     version: 'v3.16.1',
     date: '2026. 12. 14.',
-    time: '20:53',
+    time: '20:59',
     changes: [
-      'Visszaszámlálók státusz szerinti egységes színkódolása világos, sötét és OLED módban is: a „Folyamatban” státuszú (aktív időszakos) visszaszámlálók sötét zöld, a „múlva” státuszúak kék, a „Hamarosan” státuszúak pedig szürke színt kaptak'
+      'Visszaszámlálók státusz szerinti egységes színkódolása világos, sötét és OLED módban is: a „Folyamatban” státuszú (aktív időszakos) visszaszámlálók sötét zöld, a „múlva” státuszúak kék, a „Hamarosan” státuszúak pedig szürke színt kaptak',
+      'Bugok és egyéb hibajavítások: az intenzív heti kurzusok kézzel beírt (2–5) érdemjegy esetén is teljesített tárgyként jelennek meg'
     ]
   },
   {
@@ -8895,7 +8896,7 @@ export default function App() {
  );
  const isCompletedByManualGradeNoPoints = Boolean(
  !isFailed &&
- disablePointCalc &&
+ (disablePointCalc || isIntensiveCourse) &&
  hasManualGrade &&
  projectedGrade !== null &&
  projectedGrade >= 2

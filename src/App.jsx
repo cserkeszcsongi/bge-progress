@@ -9998,7 +9998,7 @@ export default function App() {
 
  const isIntensive = editingSubject.courseKind === 'intensive' || Boolean(editingSubject.isIntensive);
  const isExam = !isIntensive && editingSubject.courseKind === 'exam';
- const disablePointCalc = Boolean(editingSubject.disablePointCalc);
+ const disablePointCalc = isIntensive ? false : Boolean(editingSubject.disablePointCalc);
  const hasPractice = editingSubject.hasPractice !== false;
  const noAttendance = isExam || disablePointCalc || !hasPractice;
  const hasLectures = !noAttendance && editingSubject.hasLectures !== false;
@@ -10036,6 +10036,23 @@ export default function App() {
  max: 100,
  achieved: fallbackItem?.achieved !== undefined ? fallbackItem.achieved : null
  }
+ ];
+ }
+ } else if (isIntensive) {
+ const existingZhItems = finalAssessments.filter(a => a.category === 'ZH');
+ if (existingZhItems.length === 0) {
+ finalAssessments = [
+ {
+ id: `intensive_exam_${Date.now()}`,
+ category: 'ZH',
+ title: 'Intenzív heti vizsga',
+ date: '',
+ time: '',
+ max: 100,
+ achieved: null,
+ bonusPoints: null
+ },
+ ...finalAssessments
  ];
  }
  }
@@ -15773,7 +15790,7 @@ export default function App() {
  className="bge-step-enter space-y-5 sm:space-y-6"
  >
  {(() => {
-  if (st.disablePointCalc || st.isFailed) return null;
+  if (st.disablePointCalc || st.isFailed || st.isIntensiveCourse) return null;
   const allAssessmentsDone =
    (st.isExamCourse && st.hasExamScore) ||
    (st.needsAutoExam && st.hasAutoExamScore) ||
@@ -16535,6 +16552,81 @@ export default function App() {
  </div>
  )}
  </div>
+
+ {st.isIntensiveCourse && (() => {
+ const currentManual = getEffectiveManualGrade(activeSubject);
+ const handlePickIntensiveGrade = async (gradeStr) => {
+ if (isSim) {
+ setSimManualGrades((prev) => ({ ...prev, [activeSubject.id]: gradeStr }));
+ showToast(gradeStr ? `Szimulált jegy beállítva: ${gradeStr === '1' ? 'X (Nem teljesítve)' : gradeStr}` : 'Szimulált jegy törölve (pontszám alapján számol).');
+ return;
+ }
+ if (!user) return;
+ await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), {
+ manualGrade: gradeStr,
+ isFailed: gradeStr === '1'
+ });
+ showToast(
+ gradeStr === '1'
+ ? 'Megjelölve: Tárgy nem lett teljesítve (X)'
+ : gradeStr
+ ? `Végleges jegy beállítva: ${gradeStr}`
+ : 'Kézi jegy törölve — ismét a pontszám alapján értékel.'
+ );
+ };
+ const gradeButtons = [
+ { val: '1', label: 'X', activeCls: 'bg-rose-600 text-white border-rose-600 shadow-sm', idleCls: darkMode ? 'bg-rose-950/35 hover:bg-rose-900/50 text-rose-300 border-rose-500/40' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200' },
+ { val: '2', label: '2', activeCls: 'bg-orange-500 text-white border-orange-500 shadow-sm', idleCls: darkMode ? 'bg-orange-950/35 hover:bg-orange-900/50 text-orange-300 border-orange-500/40' : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200' },
+ { val: '3', label: '3', activeCls: 'bg-amber-400 text-slate-950 border-amber-400 shadow-sm', idleCls: darkMode ? 'bg-amber-950/35 hover:bg-amber-900/50 text-amber-300 border-amber-500/40' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200' },
+ { val: '4', label: '4', activeCls: 'bg-lime-500 text-slate-950 border-lime-500 shadow-sm', idleCls: darkMode ? 'bg-lime-950/35 hover:bg-lime-900/50 text-lime-300 border-lime-500/40' : 'bg-lime-50 hover:bg-lime-100 text-lime-700 border-lime-200' },
+ { val: '5', label: '5', activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-sm', idleCls: darkMode ? 'bg-emerald-950/35 hover:bg-emerald-900/50 text-emerald-300 border-emerald-500/40' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200' }
+ ];
+ return (
+ <div className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div>
+ <p className={`text-xs sm:text-sm font-extrabold ${textStrong}`}>
+ Végleges jegy kiválasztása
+ </p>
+ <p className={`text-[11px] ${textMuted}`}>
+ {currentManual
+ ? 'Jelenleg a kiválasztott jegy alapján értékel (ha pontot írsz a vizsgához, átvált pont alapúra).'
+ : 'Ha a pontszám helyett közvetlenül jegyet kaptál, koppints rá:'}
+ </p>
+ </div>
+ {currentManual && (
+ <button
+ type="button"
+ onClick={() => handlePickIntensiveGrade('')}
+ className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
+ darkMode ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ <RotateCcw className="w-3 h-3" />
+ <span>Pont alapján</span>
+ </button>
+ )}
+ </div>
+ <div className="grid grid-cols-5 gap-2">
+ {gradeButtons.map((gb) => {
+ const isSel = String(currentManual) === gb.val;
+ return (
+ <button
+ key={gb.val}
+ type="button"
+ onClick={() => handlePickIntensiveGrade(isSel ? '' : gb.val)}
+ className={`py-2.5 rounded-xl text-sm font-black border-2 transition cursor-pointer ${
+ isSel ? gb.activeCls : gb.idleCls
+ }`}
+ >
+ {gb.label}
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ );
+ })()}
 
  <div>
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -26884,11 +26976,15 @@ export default function App() {
  );
  const isLastWizardStep = subjectWizardStep >= totalWizardSteps;
 
+ const isIntensiveWizard = editingSubject.courseKind === 'intensive' || Boolean(editingSubject.isIntensive);
  const handleWizardSubmitOrNext = (e) => {
  e.preventDefault();
  if (subjectWizardStep === 1 && !canGoStep1Next) return;
  if (!isLastWizardStep) {
- setSubjectWizardStep(prev => Math.min(totalWizardSteps, prev + 1));
+ setSubjectWizardStep(prev => {
+ const next = Math.min(totalWizardSteps, prev + 1);
+ return (isIntensiveWizard && next === 3) ? 4 : next;
+ });
  return;
  }
  handleSaveSubject(e);
@@ -27108,6 +27204,7 @@ export default function App() {
  ...editingSubject,
  courseKind: 'intensive',
  isIntensive: true,
+ disablePointCalc: false,
  megajanlottMin: 59.5,
  megajanlottMinZH: 0,
  minAttendanceMegajanlott: 0,
@@ -27581,7 +27678,7 @@ export default function App() {
  type="button"
  onClick={() => {
  if (subjectWizardStep > 1) {
- setSubjectWizardStep(prev => Math.max(1, prev - 1));
+ setSubjectWizardStep(prev => { const next = Math.max(1, prev - 1); return (isIntensiveWizard && next === 3) ? 2 : next; });
  } else {
  setSubjectModalMode('choice');
  }
@@ -27842,6 +27939,7 @@ export default function App() {
  ...editingSubject,
  courseKind: 'intensive',
  isIntensive: true,
+ disablePointCalc: false,
  megajanlottMin: 59.5,
  megajanlottMinZH: 0,
  minAttendanceMegajanlott: 0,
@@ -27872,6 +27970,7 @@ export default function App() {
  </div>
 
  {/* 3. PONTSZÁMÍTÁS KI / BE */}
+ {!(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) && (
  <div className={`p-4 rounded-2xl border-2 space-y-3.5 transition ${
  !editingSubject.disablePointCalc
  ? darkMode
@@ -27966,6 +28065,7 @@ export default function App() {
  </div>
  )}
  </div>
+ )}
 
  {editingSubject.courseKind !== 'exam' && !editingSubject.disablePointCalc && (
  <>

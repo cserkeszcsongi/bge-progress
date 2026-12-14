@@ -888,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.16.0',
+    date: '2026. 12. 14.',
+    time: '12:48',
+    changes: [
+      'Új „Félévek összehasonlítása (KKI & ZH / Vizsga átlag)” kettős tengelyű pontdiagram a Félév statisztikái oldalon a Legjobb / Legrosszabb ZH-k alatt: egy grafikonon mutatja a jelenlegi és a korábbi félévek korrigált kreditindexét (KKI) és átlagos ZH / vizsga eredményeit',
+      'Automatikus szöveges összehasonlító elemzés a grafikon alatt: kiszámolja, hány ponttal és százalékkal jobb vagy alacsonyabb a jelenlegi KKI az előző félévnél, a korábbi rekordodnál és az 1. félévnél, valamint hány százalékponttal változott a ZH / vizsga átlag',
+      'Intenzív heti kurzusok letisztítása: eltávolítva a duplikált gyakorlati vizsga számláló, a felesleges „Van gyakorlat” lépés és jelenlétkövetés, valamint a dashboard kártyáról a ZH számláló jelvény'
+    ]
+  },
+  {
     version: 'v3.15.2',
     date: '2026. 12. 14.',
     time: '10:30',
@@ -23007,7 +23017,9 @@ export default function App() {
  const plotH = H - padT - padB;
 
  const maxKkiVal = Math.max(5, ...pointsData.map((d) => Math.ceil(d.kki)));
- const getX = (idx) => (pointsData.length === 1 ? padL + plotW / 2 : padL + (idx / (pointsData.length - 1)) * plotW);
+ const innerPadX = pointsData.length <= 2 ? 95 : pointsData.length === 3 ? 68 : 48;
+ const innerPlotW = Math.max(40, plotW - innerPadX * 2);
+ const getX = (idx) => (pointsData.length === 1 ? padL + plotW / 2 : padL + innerPadX + (idx / (pointsData.length - 1)) * innerPlotW);
  const getYKki = (val) => padT + plotH - (Math.min(maxKkiVal, Math.max(0, val)) / maxKkiVal) * plotH;
  const getYZh = (pct) => padT + plotH - (Math.min(100, Math.max(0, pct)) / 100) * plotH;
 
@@ -23142,9 +23154,9 @@ export default function App() {
  const cx = getX(idx);
  const cyKki = getYKki(d.kki);
  const cyZh = d.avgZhPct !== null ? getYZh(d.avgZhPct) : null;
- const tooClose = cyZh !== null && Math.abs(cyKki - cyZh) < 18;
- const kkiLabelY = tooClose && cyKki >= cyZh ? cyKki + 16 : cyKki - 10;
- const zhLabelY = cyZh !== null ? (tooClose && cyZh > cyKki ? cyZh + 16 : cyZh - 10) : 0;
+ const tooClose = cyZh !== null && Math.abs(cyKki - cyZh) < 22;
+ const kkiLabelY = tooClose && cyKki >= cyZh ? cyKki + 17 : cyKki - 11;
+ const zhLabelY = cyZh !== null ? (tooClose && cyZh > cyKki ? cyZh + 17 : cyZh - 11) : 0;
 
  return (
  <g key={d.semName}>
@@ -23177,6 +23189,9 @@ export default function App() {
  fontSize="10.5"
  fontWeight="800"
  fill="#f59e0b"
+ stroke={darkMode ? '#0f172a' : '#ffffff'}
+ strokeWidth="3"
+ paintOrder="stroke"
  >
  {formatHu(d.kki, 2)}
  </text>
@@ -23199,6 +23214,9 @@ export default function App() {
  fontSize="10.5"
  fontWeight="800"
  fill="#0ea5e9"
+ stroke={darkMode ? '#0f172a' : '#ffffff'}
+ strokeWidth="3"
+ paintOrder="stroke"
  >
  {formatHu(d.avgZhPct, 1)}%
  </text>

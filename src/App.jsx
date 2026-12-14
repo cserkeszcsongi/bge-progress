@@ -8581,7 +8581,7 @@ export default function App() {
  const regularOsszElert = +(zhElert + pluszElert + egyebElert).toFixed(2);
  const regularOsszMax = +(zhMax + pluszMax + egyebMax).toFixed(2);
 
- const noAttendance = isExamCourse || disablePointCalc;
+ const noAttendance = isExamCourse || isIntensiveCourse || disablePointCalc;
  const hasLectures = !noAttendance && subj.hasLectures !== false;
 
  const sessions = noAttendance ? [] : toArraySafe(subj.attendanceSessions);
@@ -10000,7 +10000,7 @@ export default function App() {
  const isExam = !isIntensive && editingSubject.courseKind === 'exam';
  const disablePointCalc = isIntensive ? false : Boolean(editingSubject.disablePointCalc);
  const hasPractice = editingSubject.hasPractice !== false;
- const noAttendance = isExam || disablePointCalc || !hasPractice;
+ const noAttendance = isExam || isIntensive || disablePointCalc || !hasPractice;
  const hasLectures = !noAttendance && editingSubject.hasLectures !== false;
  const totalClasses = noAttendance ? 0 : Math.max(0, Number(editingSubject.totalClasses) || 0);
  const sessions = noAttendance ? [] : createDefaultSessions(totalClasses, editingSubject.attendanceSessions || []);
@@ -15721,7 +15721,7 @@ export default function App() {
  </div>
  </div>
 
- {!st.isExamCourse && !st.disablePointCalc && (
+ {!st.isExamCourse && !st.isIntensiveCourse && !st.disablePointCalc && (
  <div className={`rounded-2xl border p-1.5 mb-4 sm:mb-5 grid grid-cols-2 gap-1.5 ${bgCard}`}>
  <button
  type="button"
@@ -20839,7 +20839,7 @@ export default function App() {
  >
  {isElective ? 'Szabadon választott' : 'Kötelező'}
  </button>
- {!st.isExamCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
+ {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
  <span
  title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
@@ -20998,7 +20998,7 @@ export default function App() {
  >
  {isElective ? 'Szabadon választott' : 'Kötelező'}
  </button>
- {!st.isExamCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
+ {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
  <span
  title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
@@ -26992,7 +26992,7 @@ export default function App() {
  if (!isLastWizardStep) {
  setSubjectWizardStep(prev => {
  const next = Math.min(totalWizardSteps, prev + 1);
- return (isIntensiveWizard && next === 3) ? 4 : next;
+ return (isIntensiveWizard && (next === 3 || next === 4)) ? 5 : next;
  });
  return;
  }
@@ -27214,6 +27214,10 @@ export default function App() {
  courseKind: 'intensive',
  isIntensive: true,
  disablePointCalc: false,
+ hasPractice: false,
+ hasLectures: false,
+ totalClasses: 0,
+ totalLectures: 0,
  megajanlottMin: 59.5,
  megajanlottMinZH: 0,
  minAttendanceMegajanlott: 0,
@@ -27687,7 +27691,7 @@ export default function App() {
  type="button"
  onClick={() => {
  if (subjectWizardStep > 1) {
- setSubjectWizardStep(prev => { const next = Math.max(1, prev - 1); return (isIntensiveWizard && next === 3) ? 2 : next; });
+ setSubjectWizardStep(prev => { const next = Math.max(1, prev - 1); return (isIntensiveWizard && (next === 3 || next === 4)) ? 2 : next; });
  } else {
  setSubjectModalMode('choice');
  }
@@ -27949,6 +27953,10 @@ export default function App() {
  courseKind: 'intensive',
  isIntensive: true,
  disablePointCalc: false,
+ hasPractice: false,
+ hasLectures: false,
+ totalClasses: 0,
+ totalLectures: 0,
  megajanlottMin: 59.5,
  megajanlottMinZH: 0,
  minAttendanceMegajanlott: 0,
@@ -28079,6 +28087,7 @@ export default function App() {
  {editingSubject.courseKind !== 'exam' && !editingSubject.disablePointCalc && (
  <>
  {/* 4. GYAKORLAT ÉS ELŐADÁS */}
+ {!(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) && (
  <div className={`p-4 rounded-2xl border space-y-3.5 ${bgSubCard}`}>
  <div className="flex items-center gap-2.5">
  <span className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0">
@@ -28230,6 +28239,8 @@ export default function App() {
  </div>
  )}
  </div>
+
+ )}
 
  {/* 5. TÁRGYTELJESÍTÉSI FELTÉTELEK */}
  <div className={`p-4 rounded-2xl border space-y-3.5 ${bgSubCard}`}>

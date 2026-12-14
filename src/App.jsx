@@ -8712,7 +8712,10 @@ export default function App() {
  autoExamRaw !== undefined &&
  autoExamRaw !== '' &&
  !isNaN(Number(autoExamRaw));
- const autoExamScoreNum = hasAutoExamScore ? Number(autoExamRaw) : 0;
+ const autoExamBonusNum = (subj.autoExamBonusPoints !== null && subj.autoExamBonusPoints !== undefined && subj.autoExamBonusPoints !== '' && !isNaN(Number(subj.autoExamBonusPoints)))
+ ? Number(subj.autoExamBonusPoints)
+ : 0;
+ const autoExamScoreNum = hasAutoExamScore ? +(Number(autoExamRaw) + autoExamBonusNum).toFixed(2) : 0;
  const canRewriteAutoExam = Boolean(
  needsAutoExam &&
  hasAutoExamScore &&
@@ -8731,7 +8734,10 @@ export default function App() {
  examItemRaw !== undefined &&
  examItemRaw !== '' &&
  !isNaN(Number(examItemRaw));
- const examScoreNum = hasExamScore ? Number(examItemRaw) : 0;
+ const examItemBonusNum = (examItem && examItem.bonusPoints !== null && examItem.bonusPoints !== undefined && examItem.bonusPoints !== '' && !isNaN(Number(examItem.bonusPoints)))
+ ? Number(examItem.bonusPoints)
+ : 0;
+ const examScoreNum = hasExamScore ? +(Number(examItemRaw) + examItemBonusNum).toFixed(2) : 0;
  const canRewriteExamCourse = Boolean(
  isExamCourse &&
  examItem &&
@@ -10699,12 +10705,16 @@ export default function App() {
  }));
  } else {
  const normalizedAutoExamTime = itemModal.time ? (parseKeyboardAttendanceTime(itemModal.time) || normalizeTimeHHMM(itemModal.time, '')) : '';
+ const parsedAutoExamBonus = (itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined && !isNaN(Number(itemModal.bonusPoints)))
+ ? Number(itemModal.bonusPoints)
+ : null;
  const updatePayload = {
  autoExamScore: parsedAchieved,
+ autoExamBonusPoints: parsedAutoExamBonus,
  autoExamDate: itemModal.date || '',
  autoExamTime: normalizedAutoExamTime
  };
- if (parsedAchieved !== null && parsedAchieved >= 59.5 && activeSubject.isFailed) {
+ if (parsedAchieved !== null && (parsedAchieved + (parsedAutoExamBonus || 0)) >= 59.5 && activeSubject.isFailed) {
  updatePayload.isFailed = false;
  }
  await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), updatePayload);
@@ -10728,7 +10738,7 @@ export default function App() {
  : (itemModal.max === '' || itemModal.max === null || itemModal.max === undefined
  ? null
  : Number(itemModal.max));
- const parsedBonus = (activeSubject.courseKind !== 'exam' && itemModal.category === 'ZH' && itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined)
+ const parsedBonus = (itemModal.category === 'ZH' && itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined)
  ? Number(itemModal.bonusPoints)
  : null;
 
@@ -10767,7 +10777,7 @@ export default function App() {
  time: normalizedItemTime,
  max: parsedMax,
  achieved: parsedAchieved,
- ...(itemModal.category === 'ZH' && activeSubject.courseKind !== 'exam' ? { bonusPoints: parsedBonus } : {}),
+ ...(itemModal.category === 'ZH' ? { bonusPoints: parsedBonus } : {}),
  ...(itemModal.category === 'Egyeb' ? { bucketId: itemModal.bucketId || null } : {}),
  ...(prevItem?.isRewrittenExamAttempt ? { isRewrittenExamAttempt: true } : {}),
  ...(prevItem?.attemptNumber !== undefined ? { attemptNumber: prevItem.attemptNumber } : {}),
@@ -15605,11 +15615,15 @@ export default function App() {
  </button>
  {st.isExamCourse && (
  <span className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${
- darkMode
+ activeSubject.isIntensive
+ ? darkMode
+ ? 'bg-teal-500/25 text-teal-200 border-teal-400/40'
+ : 'bg-teal-500/15 text-teal-700 border-teal-400/40'
+ : darkMode
  ? 'bg-violet-500/25 text-violet-200 border-violet-400/40'
  : 'bg-violet-500/15 text-violet-700 border-violet-400/40'
  }`}>
- Vizsgakurzus
+ {activeSubject.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}
  </span>
  )}
  </div>
@@ -15617,7 +15631,7 @@ export default function App() {
  {st.disablePointCalc
  ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Pontszámítás kikapcsolva`
  : st.isExamCourse
- ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Vizsgakurzus (2-es határ: 59,5 p)`
+ ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • ${activeSubject.isIntensive ? 'Intenzív heti tárgy' : 'Vizsgakurzus'} (2-es határ: 59,5 p)`
  : `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Aláírás: ${formatHu(activeSubject.alairasMin)} p | ZH min: ${formatHu(activeSubject.megajanlottMinZH)} p | Megajánlott: ${formatHu(activeSubject.megajanlottMin)} p`}
  </p>
  </div>
@@ -15957,7 +15971,7 @@ export default function App() {
  <div className="grid grid-cols-1 gap-3 text-center">
  <div className={`p-4 rounded-xl border-2 ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
  <div className="flex items-center justify-center gap-2 flex-wrap">
- <p className={`text-xs font-semibold uppercase ${textMuted}`}>Vizsgakurzus összpontszám</p>
+ <p className={`text-xs font-semibold uppercase ${textMuted}`}>{activeSubject.isIntensive ? 'Intenzív heti összpontszám' : 'Vizsgakurzus összpontszám'}</p>
  <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
  darkMode ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40' : 'bg-violet-100 text-violet-800 border border-violet-300'
  }`}>
@@ -16366,8 +16380,8 @@ export default function App() {
  date: activeSubject.autoExamDate || '',
  time: activeSubject.autoExamTime || '',
  max: 100,
- achieved: st.hasAutoExamScore ? st.osszElert : '',
- bonusPoints: ''
+ achieved: activeSubject.autoExamScore !== null && activeSubject.autoExamScore !== undefined ? activeSubject.autoExamScore : '',
+ bonusPoints: activeSubject.autoExamBonusPoints ?? ''
  })}
  title="Vizsgapontszám és időpont szerkesztése"
  className={`p-2 sm:p-1.5 rounded-lg border transition cursor-pointer ${
@@ -20744,7 +20758,7 @@ export default function App() {
  ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
  : 'bg-violet-50 text-violet-700 border-violet-300'
  }`}>
- Vizsgakurzus{st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
+ {subj.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}{!subj.isIntensive && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
  </span>
  )}
  </div>
@@ -20899,7 +20913,7 @@ export default function App() {
  ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
  : 'bg-violet-50 text-violet-700 border-violet-300'
  }`}>
- Vizsgakurzus{st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
+ {subj.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}{!subj.isIntensive && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
  </span>
  )}
  {hasJokerInSubject && !st.isGradeOnlyCard && (
@@ -21035,7 +21049,7 @@ export default function App() {
  <div className="mb-4">
  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] mb-1.5">
  {st.isExamCourse ? (
- <span className="text-violet-400 font-semibold">Vizsgakurzus (aláírás nem szükséges)</span>
+ <span className={subj.isIntensive ? "text-teal-500 font-semibold" : "text-violet-400 font-semibold"}>{subj.isIntensive ? "Intenzív heti (aláírás nem szükséges)" : "Vizsgakurzus (aláírás nem szükséges)"}</span>
  ) : st.needsAutoExam ? (
  <span className="text-amber-500 font-semibold">Vizsgára bocsátva (aláírás megvan)</span>
  ) : (
@@ -21156,7 +21170,7 @@ export default function App() {
  <span className={`px-2.5 py-1 rounded-lg font-medium ${
  darkMode ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-50 text-violet-700'
  }`}>
- Vizsgakurzus (nincs jelenlét)
+ {subj.isIntensive ? 'Intenzív heti (nincs jelenlét)' : 'Vizsgakurzus (nincs jelenlét)'}
  </span>
  ) : st.totalClasses > 0 ? (
  <span className={`px-2.5 py-1 rounded-lg font-medium ${
@@ -23455,7 +23469,7 @@ export default function App() {
  {subj.name}
  </p>
  <p className={`text-[10px] ${textMuted}`}>
- {subj.credits} kredit • {subj.courseKind === 'exam' ? 'Vizsgakurzus' : (subj.courseType === 'elective' ? 'Szabadon választott' : 'Kötelező')}
+ {subj.credits} kredit • {subj.isIntensive ? 'Intenzív heti' : subj.courseKind === 'exam' ? 'Vizsgakurzus' : (subj.courseType === 'elective' ? 'Szabadon választott' : 'Kötelező')}
  </p>
  </div>
  </div>
@@ -25841,21 +25855,21 @@ export default function App() {
  </div>
  </div>
 
- {!itemModal.isAutoExam && itemModal.category === 'ZH' && activeSubject?.courseKind !== 'exam' && (
+ {(itemModal.isAutoExam || itemModal.category === 'ZH') && (
  <div>
  <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
- ZH-hoz kapcsolódó többletpont (opcionális)
+ ZH / vizsga többletpont (opcionális)
  </label>
  <input
  type="number"
- step="1"
+ step="0.5"
  placeholder="Pl. 2 (szabadon megadható, korlátlan)"
  value={itemModal.bonusPoints ?? ''}
  onChange={e => setItemModal({ ...itemModal, bonusPoints: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none ${inputStyle}`}
  />
  <p className={`text-[11px] mt-1 ${textMuted}`}>
- Közvetlenül a ZH pontszámához adódik hozzá (a ZH százalékába és a ZH-minimumba is beleszámít).
+ Közvetlenül a ZH / vizsga pontszámához adódik hozzá (a százalékba és a minimumba is beleszámít).
  </p>
  </div>
  )}

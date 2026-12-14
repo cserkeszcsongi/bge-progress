@@ -893,7 +893,7 @@ const APP_RELEASES = [
     time: '10:30',
     changes: [
       'Félév statisztikái táblázat finomhangolása: a sorok bal és jobb oldala lekerekített szegélyt és oldalsó térközt kapott',
-      'Új Intenzív heti tárgy mód szabadon választott tárgyak felvételekor: a 3. lépésben megkérdezi, hogy intenzív heti tárgyról van-e szó — Igen esetén automatikusan 1 db 100 pontos „Intenzív heti vizsga” tétel és alatta közvetlen színes jegyválasztó jelenik meg (pontbeírásnál pont alapján, jegyválasztásnál jegy alapján értékel)'
+      'Megújult kurzus besorolás tárgyfelvételkor és a tárgyak beállításaiban: a Kötelező / Szabadon választott választás alatt 3 besorolás közül választhatsz — Kollokvium (a korábbi Sima kurzus), Vizsgakurzus és Intenzív heti kurzus (gyakorlati jegyes, aláírási feltételekkel és fix 59,5 pontos megajánlott jegy határral), valamint minden ZH és vizsga tételnél megadható többletpont'
     ]
   },
   {
@@ -8518,7 +8518,8 @@ export default function App() {
  };
 
  const calcStats = (subj) => {
- const isExamCourse = subj.courseKind === 'exam';
+ const isIntensiveCourse = subj.courseKind === 'intensive' || Boolean(subj.isIntensive);
+ const isExamCourse = subj.courseKind === 'exam' && !isIntensiveCourse;
  const disablePointCalc = Boolean(subj.disablePointCalc);
  let zhElert = 0, zhMax = 0;
  const assessments = toArraySafe(subj.assessments);
@@ -8588,7 +8589,7 @@ export default function App() {
  const presentCount = noAttendance ? 0 : sessions.filter(s => s.status === 'present').length;
  const absentCount = noAttendance ? 0 : sessions.filter(s => s.status === 'absent').length;
  const minAttAlairas = noAttendance ? 0 : (Number(subj.minAttendanceAlairas) || 0);
- const minAttMegajanlott = noAttendance ? 0 : (Number(subj.minAttendanceMegajanlott) || 0);
+ const minAttMegajanlott = (noAttendance || isIntensiveCourse) ? 0 : (Number(subj.minAttendanceMegajanlott) || 0);
 
  const lectureSessions = hasLectures ? toArraySafe(subj.lectureAttendanceSessions) : [];
  const totalLectures = hasLectures ? totalClasses : 0;
@@ -8623,12 +8624,12 @@ export default function App() {
  const alairasTeljesul = isExamCourse ? true : (alairasPontOk && attendanceAlairasPossible);
  const alairasHianyzik = alairasPontOk ? 0 : Math.max(0, +(effectiveAlairasMin - regularOsszElert).toFixed(2));
 
- const megajanlottMin = isExamCourse
+ const megajanlottMin = (isExamCourse || isIntensiveCourse)
  ? 59.5
  : (subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== ''
  ? Number(subj.megajanlottMin)
  : 60);
- const megajanlottMinZH = isExamCourse ? 0 : (Number(subj.megajanlottMinZH) || 0);
+ const megajanlottMinZH = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
 
  const megajanlottPontOk = megajanlottMin > 0 && regularOsszElert >= megajanlottMin;
  const megajanlottZHOk = zhElert >= megajanlottMinZH;
@@ -8884,6 +8885,7 @@ export default function App() {
  const isSubjectCompleted = isCompletedByOfferedGrade || isCompletedByExam || isCompletedByManualGradeNoPoints;
 
  return {
+ isIntensiveCourse,
  isExamCourse,
  disablePointCalc,
  isGradeOnlyCard,
@@ -9994,9 +9996,9 @@ export default function App() {
  return;
  }
 
- const isIntensive = Boolean(editingSubject.isIntensive);
- const isExam = isIntensive || editingSubject.courseKind === 'exam';
- const disablePointCalc = isIntensive ? false : Boolean(editingSubject.disablePointCalc);
+ const isIntensive = editingSubject.courseKind === 'intensive' || Boolean(editingSubject.isIntensive);
+ const isExam = !isIntensive && editingSubject.courseKind === 'exam';
+ const disablePointCalc = Boolean(editingSubject.disablePointCalc);
  const hasPractice = editingSubject.hasPractice !== false;
  const noAttendance = isExam || disablePointCalc || !hasPractice;
  const hasLectures = !noAttendance && editingSubject.hasLectures !== false;
@@ -10041,7 +10043,7 @@ export default function App() {
  const payload = {
  id,
  semester: targetSem,
- courseKind: isExam ? 'exam' : 'regular',
+ courseKind: isIntensive ? 'intensive' : isExam ? 'exam' : 'regular',
  courseType: editingSubject.courseType || 'mandatory',
  isIntensive,
  disablePointCalc,
@@ -10051,12 +10053,12 @@ export default function App() {
  name: editingSubject.name.trim(),
  credits: Number(editingSubject.credits) || 0,
  alairasMin: isExam ? 0 : (Number(editingSubject.alairasMin) || 0),
- megajanlottMin: isExam
+ megajanlottMin: (isExam || isIntensive)
  ? 59.5
  : (editingSubject.megajanlottMin === '' || editingSubject.megajanlottMin === undefined
  ? 60
  : Number(editingSubject.megajanlottMin)),
- megajanlottMinZH: isExam ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
+ megajanlottMinZH: (isExam || isIntensive) ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
  totalClasses,
  minAttendanceAlairas: noAttendance
  ? 0
@@ -10068,12 +10070,12 @@ export default function App() {
  : (editingSubject.minAttendanceAlairasPct !== '' && editingSubject.minAttendanceAlairasPct !== null && editingSubject.minAttendanceAlairasPct !== undefined
  ? Math.min(100, Math.max(0, Number(editingSubject.minAttendanceAlairasPct) || 0))
  : (deriveAttendancePct(editingSubject.minAttendanceAlairas, totalClasses) || 0)),
- minAttendanceMegajanlott: noAttendance
+ minAttendanceMegajanlott: (noAttendance || isIntensive)
  ? 0
  : (editingSubject.minAttendanceMegajanlottPct !== '' && editingSubject.minAttendanceMegajanlottPct !== null && editingSubject.minAttendanceMegajanlottPct !== undefined
  ? calcMinAttendanceFromPct(totalClasses, editingSubject.minAttendanceMegajanlottPct)
  : (Number(editingSubject.minAttendanceMegajanlott) || 0)),
- minAttendanceMegajanlottPct: noAttendance
+ minAttendanceMegajanlottPct: (noAttendance || isIntensive)
  ? 0
  : (editingSubject.minAttendanceMegajanlottPct !== '' && editingSubject.minAttendanceMegajanlottPct !== null && editingSubject.minAttendanceMegajanlottPct !== undefined
  ? Math.min(100, Math.max(0, Number(editingSubject.minAttendanceMegajanlottPct) || 0))
@@ -15613,9 +15615,9 @@ export default function App() {
  >
  {isElective ? 'Szabadon választott' : 'Kötelező'}
  </button>
- {st.isExamCourse && (
+ {(st.isExamCourse || st.isIntensiveCourse) && (
  <span className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${
- activeSubject.isIntensive
+ st.isIntensiveCourse
  ? darkMode
  ? 'bg-teal-500/25 text-teal-200 border-teal-400/40'
  : 'bg-teal-500/15 text-teal-700 border-teal-400/40'
@@ -15623,7 +15625,7 @@ export default function App() {
  ? 'bg-violet-500/25 text-violet-200 border-violet-400/40'
  : 'bg-violet-500/15 text-violet-700 border-violet-400/40'
  }`}>
- {activeSubject.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}
+ {st.isIntensiveCourse ? 'Intenzív heti' : 'Vizsgakurzus'}
  </span>
  )}
  </div>
@@ -15631,7 +15633,9 @@ export default function App() {
  {st.disablePointCalc
  ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Pontszámítás kikapcsolva`
  : st.isExamCourse
- ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • ${activeSubject.isIntensive ? 'Intenzív heti tárgy' : 'Vizsgakurzus'} (2-es határ: 59,5 p)`
+ ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Vizsgakurzus (2-es határ: 59,5 p)`
+ : st.isIntensiveCourse
+ ? `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Intenzív heti • Aláírás: ${formatHu(activeSubject.alairasMin)} p | Megajánlott: 59,5 p`
  : `${formatSemesterLabel(activeSubject.semester)} • ${activeSubject.credits} kredit • Aláírás: ${formatHu(activeSubject.alairasMin)} p | ZH min: ${formatHu(activeSubject.megajanlottMinZH)} p | Megajánlott: ${formatHu(activeSubject.megajanlottMin)} p`}
  </p>
  </div>
@@ -15769,7 +15773,7 @@ export default function App() {
  className="bge-step-enter space-y-5 sm:space-y-6"
  >
  {(() => {
-  if (st.disablePointCalc || st.isFailed || activeSubject.isIntensive) return null;
+  if (st.disablePointCalc || st.isFailed) return null;
   const allAssessmentsDone =
    (st.isExamCourse && st.hasExamScore) ||
    (st.needsAutoExam && st.hasAutoExamScore) ||
@@ -20752,13 +20756,17 @@ export default function App() {
  ZH: {st.zhWrittenCount}/{st.zhTotalCount}
  </span>
  )}
- {st.isExamCourse && !st.isGradeOnlyCard && (
+ {(st.isExamCourse || st.isIntensiveCourse) && !st.isGradeOnlyCard && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- darkMode
+ st.isIntensiveCourse
+ ? darkMode
+ ? 'bg-teal-500/15 text-teal-300 border-teal-500/35'
+ : 'bg-teal-50 text-teal-700 border-teal-300'
+ : darkMode
  ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
  : 'bg-violet-50 text-violet-700 border-violet-300'
  }`}>
- {subj.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}{!subj.isIntensive && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
+ {st.isIntensiveCourse ? 'Intenzív heti' : 'Vizsgakurzus'}{st.isExamCourse && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
  </span>
  )}
  </div>
@@ -20907,13 +20915,17 @@ export default function App() {
  ZH: {st.zhWrittenCount}/{st.zhTotalCount}
  </span>
  )}
- {st.isExamCourse && !st.isGradeOnlyCard && (
+ {(st.isExamCourse || st.isIntensiveCourse) && !st.isGradeOnlyCard && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- darkMode
+ st.isIntensiveCourse
+ ? darkMode
+ ? 'bg-teal-500/15 text-teal-300 border-teal-500/35'
+ : 'bg-teal-50 text-teal-700 border-teal-300'
+ : darkMode
  ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
  : 'bg-violet-50 text-violet-700 border-violet-300'
  }`}>
- {subj.isIntensive ? 'Intenzív heti' : 'Vizsgakurzus'}{!subj.isIntensive && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
+ {st.isIntensiveCourse ? 'Intenzív heti' : 'Vizsgakurzus'}{st.isExamCourse && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
  </span>
  )}
  {hasJokerInSubject && !st.isGradeOnlyCard && (
@@ -26857,13 +26869,11 @@ export default function App() {
  </>
  ) : !editingSubject.id && subjectModalMode === 'wizard' ? (
  (() => {
- const isElectiveWizard = editingSubject.courseType === 'elective';
- const isShortWizard = Boolean(editingSubject.isIntensive || editingSubject.disablePointCalc || editingSubject.courseKind === 'exam');
+ const isShortWizard = Boolean(editingSubject.disablePointCalc || editingSubject.courseKind === 'exam');
  const totalWizardSteps = isShortWizard ? 3 : 5;
- const step3Label = isElectiveWizard ? 'Intenzív heti?' : 'Pontszámítás';
  const stepLabels = isShortWizard
- ? ['Név & kredit', 'Besorolás', step3Label]
- : ['Név & kredit', 'Besorolás', step3Label, 'Gyakorlat', 'Feltételek'];
+ ? ['Név & kredit', 'Besorolás', 'Pontszámítás']
+ : ['Név & kredit', 'Besorolás', 'Pontszámítás', 'Gyakorlat', 'Feltételek'];
  const canGoStep1Next = Boolean(
  String(editingSubject.name || '').trim().length > 0 &&
  editingSubject.credits !== '' &&
@@ -27014,7 +27024,7 @@ export default function App() {
  <div className="space-y-4 bge-step-enter">
  <div>
  <h3 className={`text-base font-extrabold ${textStrong}`}>
- 2. Kötelező vagy szabadon választott / intenzív heti tárgy?
+ 2. Kötelező vagy szabadon választott tárgy?
  </h3>
  <p className={`text-xs mt-0.5 ${textMuted}`}>
  Válaszd ki a tantárgy besorolását a képzési kreditjeid pontos követéséhez!
@@ -27054,36 +27064,36 @@ export default function App() {
  }`}
  >
  <div className="flex items-center justify-between gap-2">
- <span className="text-sm font-extrabold">Szabadon választott / Intenzív heti</span>
+ <span className="text-sm font-extrabold">Szabadon választott tárgy</span>
  {editingSubject.courseType === 'elective' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
  </div>
  <p className={`text-xs leading-relaxed ${editingSubject.courseType === 'elective' ? 'text-emerald-100' : textMuted}`}>
- Szabadon választott kurzus vagy intenzív heti tantárgy (a szabadon választott keretbe számít).
+ A szabadon választott kreditkeretbe számító tantárgy.
  </p>
  </button>
  </div>
 
- <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
- <label className={`block text-xs font-bold ${textStrong}`}>Kurzus típusa</label>
- <div className="grid grid-cols-2 gap-2">
+ <div className={`p-3.5 rounded-xl border space-y-2.5 ${bgSubCard}`}>
+ <label className={`block text-xs font-bold ${textStrong}`}>Kurzus besorolása</label>
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular' })}
- className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
- (editingSubject.courseKind || 'regular') === 'regular'
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular', isIntensive: false })}
+ className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ (editingSubject.courseKind || 'regular') === 'regular' && !editingSubject.isIntensive
  ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
  : darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
  : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
  }`}
  >
- Sima kurzus
+ Kollokvium
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam' })}
- className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
- editingSubject.courseKind === 'exam'
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam', isIntensive: false })}
+ className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
  : darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
@@ -27092,10 +27102,36 @@ export default function App() {
  >
  Vizsgakurzus
  </button>
+ <button
+ type="button"
+ onClick={() => setEditingSubject({
+ ...editingSubject,
+ courseKind: 'intensive',
+ isIntensive: true,
+ megajanlottMin: 59.5,
+ megajanlottMinZH: 0,
+ minAttendanceMegajanlott: 0,
+ minAttendanceMegajanlottPct: 0
+ })}
+ className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ editingSubject.courseKind === 'intensive' || editingSubject.isIntensive
+ ? 'bg-teal-600 text-white border-teal-500 shadow-xs'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ Intenzív heti kurzus (gyakorlati jegyes)
+ </button>
  </div>
- {editingSubject.courseKind === 'exam' && (
+ {editingSubject.courseKind === 'exam' && !editingSubject.isIntensive && (
  <p className={`text-[11px] ${textMuted}`}>
  Vizsgakurzusnál egyetlen 100 pontos Vizsga tétel jön létre (2-es határ: 59,5 pont), jelenlét nélkül.
+ </p>
+ )}
+ {(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) && (
+ <p className={`text-[11px] ${textMuted}`}>
+ A kollokviumhoz hasonlóan működik (ZH-k, pluszpontok, gyűjtők, aláírási feltételek), de a megajánlott / gyakorlati jegyhez fixen minimum 59,5 pont szükséges.
  </p>
  )}
  </div>
@@ -27104,73 +27140,6 @@ export default function App() {
 
  {subjectWizardStep === 3 && (
  <div className="space-y-4 bge-step-enter">
- {isElectiveWizard ? (
- <>
- <div>
- <h3 className={`text-base font-extrabold ${textStrong}`}>
- 3. Intenzív heti tárgy?
- </h3>
- <p className={`text-xs mt-0.5 ${textMuted}`}>
- Ha intenzív heti tárgyról van szó, egyetlen 100 pontos „Intenzív heti vizsga” tétel és alatta közvetlen színes jegyválasztó jelenik meg az adatlapon.
- </p>
- </div>
-
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
- <button
- type="button"
- onClick={() =>
- setEditingSubject(prev => ({
- ...prev,
- isIntensive: true,
- courseKind: 'exam',
- disablePointCalc: false
- }))
- }
- className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
- editingSubject.isIntensive
- ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
- : darkMode
- ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
- : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
- }`}
- >
- <div className="flex items-center justify-between gap-2">
- <span className="text-sm font-extrabold">Igen, intenzív heti tárgy</span>
- {editingSubject.isIntensive && <CheckCircle2 className="w-5 h-5 shrink-0" />}
- </div>
- <p className={`text-xs leading-relaxed ${editingSubject.isIntensive ? 'text-emerald-100' : textMuted}`}>
- 1 db Intenzív heti vizsga (max 100 p) + alatta színes jegyválasztó. Pontbeírásnál pont alapján, jegyválasztásnál jegy alapján értékel.
- </p>
- </button>
-
- <button
- type="button"
- onClick={() =>
- setEditingSubject(prev => ({
- ...prev,
- isIntensive: false,
- courseKind: prev.courseKind === 'exam' ? 'regular' : (prev.courseKind || 'regular')
- }))
- }
- className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
- !editingSubject.isIntensive
- ? 'bg-sky-600 text-white border-sky-500 shadow-md'
- : darkMode
- ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
- : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
- }`}
- >
- <div className="flex items-center justify-between gap-2">
- <span className="text-sm font-extrabold">Nem, normál tárgy</span>
- {!editingSubject.isIntensive && <CheckCircle2 className="w-5 h-5 shrink-0" />}
- </div>
- <p className={`text-xs leading-relaxed ${!editingSubject.isIntensive ? 'text-sky-100' : textMuted}`}>
- Továbblépés a megszokott tárgyfelvételi folyamatra (pontszámítás, gyakorlatok, feltételek).
- </p>
- </button>
- </div>
- </>
- ) : (
  <div>
  <h3 className={`text-base font-extrabold ${textStrong}`}>
  3. Pontszámítás ki / be
@@ -27179,9 +27148,6 @@ export default function App() {
  Döntsd el, hogy pontok alapján (ZH-k, pluszpontok, jelenlét) vagy csak végleges jegy alapján szeretnéd követni ezt a tárgyat!
  </p>
  </div>
- )}
-
- {!editingSubject.isIntensive && (
 
  <div className={`p-4 rounded-2xl border-2 space-y-3.5 transition ${
  !editingSubject.disablePointCalc
@@ -27272,7 +27238,6 @@ export default function App() {
  </div>
  )}
  </div>
- )}
  </div>
  )}
 
@@ -27502,6 +27467,23 @@ export default function App() {
  </div>
 
  {/* MEGAJÁNLOTT JEGYHEZ SZÜKSÉGES FELTÉTELEK */}
+ {(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) ? (
+ <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-1.5 ${
+ darkMode ? 'bg-teal-950/25 border-teal-500/40' : 'bg-teal-50/80 border-teal-300'
+ }`}>
+ <div className="flex items-center gap-2">
+ <span className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+ <h4 className={`text-xs sm:text-sm font-extrabold uppercase tracking-wide ${
+ darkMode ? 'text-teal-300' : 'text-teal-700'
+ }`}>
+ Megajánlott / gyakorlati jegyhez
+ </h4>
+ </div>
+ <p className={`text-xs leading-relaxed ${textMuted}`}>
+ Intenzív heti (gyakorlati jegyes) kurzusnál a megajánlott jegyhez fixen <strong className={textStrong}>minimum 59,5 pont</strong> szükséges (külön ZH- és jelenléti minimum nélkül).
+ </p>
+ </div>
+ ) : (
  <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 ${
  darkMode ? 'bg-emerald-950/20 border-emerald-500/35' : 'bg-emerald-50/70 border-emerald-200'
  }`}>
@@ -27580,6 +27562,7 @@ export default function App() {
  )}
  </div>
  </div>
+ )}
 
  {editingSubject.hasPractice === false && (
  <div className={`p-3 rounded-xl border text-xs ${bgSubCard} ${textMuted}`}>
@@ -27815,7 +27798,7 @@ export default function App() {
  }`}
  >
  <div className="flex items-center justify-between gap-2">
- <span className="text-xs sm:text-sm font-extrabold">Szabadon választott / Intenzív heti</span>
+ <span className="text-xs sm:text-sm font-extrabold">Szabadon választott tárgy</span>
  {editingSubject.courseType === 'elective' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
  </div>
  <p className={`text-[11px] leading-snug ${editingSubject.courseType === 'elective' ? 'text-emerald-100' : textMuted}`}>
@@ -27825,26 +27808,26 @@ export default function App() {
  </div>
 
  <div className="space-y-1.5">
- <label className={`block text-xs font-bold ${textMuted}`}>Kurzus típusa</label>
- <div className="grid grid-cols-2 gap-2">
+ <label className={`block text-xs font-bold ${textMuted}`}>Kurzus besorolása</label>
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular' })}
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular', isIntensive: false })}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
- (editingSubject.courseKind || 'regular') === 'regular'
+ (editingSubject.courseKind || 'regular') === 'regular' && !editingSubject.isIntensive
  ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
  : darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
  : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
  }`}
  >
- Sima kurzus
+ Kollokvium
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam' })}
+ onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam', isIntensive: false })}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
- editingSubject.courseKind === 'exam'
+ editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
  : darkMode
  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
@@ -27853,10 +27836,36 @@ export default function App() {
  >
  Vizsgakurzus
  </button>
+ <button
+ type="button"
+ onClick={() => setEditingSubject({
+ ...editingSubject,
+ courseKind: 'intensive',
+ isIntensive: true,
+ megajanlottMin: 59.5,
+ megajanlottMinZH: 0,
+ minAttendanceMegajanlott: 0,
+ minAttendanceMegajanlottPct: 0
+ })}
+ className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+ editingSubject.courseKind === 'intensive' || editingSubject.isIntensive
+ ? 'bg-teal-600 text-white border-teal-500 shadow-xs'
+ : darkMode
+ ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ Intenzív heti (gyakorlati jegyes)
+ </button>
  </div>
- {editingSubject.courseKind === 'exam' && (
+ {editingSubject.courseKind === 'exam' && !editingSubject.isIntensive && (
  <p className={`text-[11px] ${textMuted}`}>
  Vizsgakurzusnál egyetlen 100 pontos Vizsga tétel szerepel (2-es határ: 59,5 pont), jelenlét nélkül.
+ </p>
+ )}
+ {(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) && (
+ <p className={`text-[11px] ${textMuted}`}>
+ Intenzív heti (gyakorlati jegyes) kurzus: aláírási feltételek megadhatók, a megajánlott jegyhez pedig fixen minimum 59,5 pont szükséges.
  </p>
  )}
  </div>
@@ -28191,6 +28200,23 @@ export default function App() {
  </div>
 
  {/* Megajánlott jegyhez */}
+ {(editingSubject.courseKind === 'intensive' || editingSubject.isIntensive) ? (
+ <div className={`p-3.5 rounded-xl border space-y-1.5 ${
+ darkMode ? 'bg-teal-950/25 border-teal-500/40' : 'bg-teal-50/80 border-teal-300'
+ }`}>
+ <div className="flex items-center gap-2">
+ <span className="w-2 h-2 rounded-full bg-teal-500 shrink-0" />
+ <h4 className={`text-xs font-extrabold uppercase tracking-wide ${
+ darkMode ? 'text-teal-300' : 'text-teal-700'
+ }`}>
+ Megajánlott / gyakorlati jegyhez
+ </h4>
+ </div>
+ <p className={`text-xs leading-relaxed ${textMuted}`}>
+ Intenzív heti (gyakorlati jegyes) kurzusnál a megajánlott jegyhez fixen <strong className={textStrong}>minimum 59,5 pont</strong> szükséges (külön ZH- és jelenléti minimum nélkül).
+ </p>
+ </div>
+ ) : (
  <div className={`p-3.5 rounded-xl border space-y-3 ${
  darkMode ? 'bg-emerald-950/20 border-emerald-500/35' : 'bg-emerald-50/70 border-emerald-200'
  }`}>
@@ -28269,6 +28295,7 @@ export default function App() {
  )}
  </div>
  </div>
+ )}
  </div>
  </>
  )}

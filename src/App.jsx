@@ -20848,7 +20848,7 @@ export default function App() {
  ZH: {st.zhWrittenCount}/{st.zhTotalCount}
  </span>
  )}
- {(st.isExamCourse || st.isIntensiveCourse) && !st.isGradeOnlyCard && (
+ {(st.isIntensiveCourse || (st.isExamCourse && !st.isGradeOnlyCard)) && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  st.isIntensiveCourse
  ? darkMode
@@ -21007,7 +21007,7 @@ export default function App() {
  ZH: {st.zhWrittenCount}/{st.zhTotalCount}
  </span>
  )}
- {(st.isExamCourse || st.isIntensiveCourse) && !st.isGradeOnlyCard && (
+ {(st.isIntensiveCourse || (st.isExamCourse && !st.isGradeOnlyCard)) && (
  <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  st.isIntensiveCourse
  ? darkMode

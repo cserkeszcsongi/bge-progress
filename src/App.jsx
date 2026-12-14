@@ -10045,7 +10045,7 @@ export default function App() {
  {
  id: `intensive_exam_${Date.now()}`,
  category: 'ZH',
- title: 'Intenzív heti vizsga',
+ title: 'Gyakorlati vizsga',
  date: '',
  time: '',
  max: 100,
@@ -16127,9 +16127,9 @@ export default function App() {
  </>
  ) : detailTab === 'points' ? (
  <>
- <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
+ <div className={`grid ${st.isIntensiveCourse ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5 sm:gap-3 text-center`}>
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>ZH összpont</p>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>{st.isIntensiveCourse ? 'Gyakorlati vizsga' : 'ZH összpont'}</p>
  <p className={`text-base sm:text-lg font-bold ${textStrong}`}>
  {formatHu(st.zhElert)}{st.zhMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
  </p>
@@ -16138,6 +16138,8 @@ export default function App() {
  )}
  </div>
 
+ {!st.isIntensiveCourse && (
+ <>
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <p className={`text-[11px] sm:text-xs ${textMuted}`}>Pluszpont (max {BONUS_POINTS_CAP})</p>
  <p className="text-base sm:text-lg font-bold text-emerald-500">
@@ -16162,6 +16164,8 @@ export default function App() {
  <p className="text-[11px] font-semibold text-sky-500 mt-0.5">{formatHu(egyebSummaryPct)}%</p>
  )}
  </div>
+ </>
+ )}
 
  <div className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
  <p className={`text-[11px] sm:text-xs ${textMuted}`}>
@@ -16480,7 +16484,7 @@ export default function App() {
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
  <div className={`flex items-center gap-2 flex-wrap ${(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}`}>
  <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>
- ZH-k (Zárthelyi dolgozatok)
+ {st.isIntensiveCourse ? 'Gyakorlati vizsga' : 'ZH-k (Zárthelyi dolgozatok)'}
  </h3>
  <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
  darkMode ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' : 'bg-amber-100 text-amber-900 border border-amber-300'
@@ -16505,15 +16509,15 @@ export default function App() {
  )}
  </div>
  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
- {renderCollectorSortMenu('ZH', 'ZH-k (Zárthelyi dolgozatok)', zhItems)}
+ {renderCollectorSortMenu('ZH', st.isIntensiveCourse ? 'Gyakorlati vizsga' : 'ZH-k (Zárthelyi dolgozatok)', zhItems)}
  <button
  onClick={() => openItemEditorModal({
  category: 'ZH',
  bucketId: '',
- title: getNextZhTitle(activeSubject.assessments),
+ title: st.isIntensiveCourse ? 'Gyakorlati vizsga' : getNextZhTitle(activeSubject.assessments),
  date: '',
  time: '',
- max: '',
+ max: st.isIntensiveCourse ? 100 : '',
  achieved: '',
  bonusPoints: ''
  })}
@@ -16521,7 +16525,7 @@ export default function App() {
  darkMode ? 'bg-slate-800 hover:bg-slate-700 text-amber-400' : 'bg-slate-900 hover:bg-slate-800 text-white'
  }`}
  >
- <Plus className="w-3.5 h-3.5" /> ZH hozzáadása
+ <Plus className="w-3.5 h-3.5" /> {st.isIntensiveCourse ? 'Gyakorlati vizsga hozzáadása' : 'ZH hozzáadása'}
  </button>
  </div>
  </div>
@@ -16545,7 +16549,7 @@ export default function App() {
  })()}
 
  {zhItems.length === 0 ? (
- <p className={`text-xs italic ${textMuted}`}>Még nincs rögzített ZH.</p>
+ <p className={`text-xs italic ${textMuted}`}>{st.isIntensiveCourse ? 'Még nincs rögzített gyakorlati vizsga.' : 'Még nincs rögzített ZH.'}</p>
  ) : (
  <div className="space-y-2.5">
  {zhItems.map(item => renderItemRow(item, null))}
@@ -16628,6 +16632,8 @@ export default function App() {
  );
  })()}
 
+ {!st.isIntensiveCourse && (
+ <>
  <div>
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
  <div className={(st.needsAutoExam || st.autoFailedByNoSignature) ? 'opacity-50' : ''}>
@@ -16857,6 +16863,8 @@ export default function App() {
  );
  })()}
  </div>
+ </>
+ )}
  </>
  ) : (
  <div className="space-y-4">
@@ -21101,7 +21109,7 @@ export default function App() {
  </div>
  )}
 
- {st.isExamCourse ? (
+ {(st.isExamCourse || st.isIntensiveCourse) ? (
  <div className="mb-4 flex justify-center">
  <div className={`w-full py-2.5 px-3 rounded-xl border-2 text-center ${
  darkMode ? 'border-slate-200 bg-slate-800' : 'border-slate-900 bg-white'
@@ -21114,11 +21122,13 @@ export default function App() {
  <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
  darkMode ? 'text-white' : 'text-slate-950'
  }`}>
- {st.hasExamScore ? formatHu(st.osszElert) : '?'}
+ {st.isExamCourse
+ ? (st.hasExamScore ? formatHu(st.osszElert) : '?')
+ : (st.zhWrittenCount > 0 ? formatHu(st.regularOsszElert) : '?')}
  <span className={`text-xs sm:text-sm font-medium ${
  darkMode ? 'text-slate-400' : 'text-slate-600'
  }`}>
- {' '}/ 100 p
+ {' '}/ {st.isExamCourse ? '100' : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
  </span>
  </p>
  </div>

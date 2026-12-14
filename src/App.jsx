@@ -888,6 +888,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.15.2',
+    date: '2026. 12. 14.',
+    time: '10:30',
+    changes: [
+      'Félév statisztikái táblázat finomhangolása: a sorok bal és jobb oldala lekerekített szegélyt és oldalsó térközt kapott',
+      'Új Intenzív heti tárgy mód szabadon választott tárgyak felvételekor: a 3. lépésben megkérdezi, hogy intenzív heti tárgyról van-e szó — Igen esetén automatikusan 1 db 100 pontos „Intenzív heti vizsga” tétel és alatta közvetlen színes jegyválasztó jelenik meg (pontbeírásnál pont alapján, jegyválasztásnál jegy alapján értékel)'
+    ]
+  },
+  {
     version: 'v3.15.1',
     date: '2026. 12. 13.',
     time: '16:03',
@@ -9580,6 +9589,7 @@ export default function App() {
  semester: selectedSemester || semesters[0] || getCurrentSemesterCode(),
  courseKind: 'regular',
  courseType: 'mandatory',
+ isIntensive: false,
  disablePointCalc: false,
  isFailed: false,
  name: '',
@@ -9978,8 +9988,9 @@ export default function App() {
  return;
  }
 
- const isExam = editingSubject.courseKind === 'exam';
- const disablePointCalc = Boolean(editingSubject.disablePointCalc);
+ const isIntensive = Boolean(editingSubject.isIntensive);
+ const isExam = isIntensive || editingSubject.courseKind === 'exam';
+ const disablePointCalc = isIntensive ? false : Boolean(editingSubject.disablePointCalc);
  const hasPractice = editingSubject.hasPractice !== false;
  const noAttendance = isExam || disablePointCalc || !hasPractice;
  const hasLectures = !noAttendance && editingSubject.hasLectures !== false;
@@ -10011,7 +10022,7 @@ export default function App() {
  {
  id: fallbackItem?.id || `exam_${Date.now()}`,
  category: 'ZH',
- title: 'Vizsga',
+ title: isIntensive ? 'Intenzív heti vizsga' : 'Vizsga',
  date: fallbackItem?.date || '',
  time: fallbackItem?.time || '',
  max: 100,
@@ -10026,6 +10037,7 @@ export default function App() {
  semester: targetSem,
  courseKind: isExam ? 'exam' : 'regular',
  courseType: editingSubject.courseType || 'mandatory',
+ isIntensive,
  disablePointCalc,
  isFailed: disablePointCalc
  ? (editingSubject.manualGrade === '1' ? true : (editingSubject.manualGrade && editingSubject.manualGrade !== '1' ? false : Boolean(editingSubject.isFailed)))
@@ -10782,7 +10794,10 @@ export default function App() {
  const itemUpdatePayload = {
  assessments: updated
  };
- if (
+ if (activeSubject.isIntensive && parsedAchieved !== null) {
+ itemUpdatePayload.manualGrade = '';
+ itemUpdatePayload.isFailed = false;
+ } else if (
  activeSubject.courseKind === 'exam' &&
  parsedAchieved !== null &&
  parsedAchieved >= 59.5 &&
@@ -15740,7 +15755,7 @@ export default function App() {
  className="bge-step-enter space-y-5 sm:space-y-6"
  >
  {(() => {
-  if (st.disablePointCalc || st.isFailed) return null;
+  if (st.disablePointCalc || st.isFailed || activeSubject.isIntensive) return null;
   const allAssessmentsDone =
    (st.isExamCourse && st.hasExamScore) ||
    (st.needsAutoExam && st.hasAutoExamScore) ||
@@ -15999,6 +16014,81 @@ export default function App() {
  </div>
  )}
  </div>
+
+ {activeSubject.isIntensive && (() => {
+ const currentManual = getEffectiveManualGrade(activeSubject);
+ const handlePickIntensiveGrade = async (gradeStr) => {
+ if (isSim) {
+ setSimManualGrades((prev) => ({ ...prev, [activeSubject.id]: gradeStr }));
+ showToast(gradeStr ? `Szimulált jegy beállítva: ${gradeStr === '1' ? 'X (Nem teljesítve)' : gradeStr}` : 'Szimulált jegy törölve (pontszám alapján számol).');
+ return;
+ }
+ if (!user) return;
+ await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), {
+ manualGrade: gradeStr,
+ isFailed: gradeStr === '1'
+ });
+ showToast(
+ gradeStr === '1'
+ ? 'Megjelölve: Tárgy nem lett teljesítve (X)'
+ : gradeStr
+ ? `Végleges jegy beállítva: ${gradeStr}`
+ : 'Kézi jegy törölve — ismét a vizsgapontszám alapján értékel.'
+ );
+ };
+ const gradeButtons = [
+ { val: '1', label: 'X', activeCls: 'bg-rose-600 text-white border-rose-600 shadow-sm', idleCls: darkMode ? 'bg-rose-950/35 hover:bg-rose-900/50 text-rose-300 border-rose-500/40' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200' },
+ { val: '2', label: '2', activeCls: 'bg-orange-500 text-white border-orange-500 shadow-sm', idleCls: darkMode ? 'bg-orange-950/35 hover:bg-orange-900/50 text-orange-300 border-orange-500/40' : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200' },
+ { val: '3', label: '3', activeCls: 'bg-amber-400 text-slate-950 border-amber-400 shadow-sm', idleCls: darkMode ? 'bg-amber-950/35 hover:bg-amber-900/50 text-amber-300 border-amber-500/40' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200' },
+ { val: '4', label: '4', activeCls: 'bg-lime-500 text-slate-950 border-lime-500 shadow-sm', idleCls: darkMode ? 'bg-lime-950/35 hover:bg-lime-900/50 text-lime-300 border-lime-500/40' : 'bg-lime-50 hover:bg-lime-100 text-lime-700 border-lime-200' },
+ { val: '5', label: '5', activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-sm', idleCls: darkMode ? 'bg-emerald-950/35 hover:bg-emerald-900/50 text-emerald-300 border-emerald-500/40' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200' }
+ ];
+ return (
+ <div className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div>
+ <p className={`text-xs sm:text-sm font-extrabold ${textStrong}`}>
+ Végleges jegy kiválasztása
+ </p>
+ <p className={`text-[11px] ${textMuted}`}>
+ {currentManual
+ ? 'Jelenleg a kiválasztott jegy alapján értékel (ha pontot írsz a vizsgához, átvált pont alapúra).'
+ : 'Ha a vizsga helyett közvetlenül jegyet kaptál, koppints rá:'}
+ </p>
+ </div>
+ {currentManual && (
+ <button
+ type="button"
+ onClick={() => handlePickIntensiveGrade('')}
+ className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
+ darkMode ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+ }`}
+ >
+ <RotateCcw className="w-3 h-3" />
+ <span>Pont alapján</span>
+ </button>
+ )}
+ </div>
+ <div className="grid grid-cols-5 gap-2">
+ {gradeButtons.map((gb) => {
+ const isSel = String(currentManual) === gb.val;
+ return (
+ <button
+ key={gb.val}
+ type="button"
+ onClick={() => handlePickIntensiveGrade(isSel ? '' : gb.val)}
+ className={`py-2.5 rounded-xl text-sm font-black border-2 transition cursor-pointer ${
+ isSel ? gb.activeCls : gb.idleCls
+ }`}
+ >
+ {gb.label}
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ );
+ })()}
  </>
  ) : detailTab === 'points' ? (
  <>
@@ -22926,16 +23016,16 @@ export default function App() {
  </div>
 
  {semesterZhSummary.rows.length > 0 ? (
- <div className={`pt-2 border-t overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
- <table className="w-full text-left border-collapse text-xs tabular-nums">
+ <div className={`pt-2 px-1 sm:px-1.5 border-t overflow-x-auto ${darkMode ? 'border-slate-800' : 'border-slate-200'}`}>
+ <table className="w-full text-left border-separate border-spacing-y-0.5 text-xs tabular-nums">
  <thead>
- <tr className={`border-b text-[10px] uppercase ${darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
- <th className="py-1.5 pr-2 font-bold">Tárgy / ZH / Vizsga</th>
+ <tr className={`text-[10px] uppercase ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+ <th className="py-1.5 pl-3 pr-2 font-bold">Tárgy / ZH / Vizsga</th>
  <th className="py-1.5 px-2 font-bold text-right">Pont</th>
- <th className="py-1.5 pl-2 font-bold text-right">Arány</th>
+ <th className="py-1.5 pl-2 pr-3 font-bold text-right">Arány</th>
  </tr>
  </thead>
- <tbody className="divide-y divide-slate-800/20">
+ <tbody>
  {semesterZhSummary.rows.map((sRow) => (
  <React.Fragment key={`sem_stat_zh_${sRow.id}`}>
  <tr
@@ -22944,30 +23034,33 @@ export default function App() {
  openSubjectPage(sRow.id, 'points');
  }}
  className={`cursor-pointer transition-colors ${
- darkMode ? 'bg-slate-900/70 hover:bg-slate-800' : 'bg-slate-100/80 hover:bg-amber-50'
+ darkMode ? 'bg-slate-900/75 hover:bg-slate-800' : 'bg-slate-100/90 hover:bg-amber-50'
  }`}
  >
- <td className={`py-2 pr-2 font-extrabold ${textStrong}`}>{sRow.name}</td>
+ <td className={`py-2 pl-3 pr-2 rounded-l-xl font-extrabold ${textStrong}`}>{sRow.name}</td>
  <td className={`py-2 px-2 text-right font-bold whitespace-nowrap ${textStrong}`}>
  {sRow.subjGradedCount > 0
  ? `${formatHu(sRow.subjEarned)}${sRow.subjMax > 0 ? ` / ${formatHu(sRow.subjMax)} p` : ' p'}`
  : `—${sRow.subjMax > 0 ? ` / ${formatHu(sRow.subjMax)} p` : ''}`}
  </td>
- <td className={`py-2 pl-2 text-right font-extrabold whitespace-nowrap ${
+ <td className={`py-2 pl-2 pr-3 rounded-r-xl text-right font-extrabold whitespace-nowrap ${
  sRow.subjPct !== null ? 'text-emerald-500' : textMuted
  }`}>
  {sRow.subjPct !== null ? `${formatHu(sRow.subjPct, 1)}%` : '—'}
  </td>
  </tr>
  {sRow.items.map((zhItem) => (
- <tr key={zhItem.id}>
- <td className={`py-1.5 pl-4 pr-2 ${textMuted}`}>{zhItem.title}</td>
+ <tr
+ key={zhItem.id}
+ className={darkMode ? 'hover:bg-slate-900/40' : 'hover:bg-slate-50'}
+ >
+ <td className={`py-1.5 pl-5 pr-2 rounded-l-xl ${textMuted}`}>{zhItem.title}</td>
  <td className={`py-1.5 px-2 text-right whitespace-nowrap ${textStrong}`}>
  {zhItem.hasScore
  ? `${formatHu(zhItem.earned)}${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ' p'}`
  : `—${zhItem.maxPts && zhItem.maxPts > 0 ? ` / ${formatHu(zhItem.maxPts)} p` : ''}`}
  </td>
- <td className={`py-1.5 pl-2 text-right font-bold whitespace-nowrap ${
+ <td className={`py-1.5 pl-2 pr-3 rounded-r-xl text-right font-bold whitespace-nowrap ${
  zhItem.pct !== null ? 'text-emerald-500' : textMuted
  }`}>
  {zhItem.pct !== null ? `${formatHu(zhItem.pct, 1)}%` : '—'}
@@ -26750,11 +26843,13 @@ export default function App() {
  </>
  ) : !editingSubject.id && subjectModalMode === 'wizard' ? (
  (() => {
- const isShortWizard = Boolean(editingSubject.disablePointCalc || editingSubject.courseKind === 'exam');
+ const isElectiveWizard = editingSubject.courseType === 'elective';
+ const isShortWizard = Boolean(editingSubject.isIntensive || editingSubject.disablePointCalc || editingSubject.courseKind === 'exam');
  const totalWizardSteps = isShortWizard ? 3 : 5;
+ const step3Label = isElectiveWizard ? 'Intenzív heti?' : 'Pontszámítás';
  const stepLabels = isShortWizard
- ? ['Név & kredit', 'Besorolás', 'Pontszámítás']
- : ['Név & kredit', 'Besorolás', 'Pontszámítás', 'Gyakorlat', 'Feltételek'];
+ ? ['Név & kredit', 'Besorolás', step3Label]
+ : ['Név & kredit', 'Besorolás', step3Label, 'Gyakorlat', 'Feltételek'];
  const canGoStep1Next = Boolean(
  String(editingSubject.name || '').trim().length > 0 &&
  editingSubject.credits !== '' &&
@@ -26915,7 +27010,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory' })}
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory', isIntensive: false })}
  className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
  (editingSubject.courseType || 'mandatory') === 'mandatory'
  ? 'bg-sky-600 text-white border-sky-500 shadow-md'
@@ -26995,6 +27090,73 @@ export default function App() {
 
  {subjectWizardStep === 3 && (
  <div className="space-y-4 bge-step-enter">
+ {isElectiveWizard ? (
+ <>
+ <div>
+ <h3 className={`text-base font-extrabold ${textStrong}`}>
+ 3. Intenzív heti tárgy?
+ </h3>
+ <p className={`text-xs mt-0.5 ${textMuted}`}>
+ Ha intenzív heti tárgyról van szó, egyetlen 100 pontos „Intenzív heti vizsga” tétel és alatta közvetlen színes jegyválasztó jelenik meg az adatlapon.
+ </p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <button
+ type="button"
+ onClick={() =>
+ setEditingSubject(prev => ({
+ ...prev,
+ isIntensive: true,
+ courseKind: 'exam',
+ disablePointCalc: false
+ }))
+ }
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ editingSubject.isIntensive
+ ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Igen, intenzív heti tárgy</span>
+ {editingSubject.isIntensive && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${editingSubject.isIntensive ? 'text-emerald-100' : textMuted}`}>
+ 1 db Intenzív heti vizsga (max 100 p) + alatta színes jegyválasztó. Pontbeírásnál pont alapján, jegyválasztásnál jegy alapján értékel.
+ </p>
+ </button>
+
+ <button
+ type="button"
+ onClick={() =>
+ setEditingSubject(prev => ({
+ ...prev,
+ isIntensive: false,
+ courseKind: prev.courseKind === 'exam' ? 'regular' : (prev.courseKind || 'regular')
+ }))
+ }
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ !editingSubject.isIntensive
+ ? 'bg-sky-600 text-white border-sky-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Nem, normál tárgy</span>
+ {!editingSubject.isIntensive && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${!editingSubject.isIntensive ? 'text-sky-100' : textMuted}`}>
+ Továbblépés a megszokott tárgyfelvételi folyamatra (pontszámítás, gyakorlatok, feltételek).
+ </p>
+ </button>
+ </div>
+ </>
+ ) : (
  <div>
  <h3 className={`text-base font-extrabold ${textStrong}`}>
  3. Pontszámítás ki / be
@@ -27003,6 +27165,9 @@ export default function App() {
  Döntsd el, hogy pontok alapján (ZH-k, pluszpontok, jelenlét) vagy csak végleges jegy alapján szeretnéd követni ezt a tárgyat!
  </p>
  </div>
+ )}
+
+ {!editingSubject.isIntensive && (
 
  <div className={`p-4 rounded-2xl border-2 space-y-3.5 transition ${
  !editingSubject.disablePointCalc
@@ -27093,6 +27258,7 @@ export default function App() {
  </div>
  )}
  </div>
+ )}
  </div>
  )}
 
@@ -27605,7 +27771,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory' })}
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory', isIntensive: false })}
  className={`p-3.5 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
  (editingSubject.courseType || 'mandatory') === 'mandatory'
  ? 'bg-sky-600 text-white border-sky-500 shadow-sm'

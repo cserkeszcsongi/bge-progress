@@ -22949,6 +22949,379 @@ export default function App() {
  </div>
  </section>
 
+ {/* 2.5 FÉLÉVEK ÖSSZEHASONLÍTÁSA — KKI & ZH / VIZSGA ÁTLAG PONT DIAGRAM */}
+ {(() => {
+ const selIdx = semesters.indexOf(selectedSemester);
+ const chartSemesters = selIdx !== -1 ? semesters.slice(0, selIdx + 1) : semesters;
+
+ const pointsData = chartSemesters.map((semName) => {
+ const sum = calcSemesterSummary(semName);
+ const semSubjs = subjectsBySemesterMap.get(semName || '') || [];
+ const zhPcts = [];
+
+ semSubjs.forEach((subj) => {
+ const st = subjectStatsMap[subj.id] || calcStats(subj);
+ const assessments = toArraySafe(subj.assessments);
+ assessments.filter((a) => a && a.category === 'ZH').forEach((a) => {
+ const eff = getEffectiveScore(a);
+ const hasScore = eff !== null && eff !== undefined && eff !== '' && !isNaN(Number(eff));
+ const maxPts = a.max !== null && a.max !== undefined && a.max !== '' ? Number(a.max) : 0;
+ if (hasScore && maxPts > 0) {
+ const bonus = (a.bonusPoints !== null && a.bonusPoints !== undefined && a.bonusPoints !== '' && !isNaN(Number(a.bonusPoints)))
+ ? Number(a.bonusPoints)
+ : 0;
+ const pct = ((Number(eff) + bonus) / maxPts) * 100;
+ zhPcts.push(pct);
+ }
+ });
+ if (st.needsAutoExam && st.hasAutoExamScore) {
+ zhPcts.push(st.osszElert);
+ }
+ });
+
+ const avgZhPct = zhPcts.length > 0
+ ? +(zhPcts.reduce((acc, v) => acc + v, 0) / zhPcts.length).toFixed(1)
+ : null;
+
+ return {
+ semName,
+ shortLabel: getShortSemesterNavLabel(semName),
+ fullLabel: formatSemesterLabel(semName),
+ isSelected: semName === selectedSemester,
+ kki: Number(sum.kkiNum) || 0,
+ hasCredits: sum.felvettKredit > 0,
+ avgZhPct,
+ zhCount: zhPcts.length
+ };
+ });
+
+ if (pointsData.length === 0) return null;
+
+ const W = 600;
+ const H = 230;
+ const padL = 42;
+ const padR = 46;
+ const padT = 26;
+ const padB = 38;
+ const plotW = W - padL - padR;
+ const plotH = H - padT - padB;
+
+ const maxKkiVal = Math.max(5, ...pointsData.map((d) => Math.ceil(d.kki)));
+ const getX = (idx) => (pointsData.length === 1 ? padL + plotW / 2 : padL + (idx / (pointsData.length - 1)) * plotW);
+ const getYKki = (val) => padT + plotH - (Math.min(maxKkiVal, Math.max(0, val)) / maxKkiVal) * plotH;
+ const getYZh = (pct) => padT + plotH - (Math.min(100, Math.max(0, pct)) / 100) * plotH;
+
+ const kkiPath = pointsData
+ .map((d, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx).toFixed(1)} ${getYKki(d.kki).toFixed(1)}`)
+ .join(' ');
+
+ const zhValidPoints = pointsData
+ .map((d, idx) => ({ ...d, idx }))
+ .filter((d) => d.avgZhPct !== null);
+
+ const zhPath = zhValidPoints
+ .map((d, i) => `${i === 0 ? 'M' : 'L'} ${getX(d.idx).toFixed(1)} ${getYZh(d.avgZhPct).toFixed(1)}`)
+ .join(' ');
+
+ const currentPoint = pointsData[pointsData.length - 1];
+ const prevPoint = pointsData.length >= 2 ? pointsData[pointsData.length - 2] : null;
+ const kkiDiffPrev = prevPoint ? +(currentPoint.kki - prevPoint.kki).toFixed(2) : null;
+ const kkiDiffPrevPct = prevPoint && prevPoint.kki > 0
+ ? +(((currentPoint.kki - prevPoint.kki) / prevPoint.kki) * 100).toFixed(1)
+ : null;
+
+ const prevKkiPoints = pointsData.slice(0, -1);
+ const bestPrevKkiPoint = prevKkiPoints.length > 0
+ ? prevKkiPoints.reduce((best, cur) => (cur.kki > best.kki ? cur : best), prevKkiPoints[0])
+ : null;
+
+ const prevZhPoint = zhValidPoints.length >= 2 && zhValidPoints[zhValidPoints.length - 1].semName === currentPoint.semName
+ ? zhValidPoints[zhValidPoints.length - 2]
+ : null;
+ const zhDiffPrev = (currentPoint.avgZhPct !== null && prevZhPoint)
+ ? +(currentPoint.avgZhPct - prevZhPoint.avgZhPct).toFixed(1)
+ : null;
+
+ const firstPoint = pointsData.length >= 3 ? pointsData[0] : null;
+ const kkiDiffFirst = firstPoint ? +(currentPoint.kki - firstPoint.kki).toFixed(2) : null;
+
+ return (
+ <section className={`p-4 rounded-2xl border space-y-3.5 ${bgSubCard}`}>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <div>
+ <p className={`text-xs sm:text-sm font-extrabold uppercase tracking-wide ${textStrong}`}>
+ Félévek összehasonlítása (KKI & ZH / Vizsga átlag)
+ </p>
+ <p className={`text-[11px] mt-0.5 ${textMuted}`}>
+ A jelenlegi és az előző félévek korrigált kreditindexe (KKI) és átlagos ZH / vizsga eredményei
+ </p>
+ </div>
+ <div className="flex items-center gap-3 text-[11px] font-bold">
+ <span className="inline-flex items-center gap-1.5 text-amber-500">
+ <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+ KKI (0–{maxKkiVal})
+ </span>
+ <span className="inline-flex items-center gap-1.5 text-sky-500">
+ <span className="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block" />
+ ZH / Vizsga átlag (%)
+ </span>
+ </div>
+ </div>
+
+ <div className={`rounded-xl border p-2 sm:p-3 overflow-x-auto ${darkMode ? 'bg-slate-900/60 border-slate-700/70' : 'bg-white/80 border-slate-200'}`}>
+ <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[320px] h-auto select-none" role="img" aria-label="Félévek KKI és ZH / vizsga átlag pont diagram">
+ {/* Horizontal grid lines & dual axis labels */}
+ {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+ const y = padT + plotH - frac * plotH;
+ const kkiTick = formatHu(frac * maxKkiVal, 1);
+ const pctTick = `${Math.round(frac * 100)}%`;
+ return (
+ <g key={frac}>
+ <line
+ x1={padL}
+ y1={y}
+ x2={W - padR}
+ y2={y}
+ stroke={darkMode ? 'rgba(148,163,184,0.16)' : 'rgba(100,116,139,0.18)'}
+ strokeDasharray={frac === 0 ? undefined : '4 4'}
+ strokeWidth="1"
+ />
+ <text
+ x={padL - 8}
+ y={y + 3.5}
+ textAnchor="end"
+ fontSize="10"
+ fontWeight="700"
+ fill="#f59e0b"
+ >
+ {kkiTick}
+ </text>
+ <text
+ x={W - padR + 8}
+ y={y + 3.5}
+ textAnchor="start"
+ fontSize="10"
+ fontWeight="700"
+ fill="#0ea5e9"
+ >
+ {pctTick}
+ </text>
+ </g>
+ );
+ })}
+
+ {/* KKI connecting line */}
+ {pointsData.length >= 2 && (
+ <path
+ d={kkiPath}
+ fill="none"
+ stroke="#f59e0b"
+ strokeWidth="2.5"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ opacity="0.85"
+ />
+ )}
+
+ {/* ZH / Exam avg connecting line */}
+ {zhValidPoints.length >= 2 && (
+ <path
+ d={zhPath}
+ fill="none"
+ stroke="#0ea5e9"
+ strokeWidth="2.5"
+ strokeDasharray="5 4"
+ strokeLinecap="round"
+ strokeLinejoin="round"
+ opacity="0.85"
+ />
+ )}
+
+ {/* Data points & labels */}
+ {pointsData.map((d, idx) => {
+ const cx = getX(idx);
+ const cyKki = getYKki(d.kki);
+ const cyZh = d.avgZhPct !== null ? getYZh(d.avgZhPct) : null;
+ const tooClose = cyZh !== null && Math.abs(cyKki - cyZh) < 18;
+ const kkiLabelY = tooClose && cyKki >= cyZh ? cyKki + 16 : cyKki - 10;
+ const zhLabelY = cyZh !== null ? (tooClose && cyZh > cyKki ? cyZh + 16 : cyZh - 10) : 0;
+
+ return (
+ <g key={d.semName}>
+ {/* Vertical highlight for selected semester */}
+ {d.isSelected && (
+ <line
+ x1={cx}
+ y1={padT}
+ x2={cx}
+ y2={padT + plotH}
+ stroke={darkMode ? 'rgba(251,191,36,0.22)' : 'rgba(245,158,11,0.25)'}
+ strokeWidth="1.5"
+ strokeDasharray="3 3"
+ />
+ )}
+
+ {/* KKI dot */}
+ <circle
+ cx={cx}
+ cy={cyKki}
+ r={d.isSelected ? 6.5 : 5}
+ fill="#f59e0b"
+ stroke={darkMode ? '#0f172a' : '#ffffff'}
+ strokeWidth="2"
+ />
+ <text
+ x={cx}
+ y={Math.max(12, Math.min(padT + plotH - 4, kkiLabelY))}
+ textAnchor="middle"
+ fontSize="10.5"
+ fontWeight="800"
+ fill="#f59e0b"
+ >
+ {formatHu(d.kki, 2)}
+ </text>
+
+ {/* ZH / Exam avg dot */}
+ {cyZh !== null && (
+ <>
+ <circle
+ cx={cx}
+ cy={cyZh}
+ r={d.isSelected ? 6.5 : 5}
+ fill="#0ea5e9"
+ stroke={darkMode ? '#0f172a' : '#ffffff'}
+ strokeWidth="2"
+ />
+ <text
+ x={cx}
+ y={Math.max(12, Math.min(padT + plotH - 4, zhLabelY))}
+ textAnchor="middle"
+ fontSize="10.5"
+ fontWeight="800"
+ fill="#0ea5e9"
+ >
+ {formatHu(d.avgZhPct, 1)}%
+ </text>
+ </>
+ )}
+
+ {/* X-axis semester label */}
+ <text
+ x={cx}
+ y={H - 12}
+ textAnchor="middle"
+ fontSize="10.5"
+ fontWeight={d.isSelected ? '800' : '600'}
+ fill={d.isSelected ? (darkMode ? '#fbbf24' : '#b45309') : (darkMode ? '#94a3b8' : '#64748b')}
+ >
+ {d.shortLabel}
+ </text>
+ </g>
+ );
+ })}
+ </svg>
+ </div>
+
+ {/* Összehasonlító elemzés / szöveges kiemelések */}
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+ {/* KKI összehasonlítás */}
+ <div className={`p-3 rounded-xl border space-y-1.5 ${darkMode ? 'bg-slate-800/70 border-slate-700' : 'bg-white border-slate-200'}`}>
+ <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-500">
+ KKI összehasonlítás
+ </p>
+ {prevPoint ? (
+ <p className={`leading-relaxed ${textStrong}`}>
+ {kkiDiffPrev > 0 ? (
+ <>
+ <span className="font-extrabold text-emerald-500">+{formatHu(kkiDiffPrev, 2)}</span>
+ {kkiDiffPrevPct !== null && <span className="text-emerald-500 font-bold"> (+{formatHu(kkiDiffPrevPct, 1)}%)</span>}
+ {' '}jobb az előző ({prevPoint.shortLabel}) félévnél ({formatHu(prevPoint.kki, 2)} → {formatHu(currentPoint.kki, 2)}).
+ </>
+ ) : kkiDiffPrev < 0 ? (
+ <>
+ <span className="font-extrabold text-rose-500">{formatHu(kkiDiffPrev, 2)}</span>
+ {kkiDiffPrevPct !== null && <span className="text-rose-500 font-bold"> ({formatHu(kkiDiffPrevPct, 1)}%)</span>}
+ {' '}alacsonyabb az előző ({prevPoint.shortLabel}) félévnél ({formatHu(prevPoint.kki, 2)} → {formatHu(currentPoint.kki, 2)}).
+ </>
+ ) : (
+ <>Pontosan megegyezik az előző ({prevPoint.shortLabel}) félév KKI-jével ({formatHu(currentPoint.kki, 2)}).</>
+ )}
+ </p>
+ ) : (
+ <p className={`leading-relaxed ${textMuted}`}>
+ Jelenlegi KKI: <strong className={textStrong}>{formatHu(currentPoint.kki, 2)}</strong>. Több félév felvétele után itt látod majd a félévek közötti különbséget.
+ </p>
+ )}
+
+ {bestPrevKkiPoint && (
+ <p className={`text-[11px] leading-relaxed ${textMuted}`}>
+ {currentPoint.kki > bestPrevKkiPoint.kki ? (
+ <>
+ Eddigi legjobb féléved! <strong className="text-emerald-500">+{formatHu(+(currentPoint.kki - bestPrevKkiPoint.kki).toFixed(2), 2)}</strong>-dal jobb a korábbi rekordnál ({bestPrevKkiPoint.shortLabel}: {formatHu(bestPrevKkiPoint.kki, 2)}).
+ </>
+ ) : currentPoint.kki < bestPrevKkiPoint.kki ? (
+ <>
+ A legjobb eddigi féléved ({bestPrevKkiPoint.shortLabel}: <strong className={textStrong}>{formatHu(bestPrevKkiPoint.kki, 2)}</strong>) <strong className="text-amber-500">{formatHu(+(bestPrevKkiPoint.kki - currentPoint.kki).toFixed(2), 2)}</strong>-dal magasabb a jelenleginél.
+ </>
+ ) : (
+ <>Beállítottad a korábbi KKI rekordodat ({bestPrevKkiPoint.shortLabel}: {formatHu(bestPrevKkiPoint.kki, 2)})!</>
+ )}
+ </p>
+ )}
+
+ {firstPoint && kkiDiffFirst !== null && (
+ <p className={`text-[11px] leading-relaxed ${textMuted}`}>
+ Az 1. félévhez képest ({formatHu(firstPoint.kki, 2)}):{' '}
+ <strong className={kkiDiffFirst > 0 ? 'text-emerald-500' : kkiDiffFirst < 0 ? 'text-rose-500' : textStrong}>
+ {kkiDiffFirst > 0 ? `+${formatHu(kkiDiffFirst, 2)}` : formatHu(kkiDiffFirst, 2)}
+ </strong>
+ </p>
+ )}
+ </div>
+
+ {/* ZH / Vizsga átlag összehasonlítás */}
+ <div className={`p-3 rounded-xl border space-y-1.5 ${darkMode ? 'bg-slate-800/70 border-slate-700' : 'bg-white border-slate-200'}`}>
+ <p className="text-[11px] font-extrabold uppercase tracking-wider text-sky-500">
+ ZH / Vizsga átlag összehasonlítás
+ </p>
+ {currentPoint.avgZhPct !== null ? (
+ <>
+ {prevZhPoint && zhDiffPrev !== null ? (
+ <p className={`leading-relaxed ${textStrong}`}>
+ {zhDiffPrev > 0 ? (
+ <>
+ <span className="font-extrabold text-emerald-500">+{formatHu(zhDiffPrev, 1)} százalékponttal</span> jobb, mint a(z) {prevZhPoint.shortLabel} átlaga ({formatHu(prevZhPoint.avgZhPct, 1)}% → {formatHu(currentPoint.avgZhPct, 1)}%).
+ </>
+ ) : zhDiffPrev < 0 ? (
+ <>
+ <span className="font-extrabold text-rose-500">{formatHu(zhDiffPrev, 1)} százalékponttal</span> gyengébb, mint a(z) {prevZhPoint.shortLabel} átlaga ({formatHu(prevZhPoint.avgZhPct, 1)}% → {formatHu(currentPoint.avgZhPct, 1)}%).
+ </>
+ ) : (
+ <>Megegyezik a(z) {prevZhPoint.shortLabel} ZH / vizsga átlagával ({formatHu(currentPoint.avgZhPct, 1)}%).</>
+ )}
+ </p>
+ ) : (
+ <p className={`leading-relaxed ${textStrong}`}>
+ Jelenlegi átlag: <span className="font-extrabold text-sky-500">{formatHu(currentPoint.avgZhPct, 1)}%</span> ({currentPoint.zhCount} értékelt ZH / vizsga alapján).
+ </p>
+ )}
+ {!prevZhPoint && (
+ <p className={`text-[11px] leading-relaxed ${textMuted}`}>
+ A korábbi félévekben nincs rögzített ZH / vizsga pontszám az összehasonlításhoz.
+ </p>
+ )}
+ </>
+ ) : (
+ <p className={`leading-relaxed ${textMuted}`}>
+ Ebben a félévben még nincs rögzített, max ponttal rendelkező ZH vagy vizsga eredmény.
+ </p>
+ )}
+ </div>
+ </div>
+ </section>
+ );
+ })()}
+
  {/* 3. MEGAJÁNLOTT / VÉGLEGES JEGYEK ELOSZLÁSA */}
  <section className={`p-4 rounded-2xl border space-y-3 ${bgSubCard}`}>
  <div className="flex items-center justify-between gap-2">

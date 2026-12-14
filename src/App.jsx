@@ -16127,9 +16127,11 @@ export default function App() {
  </>
  ) : detailTab === 'points' ? (
  <>
- <div className={`grid ${st.isIntensiveCourse ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5 sm:gap-3 text-center`}>
+ <div className={`grid ${st.isIntensiveCourse ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5 sm:gap-3 text-center`}>
+ {!st.isIntensiveCourse && (
+ <>
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
- <p className={`text-[11px] sm:text-xs ${textMuted}`}>{st.isIntensiveCourse ? 'Gyakorlati vizsga' : 'ZH összpont'}</p>
+ <p className={`text-[11px] sm:text-xs ${textMuted}`}>ZH összpont</p>
  <p className={`text-base sm:text-lg font-bold ${textStrong}`}>
  {formatHu(st.zhElert)}{st.zhMax > 0 && <span className={`text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
  </p>
@@ -16137,9 +16139,6 @@ export default function App() {
  <p className="text-[11px] font-semibold text-amber-500 mt-0.5">{formatHu(zhSummaryPct)}%</p>
  )}
  </div>
-
- {!st.isIntensiveCourse && (
- <>
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <p className={`text-[11px] sm:text-xs ${textMuted}`}>Pluszpont (max {BONUS_POINTS_CAP})</p>
  <p className="text-base sm:text-lg font-bold text-emerald-500">

@@ -952,11 +952,23 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.26',
+    date: '2026. 12. 15.',
+    time: '23:12',
+    changes: [
+      'Visszaszámlálók 2 oszlopos soronkénti elrendezése (md:grid-cols-2), hogy minden felirat kényelmesen kiférjen',
+      'A „Ma esedékes” és „Eredményre vár” kártyák egy sorban (lg:grid-cols-2) jelennek meg',
+      'Verziókövető összesítő számláló: megszámolja az összes létező verziót, és ebből bontja ki a havi, heti és napi frissítések számát (és arányát)'
+    ]
+  },
+  {
     version: 'v3.19.25',
     date: '2026. 12. 15.',
-    time: '22:52',
+    time: '23:10',
     changes: [
-      '3 számláló a verziókövető ablak tetején (ebben a hónapban, ezen a héten, ma) és a dátumfeldolgozás tisztítása a build hibák elkerülésére'
+      'Visszaszámlálók 2 oszlopos soronkénti elrendezése (md:grid-cols-2), hogy minden felirat kényelmesen kiférjen',
+      'A „Ma esedékes” és „Eredményre vár” kártyák egy sorban (lg:grid-cols-2) jelennek meg',
+      'Verziókövető összesítő számláló: megszámolja az összes létező verziót, és ebből bontja ki a havi, heti és napi frissítések számát (és arányát)'
     ]
   },
   {
@@ -4939,7 +4951,7 @@ const CountdownBanner = memo(function CountdownBanner({
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
 
  return (
-  <section className={`${extraMarginClass} grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 items-stretch`}>
+  <section className={`${extraMarginClass} grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 items-stretch`}>
    {visibleCountdowns.map((cfg) => {
     const cId = cfg.id;
     const isDurationMode = cfg.mode === 'duration';
@@ -21524,7 +21536,7 @@ export default function App() {
  {semesterSubjects.length > 0 && (() => {
  const hasAnyTodayOrAwaiting = strictlyTodayDueItems.length > 0 || awaitingGradingItems.length > 0;
  return (
- <div className={`mb-4 sm:mb-5 ${hasAnyTodayOrAwaiting ? 'grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start' : 'space-y-3'}`}>
+ <div className="mb-4 sm:mb-5 grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
  {/* MA ESEDÉKES TEENDŐK ABLAK */}
  <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
@@ -26290,11 +26302,13 @@ export default function App() {
   weekEnd.setDate(weekStart.getDate() + 6);
   weekEnd.setHours(23, 59, 59, 999);
 
+  const existingReleases = Array.isArray(allReleases) ? allReleases : [];
+  const totalReleasesCount = existingReleases.length;
   let monthCount = 0;
   let weekCount = 0;
   let todayCount = 0;
 
-  (allReleases || []).forEach((rel) => {
+  existingReleases.forEach((rel) => {
    const parts = String(rel?.date || '').trim().split(/[^0-9]+/).filter(Boolean);
    if (parts.length < 3) return;
    const y = parseInt(parts[0], 10);
@@ -26314,48 +26328,75 @@ export default function App() {
    }
   });
 
+  const monthSharePct = totalReleasesCount > 0 ? Math.round((monthCount / totalReleasesCount) * 100) : 0;
+  const weekSharePct = totalReleasesCount > 0 ? Math.round((weekCount / totalReleasesCount) * 100) : 0;
+  const todaySharePct = totalReleasesCount > 0 ? Math.round((todayCount / totalReleasesCount) * 100) : 0;
+
   return (
-   <div className="grid grid-cols-3 gap-2 sm:gap-3">
-    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
-     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+   <div className="space-y-2.5 sm:space-y-3">
+    <div className={`rounded-2xl border p-3 sm:p-4 flex items-center justify-between gap-3 ${
+     darkMode ? 'bg-slate-900/80 border-amber-400/30' : 'bg-amber-50/75 border-amber-300/80'
     }`}>
-     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
-      Ebben a hónapban
-     </p>
-     <p className={`text-xl sm:text-2xl font-black mt-1 tabular-nums ${textStrong}`}>
-      {monthCount}
-     </p>
-     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
-      app frissítés
-     </p>
+     <div>
+      <p className={`text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+       Összes létező verzió
+      </p>
+      <p className={`text-xs mt-0.5 ${textMuted}`}>
+       Havi: <strong>{monthCount}</strong> ({monthSharePct}%) • Heti: <strong>{weekCount}</strong> ({weekSharePct}%) • Napi: <strong>{todayCount}</strong> ({todaySharePct}%)
+      </p>
+     </div>
+     <div className="text-right shrink-0">
+      <span className={`text-2xl sm:text-3xl font-black tabular-nums ${textStrong}`}>
+       {totalReleasesCount}
+      </span>
+      <span className={`block text-[10px] font-semibold ${textMuted}`}>
+       verzió összesen
+      </span>
+     </div>
     </div>
 
-    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
-     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
-    }`}>
-     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
-      Ezen a héten
-     </p>
-     <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-amber-500">
-      {weekCount}
-     </p>
-     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
-      app frissítés
-     </p>
-    </div>
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+     <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+      darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+     }`}>
+      <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+       Ebben a hónapban
+      </p>
+      <p className={`text-xl sm:text-2xl font-black mt-1 tabular-nums ${textStrong}`}>
+       {monthCount}
+      </p>
+      <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+       az összesből ({monthSharePct}%)
+      </p>
+     </div>
 
-    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
-     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
-    }`}>
-     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
-      Ma
-     </p>
-     <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-emerald-500">
-      {todayCount}
-     </p>
-     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
-      app frissítés
-     </p>
+     <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+      darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+     }`}>
+      <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+       Ezen a héten
+      </p>
+      <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-amber-500">
+       {weekCount}
+      </p>
+      <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+       az összesből ({weekSharePct}%)
+      </p>
+     </div>
+
+     <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+      darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+     }`}>
+      <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+       Ma
+      </p>
+      <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-emerald-500">
+       {todayCount}
+      </p>
+      <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+       az összesből ({todaySharePct}%)
+      </p>
+     </div>
     </div>
    </div>
   );

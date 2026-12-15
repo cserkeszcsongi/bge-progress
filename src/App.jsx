@@ -7858,6 +7858,27 @@ export default function App() {
  }
  };
 
+ // Clean up one-shot reload query param if present after fresh load
+ try {
+ const curUrl = new URL(window.location.href);
+ if (curUrl.searchParams.has('_bge_reload')) {
+ curUrl.searchParams.delete('_bge_reload');
+ window.history.replaceState(window.history.state, '', curUrl.toString());
+ }
+ } catch {
+ // ignore
+ }
+
+ let controllerSwChanged = false;
+ const handleSwControllerChange = () => {
+ if (controllerSwChanged) return;
+ controllerSwChanged = true;
+ setIsNewVersionAvailable(true);
+ };
+ if ('serviceWorker' in navigator && navigator.serviceWorker) {
+ navigator.serviceWorker.addEventListener('controllerchange', handleSwControllerChange);
+ }
+
  window.addEventListener('pointerdown', checkForNewVersionOnActivity, { passive: true });
  window.addEventListener('touchstart', checkForNewVersionOnActivity, { passive: true });
  window.addEventListener('keydown', checkForNewVersionOnActivity, { passive: true });
@@ -7866,6 +7887,9 @@ export default function App() {
  document.addEventListener('visibilitychange', handleVisibilityChange);
 
  return () => {
+ if ('serviceWorker' in navigator && navigator.serviceWorker) {
+ navigator.serviceWorker.removeEventListener('controllerchange', handleSwControllerChange);
+ }
  window.removeEventListener('pointerdown', checkForNewVersionOnActivity);
  window.removeEventListener('touchstart', checkForNewVersionOnActivity);
  window.removeEventListener('keydown', checkForNewVersionOnActivity);
@@ -14941,14 +14965,30 @@ export default function App() {
  try {
  localStorage.removeItem(TEMPLATES_CACHE_KEY);
  localStorage.removeItem(RELEASES_CACHE_KEY);
+ if ('caches' in window) {
+ const cacheKeys = await caches.keys();
+ await Promise.all(cacheKeys.map(k => caches.delete(k).catch(() => false)));
+ }
  if ('serviceWorker' in navigator) {
  const regs = await navigator.serviceWorker.getRegistrations();
- await Promise.all(regs.map(r => r.update().catch(() => {})));
+ await Promise.all(regs.map(r => {
+ if (r.waiting) {
+ try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch {}
+ }
+ return r.update().catch(() => {});
+ }));
  }
  } catch {
  // ignore
  }
+ setIsNewVersionAvailable(false);
+ try {
+ const u = new URL(window.location.href);
+ u.searchParams.set('_bge_reload', String(Date.now()));
+ window.location.replace(u.toString());
+ } catch {
  window.location.reload();
+ }
  };
 
  const isDataReady = !authLoading && maintenanceLoaded && (

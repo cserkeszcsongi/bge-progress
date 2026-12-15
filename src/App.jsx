@@ -952,6 +952,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.27',
+    date: '2026. 12. 15.',
+    time: '23:25',
+    changes: [
+      'Faliújság nem mentett módosítások figyelmeztetés: elkattintáskor, kilépéskor és Esc/vissza gombnál felugró ablak figyelmeztet, opcióval a piszkozatként való mentésre',
+      'Faliújság piszkozat funkció: a még nem publikált közlemények elmenthetők piszkozatként, később folytathatók vagy törölhetők'
+    ]
+  },
+  {
     version: 'v3.19.26',
     date: '2026. 12. 15.',
     time: '23:12',
@@ -6379,6 +6388,115 @@ export default function App() {
  const [newNoticeBody, setNewNoticeBody] = useState('');
  const [newNoticeAudience, setNewNoticeAudience] = useState('all');
  const [isSavingNotice, setIsSavingNotice] = useState(false);
+ const [noticeDraftData, setNoticeDraftData] = useState(() => {
+  try {
+   const raw = localStorage.getItem('bge_noticeboard_draft_v1');
+   if (!raw) return null;
+   const parsed = JSON.parse(raw);
+   if (parsed && (String(parsed.title || '').trim() || String(parsed.message || '').trim())) {
+    return {
+     title: String(parsed.title || ''),
+     message: String(parsed.message || ''),
+     audience: parsed.audience === 'gazdinfo' ? 'gazdinfo' : 'all',
+     savedAt: parsed.savedAt || ''
+    };
+   }
+  } catch {
+   // ignore
+  }
+  return null;
+ });
+ const [isNoticeUnsavedWarningOpen, setIsNoticeUnsavedWarningOpen] = useState(false);
+ const [pendingNoticeCloseAction, setPendingNoticeCloseAction] = useState(null);
+ const noticeEditorInitialRef = useRef({ title: '', message: '', audience: 'all' });
+
+ const hasUnsavedNoticeChanges = useMemo(() => {
+  if (!isNoticeboardOpen || !isAddingNotice) return false;
+  const init = noticeEditorInitialRef.current || { title: '', message: '', audience: 'all' };
+  return (
+   (newNoticeTitle || '') !== (init.title || '') ||
+   (newNoticeBody || '') !== (init.message || '') ||
+   (newNoticeAudience || 'all') !== (init.audience || 'all')
+  );
+ }, [isNoticeboardOpen, isAddingNotice, newNoticeTitle, newNoticeBody, newNoticeAudience]);
+
+ const saveNoticeDraftInternal = useCallback((titleVal, bodyVal, audienceVal) => {
+  const t = String(titleVal ?? newNoticeTitle);
+  const m = String(bodyVal ?? newNoticeBody);
+  const aud = (audienceVal ?? newNoticeAudience) === 'gazdinfo' ? 'gazdinfo' : 'all';
+  if (!t.trim() && !m.trim()) {
+   setNoticeDraftData(null);
+   try {
+    localStorage.removeItem('bge_noticeboard_draft_v1');
+   } catch {
+    // ignore
+   }
+   if (user) {
+    setDoc(doc(db, 'users', user.uid, 'settings', 'preferences'), { noticeDraft: null }, { merge: true }).catch(() => {});
+   }
+   return false;
+  }
+  const savedAtStr = getCurrentTimeHHMM();
+  const payload = { title: t, message: m, audience: aud, savedAt: savedAtStr };
+  setNoticeDraftData(payload);
+  noticeEditorInitialRef.current = { title: t, message: m, audience: aud };
+  try {
+   localStorage.setItem('bge_noticeboard_draft_v1', JSON.stringify(payload));
+  } catch {
+   // ignore
+  }
+  if (user) {
+   setDoc(doc(db, 'users', user.uid, 'settings', 'preferences'), { noticeDraft: payload }, { merge: true }).catch(() => {});
+  }
+  return true;
+ }, [newNoticeTitle, newNoticeBody, newNoticeAudience, user]);
+
+ const clearNoticeDraftStorage = useCallback(() => {
+  setNoticeDraftData(null);
+  try {
+   localStorage.removeItem('bge_noticeboard_draft_v1');
+  } catch {
+   // ignore
+  }
+  if (user) {
+   setDoc(doc(db, 'users', user.uid, 'settings', 'preferences'), { noticeDraft: null }, { merge: true }).catch(() => {});
+  }
+ }, [user]);
+
+ const executeNoticeCloseAction = useCallback((action) => {
+  setIsNoticeUnsavedWarningOpen(false);
+  setPendingNoticeCloseAction(null);
+  if (action === 'close_board') {
+   setIsNoticeboardOpen(false);
+   setIsAddingNotice(false);
+  } else if (action === 'cancel_editor') {
+   setIsAddingNotice(false);
+   setNewNoticeTitle('');
+   setNewNoticeBody('');
+   setNewNoticeAudience('all');
+  } else if (action === 'load_draft') {
+   if (noticeDraftData) {
+    setNewNoticeTitle(noticeDraftData.title || '');
+    setNewNoticeBody(noticeDraftData.message || '');
+    setNewNoticeAudience(noticeDraftData.audience === 'gazdinfo' ? 'gazdinfo' : 'all');
+    noticeEditorInitialRef.current = {
+     title: noticeDraftData.title || '',
+     message: noticeDraftData.message || '',
+     audience: noticeDraftData.audience === 'gazdinfo' ? 'gazdinfo' : 'all'
+    };
+    setIsAddingNotice(true);
+   }
+  }
+ }, [noticeDraftData]);
+
+ const requestNoticeCloseOrAction = useCallback((action) => {
+  if (hasUnsavedNoticeChanges) {
+   setPendingNoticeCloseAction(action);
+   setIsNoticeUnsavedWarningOpen(true);
+   return;
+  }
+  executeNoticeCloseAction(action);
+ }, [hasUnsavedNoticeChanges, executeNoticeCloseAction]);
  const [isAddingRelease, setIsAddingRelease] = useState(false);
  const [newReleaseVersion, setNewReleaseVersion] = useState('');
  const [newReleaseDate, setNewReleaseDate] = useState(() => getTodayFormattedHu());
@@ -7497,6 +7615,8 @@ export default function App() {
  setNewNoticeTitle('');
  setNewNoticeBody('');
  setNewNoticeAudience('all');
+ noticeEditorInitialRef.current = { title: '', message: '', audience: 'all' };
+ clearNoticeDraftStorage();
  setIsAddingNotice(false);
  showToast(
  audience === 'gazdinfo'
@@ -7918,6 +8038,23 @@ export default function App() {
  if (typeof data.subjectSortMode === 'string') {
  setSortMode(data.subjectSortMode);
  localStorage.setItem('bge_subject_sort_mode', data.subjectSortMode);
+ }
+ if (data.noticeDraft && typeof data.noticeDraft === 'object') {
+  const nd = data.noticeDraft;
+  if (String(nd.title || '').trim() || String(nd.message || '').trim()) {
+   const hydrated = {
+    title: String(nd.title || ''),
+    message: String(nd.message || ''),
+    audience: nd.audience === 'gazdinfo' ? 'gazdinfo' : 'all',
+    savedAt: String(nd.savedAt || '')
+   };
+   setNoticeDraftData(hydrated);
+   try {
+    localStorage.setItem('bge_noticeboard_draft_v1', JSON.stringify(hydrated));
+   } catch {
+    // ignore
+   }
+  }
  }
  if (typeof data.reduceAnimations === 'boolean') {
  setReduceAnimations(data.reduceAnimations);
@@ -11699,7 +11836,8 @@ export default function App() {
  }
  if (isMajorSelectModalOpen && !isSavingMajor) { setIsMajorSelectModalOpen(false); return; }
  if (activeNoticePopup) { handleMarkNoticeAsRead(activeNoticePopup.id); return; }
- if (isNoticeboardOpen) { setIsNoticeboardOpen(false); setIsAddingNotice(false); return; }
+ if (isNoticeUnsavedWarningOpen) { setIsNoticeUnsavedWarningOpen(false); setPendingNoticeCloseAction(null); return; }
+ if (isNoticeboardOpen) { requestNoticeCloseOrAction('close_board'); return; }
  if (isGdprModalOpen) { setIsGdprModalOpen(false); return; }
  if (excelImportTargetSemCode && !isParsingExcel) {
  setExcelImportTargetSemCode(null);
@@ -11796,9 +11934,9 @@ export default function App() {
  handleMarkNoticeAsRead(activeNoticePopup.id);
  return;
  }
- if (isNoticeboardOpen && !isAddingNotice) {
+ if (isNoticeboardOpen) {
  e.preventDefault();
- setIsNoticeboardOpen(false);
+ requestNoticeCloseOrAction('close_board');
  return;
  }
  if (isChangelogOpen && !isAddingRelease) {
@@ -11987,7 +12125,8 @@ export default function App() {
    }
    if (isMajorSelectModalOpen && !isSavingMajor) { setIsMajorSelectModalOpen(false); return; }
    if (activeNoticePopup) { handleMarkNoticeAsRead(activeNoticePopup.id); return; }
-   if (isNoticeboardOpen) { setIsNoticeboardOpen(false); setIsAddingNotice(false); return; }
+   if (isNoticeUnsavedWarningOpen) { setIsNoticeUnsavedWarningOpen(false); setPendingNoticeCloseAction(null); return; }
+ if (isNoticeboardOpen) { requestNoticeCloseOrAction('close_board'); return; }
    if (isGdprModalOpen) { setIsGdprModalOpen(false); return; }
    if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
    if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
@@ -29967,10 +30106,9 @@ export default function App() {
  {isNoticeboardOpen && (
  <div
  data-top-modal={!activeNoticePopup ? 'true' : undefined}
- onClick={() => {
- setIsNoticeboardOpen(false);
- setIsAddingNotice(false);
- }}
+  onClick={() => {
+  requestNoticeCloseOrAction('close_board');
+  }}
  className={`fixed inset-0 ${modalBackdrop} z-[65] flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -29995,11 +30133,20 @@ export default function App() {
  <button
  type="button"
  onClick={() => {
- setNewNoticeTitle('');
- setNewNoticeBody('');
- setNewNoticeAudience('all');
- setIsAddingNotice(prev => !prev);
- }}
+  onClick={() => {
+  if (isAddingNotice) {
+   requestNoticeCloseOrAction('cancel_editor');
+  } else {
+   const initTitle = noticeDraftData?.title || '';
+   const initBody = noticeDraftData?.message || '';
+   const initAud = noticeDraftData?.audience === 'gazdinfo' ? 'gazdinfo' : 'all';
+   setNewNoticeTitle(initTitle);
+   setNewNoticeBody(initBody);
+   setNewNoticeAudience(initAud);
+   noticeEditorInitialRef.current = { title: initTitle, message: initBody, audience: initAud };
+   setIsAddingNotice(true);
+  }
+  }}
  title="Új közérdekű információ közzététele"
  className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center gap-1 transition cursor-pointer"
  >
@@ -30010,10 +30157,9 @@ export default function App() {
  <button
   data-no-glass="true"
  type="button"
- onClick={() => {
- setIsNoticeboardOpen(false);
- setIsAddingNotice(false);
- }}
+  onClick={() => {
+  requestNoticeCloseOrAction('close_board');
+  }}
  className={`p-1.5 cursor-pointer ${modalCloseBtn}`}
  >
  <X className="w-5 h-5" />
@@ -30036,7 +30182,7 @@ export default function App() {
  <button
   data-no-glass="true"
  type="button"
- onClick={() => setIsAddingNotice(false)}
+  onClick={() => requestNoticeCloseOrAction('cancel_editor')}
  className={`bg-transparent p-1 rounded-lg cursor-pointer ${textMuted}`}
  >
  <X className="w-4 h-4" />
@@ -30110,31 +30256,119 @@ export default function App() {
  />
  </div>
 
- <div className="flex justify-end gap-2 pt-1">
- <button
- data-no-glass="true"
- type="button"
- onClick={() => setIsAddingNotice(false)}
- className={`px-3.5 py-2 text-xs font-semibold rounded-xl cursor-pointer ${textMuted}`}
- >
- Mégse
- </button>
- <button
- type="submit"
- disabled={isSavingNotice || !newNoticeBody.trim()}
- className="px-4 py-2 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
- >
- <Check className="w-4 h-4" />
- <span>
- {isSavingNotice
- ? 'Közzététel...'
- : newNoticeAudience === 'gazdinfo'
- ? 'Közzététel gazdinfósoknak'
- : 'Közzététel mindenkinek'}
- </span>
- </button>
- </div>
- </form>
+  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+  <div className="flex items-center gap-2">
+  <button
+  type="button"
+  disabled={!newNoticeTitle.trim() && !newNoticeBody.trim()}
+  onClick={() => {
+   const saved = saveNoticeDraftInternal(newNoticeTitle, newNoticeBody, newNoticeAudience);
+   if (saved) showToast('Piszkozat elmentve!');
+  }}
+  className={`px-3.5 py-2 text-xs font-extrabold rounded-xl border disabled:opacity-45 flex items-center gap-1.5 transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-amber-400/40'
+    : 'bg-white hover:bg-amber-100/70 text-amber-800 border-amber-400/70'
+  }`}
+  >
+  <History className="w-3.5 h-3.5" />
+  <span>Piszkozat mentése</span>
+  </button>
+  {noticeDraftData && (
+  <button
+  type="button"
+  onClick={() => {
+   clearNoticeDraftStorage();
+   showToast('Mentett piszkozat törölve.');
+  }}
+  className="px-2.5 py-2 text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
+  >
+  Piszkozat törlése
+  </button>
+  )}
+  </div>
+  <div className="flex items-center gap-2">
+  <button
+  data-no-glass="true"
+  type="button"
+  onClick={() => requestNoticeCloseOrAction('cancel_editor')}
+  className={`px-3.5 py-2 text-xs font-semibold rounded-xl cursor-pointer ${textMuted}`}
+  >
+  Mégse
+  </button>
+  <button
+  type="submit"
+  disabled={isSavingNotice || !newNoticeBody.trim()}
+  className="px-4 py-2 text-xs font-extrabold bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+  >
+  <Check className="w-4 h-4" />
+  <span>
+  {isSavingNotice
+  ? 'Közzététel...'
+  : newNoticeAudience === 'gazdinfo'
+  ? 'Közzététel gazdinfósoknak'
+  : 'Közzététel mindenkinek'}
+  </span>
+  </button>
+  </div>
+  </div>
+  </form>
+  )}
+
+  {isAdmin && noticeDraftData && !isAddingNotice && (
+  <div className={`p-3.5 rounded-2xl border border-dashed flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+   darkMode ? 'bg-amber-950/25 border-amber-400/45' : 'bg-amber-50/90 border-amber-400/80'
+  }`}
+  <div className="min-w-0">
+  <div className="flex items-center gap-2 flex-wrap">
+  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400 text-slate-950">
+  Mentett piszkozat
+  </span>
+  {noticeDraftData.savedAt && (
+  <span className={`text-[11px] font-semibold ${textMuted}`}
+  Mentve: {noticeDraftData.savedAt}
+  </span>
+  )}
+  </div>
+  <p className={`text-xs sm:text-sm font-extrabold truncate mt-1 ${textStrong}`}
+  {noticeDraftData.title.trim() || 'Cím nélküli piszkozat'}
+  </p>
+  <p className={`text-xs line-clamp-2 mt-0.5 ${textMuted}`}
+  {noticeDraftData.message}
+  </p>
+  </div>
+  <div className="flex items-center gap-2 shrink-0">
+  <button
+  type="button"
+  onClick={() => {
+   const t = noticeDraftData.title || '';
+   const m = noticeDraftData.message || '';
+   const aud = noticeDraftData.audience === 'gazdinfo' ? 'gazdinfo' : 'all';
+   setNewNoticeTitle(t);
+   setNewNoticeBody(m);
+   setNewNoticeAudience(aud);
+   noticeEditorInitialRef.current = { title: t, message: m, audience: aud };
+   setIsAddingNotice(true);
+  }}
+  className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer"
+  >
+  Folytatás
+  </button>
+  <button
+  type="button"
+  onClick={() => {
+   clearNoticeDraftStorage();
+   showToast('Piszkozat törölve.');
+  }}
+  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+   darkMode ? 'bg-slate-900 border-slate-700 text-rose-400 hover:bg-slate-800' : 'bg-white border-slate-200 text-rose-600 hover:bg-rose-50'
+  }`}
+  >
+  Törlés
+  </button>
+  </div>
+  </div>
+  )}
  )}
 
  {visibleNoticeboardItems.length === 0 ? (
@@ -30275,6 +30509,78 @@ export default function App() {
  </div>
  )}
  </AnimatedPresence>
+
+  <AnimatedPresence show={Boolean(isNoticeUnsavedWarningOpen)} variant="modal" duration={220}>
+  {isNoticeUnsavedWarningOpen && (
+  <div
+  data-top-modal="true"
+  onClick={() => {
+   setIsNoticeUnsavedWarningOpen(false);
+   setPendingNoticeCloseAction(null);
+  }}
+  className={`fixed inset-0 ${modalBackdrop} z-[85] flex items-center justify-center p-4`}
+  >
+  <div
+  onClick={(e) => e.stopPropagation()}
+  className={`w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl space-y-4 ${modalCard}`}
+  >
+  <div className="flex items-start gap-3">
+  <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-500 flex items-center justify-center shrink-0">
+  <AlertTriangle className="w-5 h-5" />
+  </div>
+  <div className="min-w-0">
+  <h3 className={`text-base font-extrabold ${textStrong}`}>
+  Nem mentett módosításaid vannak
+  </h3>
+  <p className={`text-xs sm:text-sm mt-1 leading-relaxed ${textMuted}`}>
+  A faliújság bejegyzésben még nem publikált módosításaid vannak. Elmented piszkozatként, folytatod a szerkesztést, vagy elveted a változtatásokat?
+  </p>
+  </div>
+  </div>
+
+  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+  <button
+  type="button"
+  onClick={() => executeNoticeCloseAction(pendingNoticeCloseAction)}
+  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-900 hover:bg-slate-800 text-rose-300 border-rose-500/40'
+    : 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'
+  }`}
+  >
+  Elvetés és kilépés
+  </button>
+  <button
+  type="button"
+  onClick={() => {
+   setIsNoticeUnsavedWarningOpen(false);
+   setPendingNoticeCloseAction(null);
+  }}
+  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+   darkMode
+    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+  }`}
+  >
+  Vissza
+  </button>
+  <button
+  type="button"
+  onClick={() => {
+   const saved = saveNoticeDraftInternal(newNoticeTitle, newNoticeBody, newNoticeAudience);
+   const act = pendingNoticeCloseAction;
+   executeNoticeCloseAction(act);
+   if (saved) showToast('Piszkozat elmentve!');
+  }}
+  className="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer"
+  >
+  Mentés piszkozatként
+  </button>
+  </div>
+  </div>
+  </div>
+  )}
+  </AnimatedPresence>
 
  {/* ÉRTESÍTÉSI IDŐZÍTÉSEK BEÁLLÍTÁSA MODAL */}
  <AnimatedPresence show={Boolean(isNotifSettingsModalOpen)} variant="modal" duration={240}>

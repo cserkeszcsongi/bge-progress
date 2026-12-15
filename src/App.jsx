@@ -5041,7 +5041,7 @@ const CountdownBanner = memo(function CountdownBanner({
         >
          {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
         </div>
-        <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+        <span className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words leading-snug ${textStrong}`}>
          {cfg.title}
         </span>
         {cfg.notes && String(cfg.notes).trim() !== '' && (
@@ -30283,12 +30283,14 @@ export default function App() {
   </button>
   {noticeDraftData && (
   <button
+  data-no-glass="true"
   type="button"
   onClick={() => {
    clearNoticeDraftStorage();
    showToast('Mentett piszkozat törölve.');
   }}
-  className="px-2.5 py-2 text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
+  style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none' }}
+  className="bg-transparent hover:bg-transparent px-2.5 py-2 text-xs font-semibold text-rose-500 hover:text-rose-400 hover:underline cursor-pointer"
   >
   Piszkozat törlése
   </button>

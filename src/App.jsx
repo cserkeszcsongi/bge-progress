@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import {
- collection, collectionGroup, doc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch,
+ collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch,
  serverTimestamp
 } from 'firebase/firestore';
 import {
@@ -888,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.18.0',
+    date: '2026. 12. 15.',
+    time: '15:26',
+    changes: [
+      'Jelentős sebesség- és teljesítményoptimalizálás: a másodpercenkénti visszaszámláló időzítő izolált komponensbe került (így nem rajzolja újra másodpercenként a teljes alkalmazást), a tantárgykártyák React.memo gyorsítást kaptak, és csökkentettük a mobilos GPU-terhelést okozó többszörös blur rétegeket',
+      'Letisztultabb féléves dashboard: a „Ma esedékes” és az „Eredményre vár” értesítések egyetlen kompakt, lenyitható napi sávban jelennek meg, az „Órarend import” gomb pedig a bal alsó sarokból átkerült a Tantárgyak fejlécsorába',
+      'Átláthatóbb tantárgykártya-hierarchia: a kredit, a tárgybesorolás és a ZH-számláló egységes, visszafogott másodlagos sorként jelenik meg a tárgy neve alatt, így az élénk színes jelvények kizárólag a valódi státuszokat (Teljesítve, Vizsga, Megajánlott, Nincs teljesítve) emelik ki'
+    ]
+  },
   {
     version: 'v3.17.0',
     date: '2026. 12. 15.',
@@ -4537,6 +4547,859 @@ function WavyLogoSplashScreen({ darkMode, isOledMode = false, targetProgress = 0
  );
 }
 
+function formatCountdownTargetHu(cfg) {
+ if (!cfg) return '';
+ const dateIso = normalizeDateToIso(cfg.targetDate);
+ const isAllDay = Boolean(cfg.isAllDay === true || cfg.targetTime === '');
+ const timeStr = isAllDay ? '' : normalizeTimeHHMM(cfg.targetTime, '');
+ if (dateIso) {
+  return isAllDay
+   ? `${dateIso.replace(/-/g, '.')}. (egész napos)`
+   : `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
+ }
+ if (typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
+  const d = new Date(cfg.targetAtMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${y}. ${m}. ${day}. ${hh}:${mm}`;
+ }
+ return '';
+}
+
+function formatCountdownRemaining(remainingMs) {
+ const safeMs = Math.max(0, Number(remainingMs) || 0);
+ const totalSec = Math.floor(safeMs / 1000);
+ const days = Math.floor(totalSec / 86400);
+ const hours = Math.floor((totalSec % 86400) / 3600);
+ const mins = Math.floor((totalSec % 3600) / 60);
+ const secs = totalSec % 60;
+ const hh = String(hours).padStart(2, '0');
+ const mm = String(mins).padStart(2, '0');
+ const ss = String(secs).padStart(2, '0');
+ return {
+  days,
+  hours,
+  mins,
+  secs,
+  fullText: days > 0 ? `${days} nap ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`,
+  compactText: days > 0 ? `${days}n ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`
+ };
+}
+
+function useIsolatedNowMs(active) {
+ const [nowMs, setNowMs] = useState(() => Date.now());
+ useEffect(() => {
+  if (!active) return;
+  let timerId = null;
+  let cancelled = false;
+  const scheduleNextTick = () => {
+   if (cancelled) return;
+   const now = Date.now();
+   setNowMs(now);
+   const delay = Math.max(80, 1000 - (now % 1000) + 20);
+   timerId = setTimeout(scheduleNextTick, delay);
+  };
+  scheduleNextTick();
+  const onVis = () => {
+   if (document.visibilityState === 'visible') {
+    if (timerId) clearTimeout(timerId);
+    scheduleNextTick();
+   }
+  };
+  document.addEventListener('visibilitychange', onVis);
+  return () => {
+   cancelled = true;
+   if (timerId) clearTimeout(timerId);
+   document.removeEventListener('visibilitychange', onVis);
+  };
+ }, [active]);
+ return nowMs;
+}
+
+const CountdownBanner = memo(function CountdownBanner({
+ visibleCountdowns,
+ darkMode,
+ isOledMode,
+ isAdmin,
+ acknowledgingCountdownId,
+ onAcknowledge,
+ onOpenNotes,
+ extraMarginClass = 'mb-4 sm:mb-5'
+}) {
+ const hasItems = Array.isArray(visibleCountdowns) && visibleCountdowns.length > 0;
+ const nowMs = useIsolatedNowMs(hasItems);
+ if (!hasItems) return null;
+
+ const textStrong = darkMode ? 'text-white' : 'text-slate-900';
+
+ return (
+  <section className={`${extraMarginClass} space-y-2.5`}>
+   {visibleCountdowns.map((cfg) => {
+    const cId = cfg.id;
+    const isDurationMode = cfg.mode === 'duration';
+    const targetAtMs = Number(cfg.targetAtMs);
+    const startedAtMs = Number(cfg.startedAtMs) || (targetAtMs - 1000);
+    const isNotStarted = nowMs < startedAtMs;
+    const totalDurationMs = Math.max(1000, targetAtMs - startedAtMs);
+    const remainingMs = Math.max(0, targetAtMs - nowMs);
+    const isExpired = !isNotStarted && nowMs >= targetAtMs;
+    const elapsedPct = isNotStarted
+     ? 0
+     : isExpired
+      ? 100
+      : Math.min(100, Math.max(0, ((totalDurationMs - remainingMs) / totalDurationMs) * 100));
+    const formatted = formatCountdownRemaining(remainingMs);
+    const audienceLabel = cfg.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki';
+    const isAckingThis = acknowledgingCountdownId === cId;
+
+    const borderTone = isNotStarted
+     ? isOledMode
+      ? 'border-slate-500/65 shadow-[0_8px_22px_rgba(148,163,184,0.1)]'
+      : darkMode
+       ? 'border-slate-500/55 shadow-[0_8px_24px_rgba(15,23,42,0.3)]'
+       : 'border-slate-400/80 shadow-[0_6px_20px_rgba(100,116,139,0.1)]'
+     : isExpired
+      ? darkMode
+       ? 'border-emerald-400/60 shadow-[0_8px_24px_rgba(16,185,129,0.18)]'
+       : 'border-emerald-400/80 shadow-[0_6px_20px_rgba(16,185,129,0.14)]'
+      : isDurationMode
+       ? isOledMode
+        ? 'border-emerald-600/85 shadow-[0_8px_24px_rgba(6,95,70,0.24)]'
+        : darkMode
+         ? 'border-emerald-600/75 shadow-[0_8px_24px_rgba(6,95,70,0.2)]'
+         : 'border-emerald-700/75 shadow-[0_6px_20px_rgba(4,120,87,0.12)]'
+       : isOledMode
+        ? 'border-blue-500/75 shadow-[0_8px_24px_rgba(37,99,235,0.2)]'
+        : darkMode
+         ? 'border-blue-500/65 shadow-[0_8px_24px_rgba(37,99,235,0.18)]'
+         : 'border-blue-500/75 shadow-[0_6px_20px_rgba(37,99,235,0.12)]';
+
+    const barGradient = isNotStarted
+     ? 'bg-slate-400'
+     : isExpired
+      ? 'bg-emerald-500'
+      : isDurationMode
+       ? 'bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-500'
+       : 'bg-gradient-to-r from-blue-600 via-blue-500 to-sky-400';
+
+    const barWidthPct = Math.round(elapsedPct * 100) / 100;
+
+    return (
+     <div
+      key={cId}
+      className={`relative rounded-2xl border overflow-hidden transition-colors ${
+       isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/85' : 'bg-white/90'
+      } ${borderTone}`}
+     >
+      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+       <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+        <div
+         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+          isNotStarted
+           ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
+           : isExpired
+            ? 'bg-emerald-500 text-white'
+            : isDurationMode
+             ? 'bg-emerald-700 text-white'
+             : 'bg-blue-600 text-white'
+         }`}
+        >
+         {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+        </div>
+        <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+         {cfg.title}
+        </span>
+        {cfg.notes && String(cfg.notes).trim() !== '' && (
+         <button
+          type="button"
+          data-no-glass="true"
+          onClick={() => onOpenNotes({
+           title: cfg.title || 'Megjegyzések',
+           body: String(cfg.notes).trim()
+          })}
+          title="Megjegyzések megtekintése"
+          aria-label="Megjegyzések megtekintése"
+          className={`bg-transparent p-1 rounded-full transition cursor-pointer shrink-0 ${
+           darkMode
+            ? 'text-slate-300 hover:text-amber-300 hover:bg-white/10'
+            : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
+          }`}
+         >
+          <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+         </button>
+        )}
+        {isAdmin && (
+         <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
+          {audienceLabel}
+         </span>
+        )}
+       </div>
+
+       <div className="flex items-center gap-2 shrink-0">
+        <span
+         style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+         className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
+          isNotStarted
+           ? isOledMode
+            ? 'bg-slate-800 text-slate-200 border border-slate-500/60'
+            : darkMode
+             ? 'bg-slate-700/75 text-slate-200 border border-slate-500/50'
+             : 'bg-slate-200 text-slate-800 border border-slate-300'
+           : isExpired
+            ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
+            : isDurationMode
+             ? isOledMode
+              ? 'bg-emerald-950 text-emerald-300 border border-emerald-600/70'
+              : darkMode
+               ? 'bg-emerald-900/75 text-emerald-200 border border-emerald-600/60'
+               : 'bg-emerald-800 text-white border border-emerald-900'
+             : isOledMode
+              ? 'bg-blue-950 text-blue-300 border border-blue-500/65'
+              : darkMode
+               ? 'bg-blue-600/25 text-blue-300 border border-blue-400/45'
+               : 'bg-blue-100 text-blue-800 border border-blue-300'
+         }`}
+        >
+         {isNotStarted ? (
+          'Hamarosan'
+         ) : isExpired ? (
+          isDurationMode ? 'Véget ért!' : 'Lejárt!'
+         ) : isDurationMode ? (
+          <>
+           <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
+            Folyamatban
+           </span>
+           <span>{formatted.compactText}</span>
+          </>
+         ) : (
+          <>
+           <span>{formatted.compactText}</span>
+           <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
+            múlva
+           </span>
+          </>
+         )}
+        </span>
+
+        {isExpired && isAdmin && (
+         <button
+          type="button"
+          disabled={isAckingThis}
+          onClick={() => onAcknowledge(cId)}
+          className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
+         >
+          <Check className="w-3 h-3" /> Leokézás
+         </button>
+        )}
+       </div>
+      </div>
+
+      <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
+       <div
+        className={`h-full ${barGradient}`}
+        style={{ width: `${barWidthPct}%` }}
+       />
+      </div>
+     </div>
+    );
+   })}
+  </section>
+ );
+});
+
+const CountdownLiveBadge = memo(function CountdownLiveBadge({ cfg, darkMode }) {
+ const nowMs = useIsolatedNowMs(true);
+ const itemNotStarted = nowMs < Number(cfg.startedAtMs || 0);
+ const itemExpired = !itemNotStarted && nowMs >= Number(cfg.targetAtMs);
+ return (
+  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
+   itemNotStarted
+    ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
+    : itemExpired
+     ? 'bg-emerald-500 text-white'
+     : cfg.mode === 'duration'
+      ? 'bg-emerald-700 text-white'
+      : 'bg-blue-600 text-white'
+  }`}>
+   {itemNotStarted ? 'Hamarosan' : itemExpired ? 'Lejárt' : formatCountdownRemaining(Number(cfg.targetAtMs) - nowMs).compactText}
+  </span>
+ );
+});
+
+const CountdownDuePill = memo(function CountdownDuePill({ targetAtMs, isAllDay, darkMode }) {
+ const nowMs = useIsolatedNowMs(!isAllDay && typeof targetAtMs === 'number');
+ const isExpired = typeof targetAtMs === 'number' && nowMs >= targetAtMs;
+ return (
+  <span className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 self-start sm:self-center ${
+   isExpired
+    ? darkMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+    : darkMode ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40' : 'bg-cyan-100 text-cyan-900 border-cyan-300'
+  }`}>
+   {isAllDay ? 'Egész napos' : isExpired ? 'Elérkezett' : 'Ma esedékes'}
+  </span>
+ );
+});
+
+const SubjectCardItem = memo(function SubjectCardItem({
+ subj,
+ st,
+ simpleView,
+ darkMode,
+ bgCard,
+ bgSubCard,
+ textStrong,
+ textMuted,
+ onOpenSubject
+}) {
+ const hasJokerInSubject = (subj.assessments || []).some(a => a.isJokerRewritten);
+ const subjCourseType = subj.courseType || 'mandatory';
+ const isElective = subjCourseType === 'elective';
+ const isMandatoryElective = subjCourseType === 'mandatory_elective';
+ const alairasMin = Number(subj.alairasMin) || 0;
+ const megajanlottMin = st.megajanlottMin;
+ const megajanlottMinZH = st.megajanlottMinZH;
+
+ const barElert = st.osszElert;
+ const barBaseMax = st.osszMax;
+ const barMegajanlottMin = megajanlottMin;
+
+ const barMax = Math.max(barBaseMax, alairasMin, barMegajanlottMin, megajanlottMinZH, 1);
+ const fillPct = Math.min(100, Math.max(0, (barElert / barMax) * 100));
+ const alairasMarkerPct = Math.min(100, Math.max(0, (alairasMin / barMax) * 100));
+ const zhMinMarkerPct = Math.min(100, Math.max(0, (megajanlottMinZH / barMax) * 100));
+ const megajanlottMarkerPct = Math.min(100, Math.max(0, (barMegajanlottMin / barMax) * 100));
+
+ let barColorClass = 'bg-yellow-400';
+ if (st.isFailed) {
+  barColorClass = 'bg-rose-500';
+ } else if (st.megajanlottTeljesul || st.progressStage === 'offered') {
+  barColorClass = 'bg-emerald-500';
+ } else if (st.alairasTeljesul) {
+  barColorClass = 'bg-blue-500';
+ }
+
+ let progressBadgeClass = darkMode
+  ? 'bg-yellow-400/20 text-yellow-300 border border-yellow-400/30'
+  : 'bg-yellow-100 text-yellow-800 border border-yellow-300';
+ if (st.progressStage === 'failed') {
+  progressBadgeClass = darkMode
+   ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
+   : 'bg-rose-100 text-rose-800 border border-rose-300';
+ } else if (st.progressStage === 'offered') {
+  progressBadgeClass = darkMode
+   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+   : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+ } else if (st.progressStage === 'joker_pending') {
+  progressBadgeClass = darkMode
+   ? 'bg-violet-500/25 text-violet-200 border border-violet-400/50'
+   : 'bg-violet-100 text-violet-900 border border-violet-300';
+ } else if (st.progressStage === 'exam') {
+  progressBadgeClass = darkMode
+   ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+   : 'bg-blue-100 text-blue-800 border-blue-300';
+ }
+
+ const cardSurfaceClass = st.isFailed
+  ? darkMode
+   ? 'bg-rose-950/35 border-rose-500/50 hover:border-rose-400'
+   : 'bg-rose-50/90 border-rose-300 hover:border-rose-400'
+  : st.isSubjectCompleted
+   ? `${bgCard} !border-emerald-500 ring-1 ring-emerald-500/35 hover:!border-emerald-400`
+   : bgCard;
+
+ const gradeColors = {
+  5: 'bg-emerald-500 text-white shadow-emerald-500/30',
+  4: 'bg-lime-400 text-slate-950 shadow-lime-400/30',
+  3: 'bg-amber-400 text-slate-950 shadow-amber-400/30',
+  2: 'bg-orange-500 text-white shadow-orange-500/30',
+  1: 'bg-rose-600 text-white shadow-rose-600/35'
+ };
+
+ const gradeOutlineColors = {
+  5: darkMode
+   ? 'bg-transparent border-x-2 border-b-2 border-emerald-400 text-emerald-400 shadow-none'
+   : 'bg-transparent border-x-2 border-b-2 border-emerald-500 text-emerald-600 shadow-none',
+  4: darkMode
+   ? 'bg-transparent border-x-2 border-b-2 border-lime-400 text-lime-400 shadow-none'
+   : 'bg-transparent border-x-2 border-b-2 border-lime-500 text-lime-700 shadow-none',
+  3: darkMode
+   ? 'bg-transparent border-x-2 border-b-2 border-amber-400 text-amber-400 shadow-none'
+   : 'bg-transparent border-x-2 border-b-2 border-amber-500 text-amber-600 shadow-none',
+  2: darkMode
+   ? 'bg-transparent border-x-2 border-b-2 border-orange-400 text-orange-400 shadow-none'
+   : 'bg-transparent border-x-2 border-b-2 border-orange-500 text-orange-600 shadow-none',
+  1: darkMode
+   ? 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-400 shadow-none'
+   : 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-600 shadow-none'
+ };
+
+ const isGradeBadgeFilled = Boolean(
+  st.isSubjectCompleted || (!st.isFailed && st.hasManualGrade && st.projectedGrade && st.projectedGrade >= 2)
+ );
+
+ const ms = st.nextOfferedMilestone;
+ const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
+ const showLargeBadge = st.isFailed || st.isGradeOnlyCard || st.progressStage === 'offered';
+ const needsMoreZhPointsAfterTotalMet = Boolean(
+  !st.isFailed &&
+  !st.isGradeOnlyCard &&
+  !st.isExamCourse &&
+  !st.needsAutoExam &&
+  st.megajanlottPontOk &&
+  megajanlottMinZH > 0 &&
+  !st.megajanlottZHOk &&
+  st.megajanlottZHHianyzik > 0
+ );
+ let nextGradeText = '';
+ if (!st.isFailed && !st.isGradeOnlyCard) {
+  const gradeSuffix = { 2: '2-eshez', 3: '3-ashoz', 4: '4-eshez', 5: '5-öshöz' };
+  if (needsMoreZhPointsAfterTotalMet) {
+   nextGradeText = ms.allMaxed
+    ? `${gradeLabelPrefix} 5-ös összpontszám megvan`
+    : `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} összpontszámból még ${formatHu(ms.needed)} p kell`;
+  } else if (ms.allMaxed && (st.isExamCourse || st.needsAutoExam || st.megajanlottZHOk)) {
+   nextGradeText = `${gradeLabelPrefix} 5-ös elérve!`;
+  } else if (ms.targetGrade === 2) {
+   const effectiveNeeded2 = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
+    ? Math.max(ms.needed, st.megajanlottZHHianyzik)
+    : ms.needed;
+   nextGradeText = `${gradeLabelPrefix} 2-eshez még ${formatHu(effectiveNeeded2)} p kell`;
+  } else {
+   const effectiveNeededHigher = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
+    ? Math.max(ms.needed, st.megajanlottZHHianyzik)
+    : ms.needed;
+   nextGradeText = `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} még ${formatHu(effectiveNeededHigher)} p kell`;
+  }
+ }
+
+ const courseTypeLabel = isElective
+  ? 'Szabadon választott'
+  : isMandatoryElective
+   ? 'Kötelezően választott'
+   : 'Kötelező';
+ const metaParts = [`${subj.credits} kredit`, courseTypeLabel];
+ if (!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0) {
+  metaParts.push(`${st.zhWrittenCount}/${st.zhTotalCount} ZH`);
+ }
+ if (st.isIntensiveCourse) {
+  metaParts.push('Intenzív heti');
+ } else if (st.isExamCourse && !st.isGradeOnlyCard) {
+  metaParts.push(`Vizsgakurzus${st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}`);
+ }
+ const metaLine = metaParts.join(' • ');
+
+ if (simpleView) {
+  return (
+   <div
+    onClick={() => onOpenSubject(subj.id, 'points')}
+    className={`min-w-0 rounded-2xl border p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
+   >
+    <div className="flex items-start justify-between gap-2.5">
+     <div className="min-w-0">
+      {st.isSubjectCompleted && (
+       <div className="mb-1">
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
+         darkMode
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+          : 'bg-emerald-100 text-emerald-800 border-emerald-400'
+        }`}>
+         <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
+        </span>
+       </div>
+      )}
+      <h3 className={`font-bold text-base leading-snug break-words ${textStrong}`}>{subj.name}</h3>
+      <p className={`text-[11px] font-medium mt-0.5 truncate ${textMuted}`}>{metaLine}</p>
+     </div>
+
+     {showLargeBadge ? (
+      <div
+       className={`-mt-3.5 sm:-mt-4 -mr-1 px-3.5 sm:px-4 pt-3.5 sm:pt-4 pb-2.5 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
+        st.isFailed
+         ? `${gradeColors[1]} shadow-md`
+         : st.projectedGrade
+          ? isGradeBadgeFilled
+           ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-md`
+           : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
+          : darkMode
+           ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-md'
+           : 'bg-slate-200 text-slate-500 shadow-md'
+       }`}
+      >
+       {st.isFailed ? (
+        <>
+         <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">X</span>
+         <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
+          Nincs teljesítve
+         </span>
+        </>
+       ) : (
+        <>
+         <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
+          {st.isSimulatedGrade ? 'Szim.' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
+         </span>
+         <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">
+          {st.projectedGrade ?? '—'}
+         </span>
+        </>
+       )}
+      </div>
+     ) : (
+      <div className="text-right shrink-0">
+       <span className={`text-base sm:text-lg font-extrabold block leading-tight ${textStrong}`}>
+        {st.needsAutoExam && !st.hasAutoExamScore ? '?' : formatHu(st.osszElert)} p
+        {st.osszMax > 0 && (
+         <span className={`text-xs font-medium ${textMuted}`}> / {formatHu(st.osszMax)}</span>
+        )}
+       </span>
+      </div>
+     )}
+    </div>
+
+    {!st.isGradeOnlyCard && st.needsAutoExam && (
+     <div className={`mt-2.5 px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+      darkMode
+       ? 'bg-amber-950/45 border-amber-600/75 text-amber-100'
+       : 'bg-amber-100/85 border-amber-600/75 text-amber-950'
+     }`}>
+      <span className="font-extrabold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-amber-700 text-white">
+       VIZSGA
+      </span>
+      <span className="font-bold">
+       Max: 100 p • Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} p` : '—'}
+      </span>
+     </div>
+    )}
+
+    {!st.isGradeOnlyCard && (
+     <div className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 ${darkMode ? 'border-slate-800/80' : 'border-slate-100'}`}>
+      {st.progressLabel ? (
+       <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full whitespace-nowrap ${progressBadgeClass}`}>
+        {st.progressLabel}
+       </span>
+      ) : (
+       <span />
+      )}
+      {!st.isFailed && (
+       <span className={`text-[11px] font-medium truncate ${
+        needsMoreZhPointsAfterTotalMet
+         ? (darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold')
+         : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
+       }`}>
+        {needsMoreZhPointsAfterTotalMet
+         ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell${st.pendingJokerTargetScoreForZhMin !== null ? ` (${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p)` : ''}`
+         : nextGradeText}
+       </span>
+      )}
+     </div>
+    )}
+   </div>
+  );
+ }
+
+ return (
+  <div
+   onClick={() => onOpenSubject(subj.id, 'points')}
+   className={`min-w-0 rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
+  >
+   <div>
+    <div className="flex justify-between items-start gap-3 mb-3">
+     <div className="min-w-0 pt-0.5">
+      {(st.isSubjectCompleted || (hasJokerInSubject && !st.isGradeOnlyCard)) && (
+       <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+        {st.isSubjectCompleted && (
+         <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
+          darkMode
+           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+           : 'bg-emerald-100 text-emerald-800 border-emerald-400'
+         }`}>
+          <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
+         </span>
+        )}
+        {hasJokerInSubject && !st.isGradeOnlyCard && (
+         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-600/20 text-violet-400 border border-violet-500/30">
+          <JokerIcon className="w-3 h-3" /> Joker ZH
+         </span>
+        )}
+       </div>
+      )}
+      <h3 className={`font-bold text-base sm:text-lg leading-snug break-words ${textStrong}`}>{subj.name}</h3>
+      <p className={`text-xs font-medium mt-0.5 ${textMuted}`}>{metaLine}</p>
+     </div>
+
+     {showLargeBadge ? (
+      <div
+       className={`-mt-4 sm:-mt-5 -mr-1 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
+        st.isFailed
+         ? `${gradeColors[1]} shadow-lg`
+         : st.projectedGrade
+          ? isGradeBadgeFilled
+           ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-lg`
+           : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
+          : darkMode
+           ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-lg'
+           : 'bg-slate-200 text-slate-500 shadow-lg'
+       }`}
+      >
+       {st.isFailed ? (
+        <>
+         <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">X</span>
+         <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
+          Nincs teljesítve
+         </span>
+        </>
+       ) : (
+        <>
+         <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
+          {st.isSimulatedGrade ? 'Szim. jegy' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
+         </span>
+         <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">
+          {st.projectedGrade ?? '—'}
+         </span>
+        </>
+       )}
+      </div>
+     ) : (
+      st.progressLabel && (
+       <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full shrink-0 whitespace-nowrap ${progressBadgeClass}`}>
+        {st.progressLabel}
+       </span>
+      )
+     )}
+    </div>
+
+    {!st.isGradeOnlyCard && (
+     <>
+      {st.needsAutoExam && (
+       <div className={`mb-3.5 p-3 rounded-xl border-2 flex items-center justify-between gap-2 ${
+        darkMode
+         ? 'bg-amber-950/45 border-amber-600/80 text-amber-100'
+         : 'bg-amber-100/85 border-amber-600/80 text-amber-950'
+       }`}>
+        <div className="flex items-center gap-2">
+         <span className="px-2 py-0.5 rounded text-[11px] font-extrabold uppercase tracking-wider bg-amber-700 text-white">
+          VIZSGA{st.autoExamAttemptCount > 1 ? ` (${st.autoExamAttemptCount}./3)` : ''}
+         </span>
+         <span className="text-xs font-bold">Max: 100 p</span>
+        </div>
+        <div className="text-right">
+         <span className="text-xs font-extrabold">
+          Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} / 100 p` : '? / 100 p'}
+         </span>
+         {!st.isFailed && (
+          <span className="block text-[10px] font-semibold opacity-85">
+           {nextGradeText}
+          </span>
+         )}
+        </div>
+       </div>
+      )}
+
+      {(st.isExamCourse || st.isIntensiveCourse) ? (
+       <div className="mb-4 flex justify-center">
+        <div className={`w-full py-2.5 px-3 rounded-xl border-2 text-center ${
+         darkMode ? 'border-slate-200 bg-slate-800' : 'border-slate-900 bg-white'
+        }`}>
+         <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${
+          darkMode ? 'text-slate-300' : 'text-slate-700'
+         }`}>
+          Összesen
+         </p>
+         <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
+          darkMode ? 'text-white' : 'text-slate-950'
+         }`}>
+          {st.isExamCourse
+           ? (st.hasExamScore ? formatHu(st.osszElert) : '?')
+           : (st.zhWrittenCount > 0 ? formatHu(st.regularOsszElert) : '?')}
+          <span className={`text-xs sm:text-sm font-medium ${
+           darkMode ? 'text-slate-400' : 'text-slate-600'
+          }`}>
+           {' '}/ {st.isExamCourse ? '100' : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
+          </span>
+         </p>
+        </div>
+       </div>
+      ) : (
+       <div className={`grid grid-cols-3 gap-1.5 sm:gap-2 items-center text-center rounded-xl p-2 mb-4 border transition-opacity ${bgSubCard} ${
+        st.needsAutoExam ? 'opacity-40 grayscale' : ''
+       }`}>
+        <div className="py-1">
+         <p className={`text-[10px] sm:text-[11px] ${textMuted}`}>ZH pontok</p>
+         <p className={`text-xs sm:text-sm font-bold ${textStrong}`}>
+          {formatHu(st.zhElert)}
+          {st.zhMax > 0 && <span className={`text-[11px] sm:text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
+         </p>
+        </div>
+        <div className="py-1">
+         <p className={`text-[10px] sm:text-[11px] ${textMuted}`}>Plusz + Egyéb</p>
+         <p className="text-xs sm:text-sm font-bold text-emerald-500">
+          +{formatHu(+(st.pluszElert + st.egyebElert).toFixed(2), 2)}
+         </p>
+        </div>
+        <div className={`py-1 px-1 sm:px-1.5 rounded-lg border-2 ${darkMode ? 'border-slate-200 bg-slate-800' : 'border-slate-900 bg-white'}`}>
+         <p className={`text-[10px] sm:text-[11px] font-semibold ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Összesen</p>
+         <p className={`text-xs sm:text-sm font-extrabold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
+          {formatHu(st.regularOsszElert)}
+          {st.regularOsszMax > 0 && <span className={`text-[11px] sm:text-xs font-medium ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}> / {formatHu(st.regularOsszMax)}</span>}
+         </p>
+        </div>
+       </div>
+      )}
+
+      <div className="mb-4">
+       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] mb-1.5">
+        {st.isExamCourse ? (
+         <span className={subj.isIntensive ? "text-teal-500 font-semibold" : "text-violet-400 font-semibold"}>
+          {subj.isIntensive ? "Intenzív heti (aláírás nem szükséges)" : "Vizsgakurzus (aláírás nem szükséges)"}
+         </span>
+        ) : st.needsAutoExam ? (
+         <span className="text-amber-500 font-semibold">Vizsgára bocsátva (aláírás megvan)</span>
+        ) : (
+         <span className={`flex items-center gap-1 ${textMuted}`}>
+          <span className={`inline-block w-2 h-2 rounded-full ${darkMode ? 'bg-white' : 'bg-slate-900'}`} />
+          Aláírás: <strong className={textStrong}>{formatHu(alairasMin)} p</strong>
+         </span>
+        )}
+
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+         {!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0 && (
+          <span className={`flex items-center gap-1 ${textMuted}`}>
+           <span
+            className={`inline-block w-2 h-2 rounded-full bg-white ${
+             darkMode ? '' : 'border border-slate-400'
+            }`}
+           />
+           ZH min: <strong className={textStrong}>{formatHu(megajanlottMinZH)} p</strong>
+          </span>
+         )}
+         {barMegajanlottMin > 0 && (
+          <span className={`flex items-center gap-1 ${textMuted}`}>
+           <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
+           {(st.isExamCourse || st.needsAutoExam) ? '2-es határ:' : 'Megajánlott:'}{' '}
+           <strong className="text-emerald-500">{formatHu(barMegajanlottMin)} p</strong>
+          </span>
+         )}
+        </div>
+       </div>
+
+       <div className={`relative isolate w-full h-3.5 rounded-full overflow-visible ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+        <div className="w-full h-full rounded-full overflow-hidden">
+         <div
+          className={`h-full transition-all duration-300 ${barColorClass}`}
+          style={{ width: `${fillPct}%` }}
+         />
+        </div>
+
+        {!st.isExamCourse && !st.needsAutoExam && alairasMin > 0 && (
+         <div
+          title={`Aláírás minimum: ${formatHu(alairasMin)} pont`}
+          style={{ left: `${alairasMarkerPct}%` }}
+          className={`absolute -top-1 -bottom-1 w-[3px] rounded-full z-10 ${darkMode ? 'bg-white' : 'bg-slate-900'}`}
+         />
+        )}
+
+        {!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0 && (
+         <div
+          title={`ZH összpontszám minimum (megajánlotthoz): ${formatHu(megajanlottMinZH)} pont`}
+          style={{ left: `${zhMinMarkerPct}%` }}
+          className={`absolute -top-1.5 -bottom-1.5 w-[3.5px] rounded-full z-20 bg-white ring-1 ${
+           darkMode ? 'ring-slate-950' : 'ring-slate-900/50'
+          } ${megajanlottMinZH === alairasMin ? 'translate-x-[4px]' : ''}`}
+         />
+        )}
+
+        {barMegajanlottMin > 0 && (
+         <div
+          title={`${(st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy 2-es' : 'Megajánlott jegy'} minimum: ${formatHu(barMegajanlottMin)} pont`}
+          style={{ left: `${megajanlottMarkerPct}%` }}
+          className={`absolute -top-1.5 -bottom-1.5 w-[3.5px] rounded-full z-30 bg-emerald-500 ring-1 ${
+           darkMode ? 'ring-slate-950' : 'ring-white'
+          } ${!st.isExamCourse && !st.needsAutoExam && (barMegajanlottMin === megajanlottMinZH || barMegajanlottMin === alairasMin) ? 'translate-x-[4px]' : ''}`}
+         />
+        )}
+       </div>
+
+       <div className="flex flex-col gap-0.5 text-[11px] mt-1.5">
+        {st.isFailed ? (
+         <span className="text-rose-500 font-semibold">
+          {st.autoFailedByNoSignature
+           ? 'Nincs aláírás • Vizsgára nem bocsátható (újrafelvétel 1 év múlva)'
+           : 'Nem teljesített tárgy • Nem számít az átlagba'}
+         </span>
+        ) : (
+         <>
+          {!st.isExamCourse && !st.needsAutoExam && (
+           <span className={st.alairasTeljesul ? 'text-emerald-500 font-semibold' : textMuted}>
+            {st.alairasTeljesul
+             ? 'Aláírás pontszám megvan'
+             : `Aláíráshoz még ${formatHu(st.alairasHianyzik)} p kell`}
+           </span>
+          )}
+          {needsMoreZhPointsAfterTotalMet && (
+           <>
+            <span className={darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold'}>
+             ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell a megajánlott jegyhez (min. {formatHu(megajanlottMinZH)} p)
+            </span>
+            {st.hasPendingJokerForSubject && st.pendingJokerTargetScoreForZhMin !== null && (
+             <span className={darkMode ? 'text-violet-300 font-semibold' : 'text-violet-700 font-semibold'}>
+              Ehhez a(z) {st.pendingJokerZhTitle}-t legalább {formatHu(st.pendingJokerTargetScoreForZhMin)} p-ra kell megírni
+             </span>
+            )}
+           </>
+          )}
+          <span className={!needsMoreZhPointsAfterTotalMet && (ms.allMaxed || ms.targetGrade > 2) ? 'text-emerald-500 font-semibold' : textMuted}>
+           {nextGradeText}
+          </span>
+         </>
+        )}
+       </div>
+      </div>
+     </>
+    )}
+   </div>
+
+   <div className={`pt-3 mt-2 border-t flex items-center justify-between gap-2 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
+    <div className="text-xs">
+     {st.isGradeOnlyCard ? (
+      <span className={`text-xs font-medium ${st.isFailed ? 'text-rose-500 font-semibold' : textMuted}`}>
+       {st.isFailed
+        ? 'Tárgy nem lett teljesítve • Pontszámítás kikapcsolva'
+        : st.disablePointCalc
+         ? 'Pontszámítás kikapcsolva'
+         : 'Kézzel rögzített jegy'}
+      </span>
+     ) : st.isExamCourse ? (
+      <span className={`px-2.5 py-1 rounded-lg font-medium ${
+       darkMode ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-50 text-violet-700'
+      }`}>
+       {subj.isIntensive ? 'Intenzív heti (nincs jelenlét)' : 'Vizsgakurzus (nincs jelenlét)'}
+      </span>
+     ) : st.totalClasses > 0 ? (
+      <span className={`px-2.5 py-1 rounded-lg font-medium ${
+       !st.attendanceAlairasPossible
+        ? 'bg-rose-500/20 text-rose-400 font-bold'
+        : st.presentCount >= st.minAttAlairas
+         ? 'bg-emerald-500/15 text-emerald-500'
+         : darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
+      }`}>
+       Jelenlét: <strong>{st.presentCount}</strong> / {st.totalClasses} (min. {st.minAttAlairas})
+      </span>
+     ) : (
+      <span className={`text-xs ${textMuted}`}>Nincs gyakorlati jelenlét</span>
+     )}
+    </div>
+    <span className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition shrink-0 ${
+     darkMode ? 'bg-slate-800 text-amber-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-900 hover:bg-amber-400'
+    }`}>
+     Megnyitás →
+    </span>
+   </div>
+  </div>
+ );
+});
+
 export default function App() {
  const [themeMode, setThemeMode] = useState(() => {
  const saved = localStorage.getItem('bge_theme');
@@ -4718,19 +5581,22 @@ export default function App() {
  const [adminSemesterConfig, setAdminSemesterConfig] = useState(null);
 
  useEffect(() => {
- const adminSemDocRef = doc(db, 'appConfig', 'adminSemester');
- const unsubAdminSem = onSnapshot(
- adminSemDocRef,
- (snap) => {
+ const ADMIN_SEM_CACHE_KEY = 'bge_admin_semester_cfg_v1';
+ const cached = readLocalCacheAny(ADMIN_SEM_CACHE_KEY, 12 * 60 * 60 * 1000);
+ if (cached && typeof cached === 'object') {
+ setAdminSemesterConfig(cached);
+ }
+ getDoc(doc(db, 'appConfig', 'adminSemester'))
+ .then((snap) => {
  if (snap.exists()) {
- setAdminSemesterConfig(snap.data() || null);
+ const cfg = snap.data() || null;
+ setAdminSemesterConfig(cfg);
+ if (cfg) writeLocalCache(ADMIN_SEM_CACHE_KEY, cfg);
  }
- },
- () => {
+ })
+ .catch(() => {
  // fallback to cohort calculation
- }
- );
- return () => unsubAdminSem();
+ });
  }, []);
 
  useEffect(() => {
@@ -4773,7 +5639,6 @@ export default function App() {
 
  const MAX_ACTIVE_COUNTDOWNS = 5;
  const [countdownsList, setCountdownsList] = useState([]);
- const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
  const [expandedCountdownIds, setExpandedCountdownIds] = useState(() => {
  try {
  const raw = localStorage.getItem('bge_countdown_expanded_v1');
@@ -11922,7 +12787,7 @@ export default function App() {
   };
  }, [semesterZhSummary, semesterSubjects, subjectStatsMap]);
 
- const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(false);
+ const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(true);
  const [isAwaitingBoxCollapsed, setIsAwaitingBoxCollapsed] = useState(false);
  const [todayScoreDrafts, setTodayScoreDrafts] = useState({});
  const [savingTodayItemKey, setSavingTodayItemKey] = useState(null);
@@ -11972,36 +12837,6 @@ export default function App() {
 
  const hasActiveCountdowns = activeCountdowns.length > 0;
  const hasVisibleCountdowns = visibleCountdowns.length > 0;
-
- useEffect(() => {
-  if (!hasVisibleCountdowns) return;
-  let timerId = null;
-  let cancelled = false;
-
-  const scheduleNextTick = () => {
-   if (cancelled) return;
-   const now = Date.now();
-   setCountdownNowMs(now);
-   const delay = Math.max(50, 1000 - (now % 1000) + 20);
-   timerId = setTimeout(scheduleNextTick, delay);
-  };
-
-  scheduleNextTick();
-
-  const onVis = () => {
-   if (document.visibilityState === 'visible') {
-    if (timerId) clearTimeout(timerId);
-    scheduleNextTick();
-   }
-  };
-  document.addEventListener('visibilitychange', onVis);
-
-  return () => {
-   cancelled = true;
-   if (timerId) clearTimeout(timerId);
-   document.removeEventListener('visibilitychange', onVis);
-  };
- }, [hasVisibleCountdowns, visibleCountdowns.length]);
 
  const getCountdownNotifyFlags = (cfg) => {
   if (!cfg || cfg.notifyEnabled === false) {
@@ -12829,48 +13664,6 @@ export default function App() {
 
 
 
- const formatCountdownTargetHu = (cfg) => {
-  if (!cfg) return '';
-  const dateIso = normalizeDateToIso(cfg.targetDate);
-  const isAllDay = Boolean(cfg.isAllDay === true || cfg.targetTime === '');
-  const timeStr = isAllDay ? '' : normalizeTimeHHMM(cfg.targetTime, '');
-  if (dateIso) {
-   return isAllDay
-    ? `${dateIso.replace(/-/g, '.')}. (egész napos)`
-    : `${dateIso.replace(/-/g, '.')}.${timeStr ? ` ${timeStr}` : ''}`;
-  }
-  if (typeof cfg.targetAtMs === 'number' && !isNaN(cfg.targetAtMs)) {
-   const d = new Date(cfg.targetAtMs);
-   const y = d.getFullYear();
-   const m = String(d.getMonth() + 1).padStart(2, '0');
-   const day = String(d.getDate()).padStart(2, '0');
-   const hh = String(d.getHours()).padStart(2, '0');
-   const mm = String(d.getMinutes()).padStart(2, '0');
-   return `${y}. ${m}. ${day}. ${hh}:${mm}`;
-  }
-  return '';
- };
-
- const formatCountdownRemaining = (remainingMs) => {
-  const safeMs = Math.max(0, Number(remainingMs) || 0);
-  const totalSec = Math.floor(safeMs / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  const hh = String(hours).padStart(2, '0');
-  const mm = String(mins).padStart(2, '0');
-  const ss = String(secs).padStart(2, '0');
-  return {
-   days,
-   hours,
-   mins,
-   secs,
-   fullText: days > 0 ? `${days} nap ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`,
-   compactText: days > 0 ? `${days}n ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`
-  };
- };
-
  // Countdown notification scheduler for all active countdowns matching user audience (on start + 1d, 1h, 15m, 0m)
  useEffect(() => {
   if (!user || activeCountdowns.length === 0) return;
@@ -13380,13 +14173,13 @@ export default function App() {
  const bgCard = isOledMode
  ? 'bg-black border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
  : darkMode
- ? 'bg-slate-900/42 border-white/16 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
- : 'bg-white/44 border-white/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]';
+ ? 'bg-slate-900/82 border-white/14 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_26px_rgba(0,0,0,0.34)]'
+ : 'bg-white/88 border-slate-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.06)]';
  const bgSubCard = isOledMode
  ? 'bg-neutral-950 border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
  : darkMode
- ? 'bg-slate-800/36 border-white/12 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
- : 'bg-white/38 border-white/70 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]';
+ ? 'bg-slate-800/72 border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+ : 'bg-slate-50/90 border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]';
  const modalBackdrop = isOledMode
  ? 'bg-black text-slate-100 bge-glass-dark bge-oled-mode'
  : darkMode
@@ -13414,8 +14207,8 @@ export default function App() {
  const inputStyle = isOledMode
  ? 'bg-neutral-950 border-white/15 text-white placeholder-slate-500 focus:border-amber-400 text-base sm:text-sm'
  : darkMode
- ? 'bg-slate-900/45 border-white/15 text-white placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm'
- : 'bg-white/62 border-slate-300/75 text-slate-900 placeholder-slate-400 backdrop-blur-md focus:border-amber-400 text-base sm:text-sm';
+ ? 'bg-slate-900/80 border-white/15 text-white placeholder-slate-400 focus:border-amber-400 text-base sm:text-sm'
+ : 'bg-white/90 border-slate-300/85 text-slate-900 placeholder-slate-400 focus:border-amber-400 text-base sm:text-sm';
 
 
  const renderCountdownBanner = (extraMarginClass = 'mb-4 sm:mb-5') => {
@@ -13428,179 +14221,16 @@ export default function App() {
   if (!isAllowedCountdownView || !hasVisibleCountdowns || visibleCountdowns.length === 0) return null;
 
   return (
-   <section className={`${extraMarginClass} space-y-2.5`}>
-    {visibleCountdowns.map((cfg) => {
-     const cId = cfg.id;
-     const isDurationMode = cfg.mode === 'duration';
-     const targetAtMs = Number(cfg.targetAtMs);
-     const startedAtMs = Number(cfg.startedAtMs) || (targetAtMs - 1000);
-     const isNotStarted = countdownNowMs < startedAtMs;
-     const totalDurationMs = Math.max(1000, targetAtMs - startedAtMs);
-     const remainingMs = Math.max(0, targetAtMs - countdownNowMs);
-     const isExpired = !isNotStarted && countdownNowMs >= targetAtMs;
-     const elapsedPct = isNotStarted
-      ? 0
-      : isExpired
-       ? 100
-       : Math.min(100, Math.max(0, ((totalDurationMs - remainingMs) / totalDurationMs) * 100));
-     const isUrgent = !isNotStarted && !isExpired && remainingMs <= 60 * 60 * 1000;
-     const formatted = formatCountdownRemaining(remainingMs);
-     const targetLabel = formatCountdownTargetHu(cfg);
-     const audienceLabel = cfg.targetAudience === 'gazdinfo' ? 'Gazdinfó' : 'Mindenki';
-     const isAckingThis = acknowledgingCountdownId === cId;
-
-     const borderTone = isNotStarted
-      ? isOledMode
-       ? 'border-slate-500/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_28px_rgba(148,163,184,0.12)]'
-       : darkMode
-        ? 'border-slate-500/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(15,23,42,0.35)]'
-        : 'border-slate-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(100,116,139,0.12)]'
-      : isExpired
-       ? darkMode
-        ? 'border-emerald-400/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(16,185,129,0.22)]'
-        : 'border-emerald-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(16,185,129,0.16)]'
-       : isDurationMode
-        ? isOledMode
-         ? 'border-emerald-600/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(6,95,70,0.3)]'
-         : darkMode
-          ? 'border-emerald-600/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(6,95,70,0.26)]'
-          : 'border-emerald-700/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(4,120,87,0.14)]'
-        : isOledMode
-         ? 'border-blue-500/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(37,99,235,0.25)]'
-         : darkMode
-          ? 'border-blue-500/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(37,99,235,0.22)]'
-          : 'border-blue-500/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(37,99,235,0.14)]';
-
-     const barGradient = isNotStarted
-      ? 'bg-slate-400'
-      : isExpired
-       ? 'bg-emerald-500'
-       : isDurationMode
-        ? 'bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-500'
-        : 'bg-gradient-to-r from-blue-600 via-blue-500 to-sky-400';
-
-     const barWidthPct = Math.round(elapsedPct * 100) / 100;
-
-     return (
-      <div
-       key={cId}
-       className={`relative rounded-2xl border overflow-hidden transition-colors ${
-        isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/55 backdrop-blur-xl' : 'bg-white/62 backdrop-blur-xl'
-       } ${borderTone}`}
-      >
-       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
-         <div
-          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-           isNotStarted
-            ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
-            : isExpired
-             ? 'bg-emerald-500 text-white'
-             : isDurationMode
-              ? 'bg-emerald-700 text-white'
-              : 'bg-blue-600 text-white'
-          }`}
-         >
-          {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-         </div>
-         <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
-          {cfg.title}
-         </span>
-         {cfg.notes && String(cfg.notes).trim() !== '' && (
-          <button
-           type="button"
-           data-no-glass="true"
-           onClick={() => setInfoTooltipModal({
-            title: cfg.title || 'Megjegyzések',
-            body: String(cfg.notes).trim()
-           })}
-           title="Megjegyzések megtekintése"
-           aria-label="Megjegyzések megtekintése"
-           className={`bg-transparent p-1 rounded-full transition cursor-pointer shrink-0 ${
-            darkMode
-             ? 'text-slate-300 hover:text-amber-300 hover:bg-white/10'
-             : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
-           }`}
-          >
-           <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </button>
-         )}
-         {isAdmin && (
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-400/20 text-amber-500 border border-amber-400/35 shrink-0">
-           {audienceLabel}
-          </span>
-         )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-         <span
-          style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
-          className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
-           isNotStarted
-            ? isOledMode
-             ? 'bg-slate-800 text-slate-200 border border-slate-500/60'
-             : darkMode
-              ? 'bg-slate-700/75 text-slate-200 border border-slate-500/50'
-              : 'bg-slate-200 text-slate-800 border border-slate-300'
-            : isExpired
-             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-             : isDurationMode
-              ? isOledMode
-               ? 'bg-emerald-950 text-emerald-300 border border-emerald-600/70'
-               : darkMode
-                ? 'bg-emerald-900/75 text-emerald-200 border border-emerald-600/60'
-                : 'bg-emerald-800 text-white border border-emerald-900'
-              : isOledMode
-               ? 'bg-blue-950 text-blue-300 border border-blue-500/65'
-               : darkMode
-                ? 'bg-blue-600/25 text-blue-300 border border-blue-400/45'
-                : 'bg-blue-100 text-blue-800 border border-blue-300'
-          }`}
-         >
-          {isNotStarted ? (
-           'Hamarosan'
-          ) : isExpired ? (
-           isDurationMode ? 'Véget ért!' : 'Lejárt!'
-          ) : isDurationMode ? (
-           <>
-            <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
-             Folyamatban
-            </span>
-            <span>{formatted.compactText}</span>
-           </>
-          ) : (
-           <>
-            <span>{formatted.compactText}</span>
-            <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
-             múlva
-            </span>
-           </>
-          )}
-         </span>
-
-         {isExpired && isAdmin && (
-          <button
-           type="button"
-           disabled={isAckingThis}
-           onClick={() => handleAcknowledgeCountdown(cId)}
-           className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
-          >
-           <Check className="w-3 h-3" /> Leokézás
-          </button>
-         )}
-        </div>
-       </div>
-
-       <div className={`h-1 w-full ${darkMode ? 'bg-slate-800/80' : 'bg-slate-200/80'}`}>
-        <div
-         className={`h-full ${barGradient}`}
-         style={{ width: `${barWidthPct}%` }}
-        />
-       </div>
-      </div>
-     );
-    })}
-   </section>
+   <CountdownBanner
+    visibleCountdowns={visibleCountdowns}
+    darkMode={darkMode}
+    isOledMode={isOledMode}
+    isAdmin={isAdmin}
+    acknowledgingCountdownId={acknowledgingCountdownId}
+    onAcknowledge={handleAcknowledgeCountdown}
+    onOpenNotes={setInfoTooltipModal}
+    extraMarginClass={extraMarginClass}
+   />
   );
  };
 
@@ -20071,84 +20701,111 @@ export default function App() {
 
  {semesterSubjects.length > 0 && (
  <>
- {/* MA ESEDÉKES TEENDŐK ABLAK */}
- <section className="mb-4 sm:mb-5">
-  <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
-   strictlyTodayDueItems.length > 0
-    ? darkMode
-     ? 'bg-slate-900/55 border-amber-400/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-     : 'bg-white/62 border-amber-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
-    : bgCard
-  }`}>
-   <button
-    data-no-glass="ghost"
-    type="button"
-    onClick={() => {
-     if (strictlyTodayDueItems.length > 0) setIsTodayBoxCollapsed(prev => !prev);
-    }}
-    aria-expanded={strictlyTodayDueItems.length > 0 ? !isTodayBoxCollapsed : undefined}
-    className={`w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition ${
-     strictlyTodayDueItems.length > 0 ? 'cursor-pointer' : 'cursor-default'
-    }`}
-   >
-    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-      strictlyTodayDueItems.length > 0
-       ? todayCompletedCount === strictlyTodayDueItems.length
-        ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-        : 'bg-amber-400/20 text-amber-500 border border-amber-400/40'
-       : darkMode
-        ? 'bg-slate-800/80 text-slate-400 border border-white/10'
-        : 'bg-slate-100 text-slate-500 border border-slate-200'
-     }`}>
-      <Calendar className="w-4 h-4" />
-     </div>
-     <div className="min-w-0">
-      <div className="flex items-center gap-2 flex-wrap">
-       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${textStrong}`}>
-        Ma esedékes
-       </h2>
-       <span className={`text-[11px] font-semibold ${textMuted}`}>
-        {todayDisplayHu}
-       </span>
-       {strictlyTodayDueItems.length > 0 && (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
-         todayCompletedCount === strictlyTodayDueItems.length
-          ? darkMode
-           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
-           : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-          : darkMode
-           ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-           : 'bg-amber-100 text-amber-900 border border-amber-300'
-        }`}>
-         {todayCompletedCount === strictlyTodayDueItems.length
-          ? `Minden rögzítve (${todayCompletedCount}/${strictlyTodayDueItems.length})`
-          : `${todayCompletedCount} / ${strictlyTodayDueItems.length} rögzítve`}
-        </span>
-       )}
+ {/* EGYSÉGES NAPI TEENDŐK & EREDMÉNYEK ÖSSZECSUKHATÓ SÁV */}
+ {(() => {
+  const hasTodayItems = strictlyTodayDueItems.length > 0;
+  const hasAwaitingItems = awaitingGradingItems.length > 0;
+  const hasAnyDailyHubItems = hasTodayItems || hasAwaitingItems;
+  const allTodayDone = hasTodayItems && todayCompletedCount === strictlyTodayDueItems.length;
+
+  return (
+   <section className="mb-4 sm:mb-5">
+    <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
+     hasAnyDailyHubItems
+      ? darkMode
+       ? 'bg-slate-900/82 border-amber-400/40 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+       : 'bg-white/90 border-amber-400/70 shadow-[0_6px_20px_rgba(15,23,42,0.06)]'
+      : bgCard
+    }`}>
+     <button
+      data-no-glass="ghost"
+      type="button"
+      onClick={() => {
+       if (hasAnyDailyHubItems) setIsTodayBoxCollapsed(prev => !prev);
+      }}
+      aria-expanded={hasAnyDailyHubItems ? !isTodayBoxCollapsed : undefined}
+      className={`w-full px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 text-left transition ${
+       hasAnyDailyHubItems ? 'cursor-pointer' : 'cursor-default'
+      }`}
+     >
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+       <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+        hasAnyDailyHubItems
+         ? (!hasTodayItems || allTodayDone) && !hasAwaitingItems
+          ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
+          : 'bg-amber-400/20 text-amber-500 border border-amber-400/40'
+         : darkMode
+          ? 'bg-slate-800/80 text-slate-400 border border-white/10'
+          : 'bg-slate-100 text-slate-500 border border-slate-200'
+       }`}>
+        <Calendar className="w-4 h-4" />
+       </div>
+
+       <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+         <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${textStrong}`}>
+          Napi teendők & eredmények
+         </h2>
+         <span className={`text-[11px] font-semibold hidden sm:inline ${textMuted}`}>
+          • {todayDisplayHu}
+         </span>
+
+         {hasTodayItems && (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
+           allTodayDone
+            ? darkMode
+             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+             : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+            : darkMode
+             ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+             : 'bg-amber-100 text-amber-900 border border-amber-300'
+          }`}>
+           {allTodayDone
+            ? `Mai kész (${todayCompletedCount}/${strictlyTodayDueItems.length})`
+            : `${strictlyTodayDueItems.length - todayCompletedCount} mai teendő`}
+          </span>
+         )}
+
+         {hasAwaitingItems && (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
+           darkMode
+            ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
+            : 'bg-orange-100 text-orange-900 border border-orange-300'
+          }`}>
+           {awaitingGradingItems.length} eredményre vár
+          </span>
+         )}
+
+         {!hasAnyDailyHubItems && (
+          <span className={`text-[11px] font-medium ${textMuted}`}>
+           • Nincs mai teendő
+          </span>
+         )}
+        </div>
+       </div>
       </div>
-      {strictlyTodayDueItems.length === 0 && (
-       <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
-        Mára nincs dátummal megadott előadás, gyakorlat, ZH vagy egyéb tétel.
-       </p>
+
+      {hasAnyDailyHubItems && (
+       <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0">
+        <span className="hidden sm:inline">{isTodayBoxCollapsed ? 'Részletek' : 'Bezárás'}</span>
+        <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isTodayBoxCollapsed ? 'rotate-180' : ''}`} />
+       </span>
       )}
-     </div>
-    </div>
+     </button>
 
-    {strictlyTodayDueItems.length > 0 && (
-     <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0">
-      <span className="hidden sm:inline">{isTodayBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
-      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isTodayBoxCollapsed ? 'rotate-180' : ''}`} />
-     </span>
-    )}
-   </button>
-
-   <AnimatedPresence show={Boolean(strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed)} variant="collapse" duration={220}>
-    {strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed && (
-     <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
-      darkMode ? 'border-white/10' : 'border-slate-200/80'
-     }`}>
-      {strictlyTodayDueItems.map((item) => {
+     <AnimatedPresence show={Boolean(hasAnyDailyHubItems && !isTodayBoxCollapsed)} variant="collapse" duration={220}>
+      {hasAnyDailyHubItems && !isTodayBoxCollapsed && (
+       <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t space-y-3.5 ${
+        darkMode ? 'border-white/10' : 'border-slate-200/80'
+       }`}>
+        {hasTodayItems && (
+         <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+           <span className={`text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
+            Ma esedékes ({todayCompletedCount}/{strictlyTodayDueItems.length} rögzítve)
+           </span>
+          </div>
+{strictlyTodayDueItems.map((item) => {
        const isSavingThis = savingTodayItemKey === item.key;
        const calendarMetaKey =
         item.kind === 'countdown' ? 'countdown'
@@ -20163,14 +20820,11 @@ export default function App() {
        const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
 
        if (item.kind === 'countdown') {
-        const isExpired = typeof item.targetAtMs === 'number' && countdownNowMs >= item.targetAtMs;
         return (
          <div
           key={item.key}
           className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
-           isExpired
-            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/80 border-emerald-300'
-            : darkMode ? 'bg-cyan-500/10 border-cyan-400/35' : 'bg-cyan-50/80 border-cyan-300'
+           darkMode ? 'bg-cyan-500/10 border-cyan-400/35' : 'bg-cyan-50/80 border-cyan-300'
           }`}
          >
           <div className="flex items-center gap-2 min-w-0">
@@ -20196,13 +20850,7 @@ export default function App() {
            </div>
           </div>
 
-          <span className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 self-start sm:self-center ${
-           isExpired
-            ? darkMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-            : darkMode ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40' : 'bg-cyan-100 text-cyan-900 border-cyan-300'
-          }`}>
-           {item.isAllDay ? 'Egész napos' : isExpired ? 'Elérkezett' : 'Ma esedékes'}
-          </span>
+          <CountdownDuePill targetAtMs={item.targetAtMs} isAllDay={item.isAllDay} darkMode={darkMode} />
          </div>
         );
        }
@@ -20404,197 +21052,27 @@ export default function App() {
         </div>
        );
       })}
-     </div>
-    )}
-   </AnimatedPresence>
-  </div>
- </section>
 
- {/* EREDMÉNYRE VÁR ABLAK (korábbi napok pontozatlan tételei) */}
- <section className="mb-4 sm:mb-5">
-  <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
-   awaitingGradingItems.length > 0
-    ? darkMode
-     ? 'bg-slate-900/55 border-orange-500/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-     : 'bg-white/62 border-orange-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
-    : `${bgCard} opacity-75`
-  }`}>
-   <button
-    data-no-glass="ghost"
-    type="button"
-    onClick={() => {
-     if (awaitingGradingItems.length > 0) setIsAwaitingBoxCollapsed(prev => !prev);
-    }}
-    aria-expanded={awaitingGradingItems.length > 0 ? !isAwaitingBoxCollapsed : undefined}
-    className={`w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition ${
-     awaitingGradingItems.length > 0 ? 'cursor-pointer' : 'cursor-default'
-    }`}
-   >
-    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-      awaitingGradingItems.length > 0
-       ? 'bg-orange-500/20 text-orange-500 border border-orange-500/35'
-       : darkMode
-        ? 'bg-slate-800/80 text-slate-400 border border-white/10'
-        : 'bg-slate-100 text-slate-500 border border-slate-200'
-     }`}>
-      <Clock className="w-4 h-4" />
-     </div>
-     <div className="min-w-0">
-      <div className="flex items-center gap-2 flex-wrap">
-       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${
-        awaitingGradingItems.length > 0 ? textStrong : textMuted
-       }`}>
-        Eredményre vár
-       </h2>
-       {awaitingGradingItems.length > 0 && (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
-         darkMode
-          ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
-          : 'bg-orange-100 text-orange-900 border border-orange-300'
-        }`}>
-         {awaitingGradingItems.length} tétel
-        </span>
-       )}
-      </div>
-      <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
-       {awaitingGradingItems.length > 0
-        ? 'Korábbi napokra ütemezett számonkérések, amelyeknek még nincs beírva az eredménye'
-        : 'Jelenleg nincs eredményre váró ZH, vizsga vagy egyéb tétel.'}
-      </p>
-     </div>
+         </div>
+        )}
+
+        {hasAwaitingItems && (
+         <div className={`space-y-2 ${hasTodayItems ? (darkMode ? 'pt-3 border-t border-white/10' : 'pt-3 border-t border-slate-200/80') : ''}`}>
+          <div className="flex items-center justify-between gap-2">
+           <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-orange-500">
+            Eredményre vár ({awaitingGradingItems.length} tétel)
+           </span>
+          </div>
+
+         </div>
+        )}
+       </div>
+      )}
+     </AnimatedPresence>
     </div>
-
-    {awaitingGradingItems.length > 0 && (
-     <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 shrink-0">
-      <span className="hidden sm:inline">{isAwaitingBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
-      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isAwaitingBoxCollapsed ? 'rotate-180' : ''}`} />
-     </span>
-    )}
-   </button>
-
-   <AnimatedPresence show={Boolean(awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed)} variant="collapse" duration={220}>
-    {awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed && (
-     <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
-      darkMode ? 'border-white/10' : 'border-slate-200/80'
-     }`}>
-      {awaitingGradingItems.map((item) => {
-       const isSavingThis = savingTodayItemKey === item.key;
-       const calendarMetaKey =
-        item.kind === 'joker_zh' ? 'joker'
-        : (item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga') ? 'exam'
-        : (item.kind === 'assessment' && item.category === 'ZH') ? 'zh'
-        : (item.kind === 'assessment' && item.category === 'Pluszpont') ? 'bonus'
-        : 'other';
-       const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
-       const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
-       const draftKey = item.key;
-       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
-       const inputVal = hasDraft
-        ? todayScoreDrafts[draftKey]
-        : (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
-       const isDirty = hasDraft && inputVal !== (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
-
-       return (
-        <div
-         key={item.key}
-         className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
-          darkMode
-           ? 'bg-orange-950/20 border-orange-500/35'
-           : 'bg-orange-50/60 border-orange-200'
-         }`}
-        >
-         <button
-          data-no-glass="ghost"
-          type="button"
-          onClick={() => {
-           if (item.kind === 'joker_zh') {
-            handleOpenJokerModal();
-           } else {
-            openSubjectPage(item.subjectId, 'points');
-           }
-          }}
-          title={item.kind === 'joker_zh' ? 'Joker ZH ablak megnyitása' : 'Tantárgy részleteinek megnyitása'}
-          className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
-         >
-          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 max-w-[110px] truncate ${toneClasses}`}>
-           {item.badgeLabel}
-          </span>
-          <div className="min-w-0">
-           <div className="flex items-center gap-1.5 flex-wrap">
-            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-orange-500 transition ${textStrong}`}>
-             {item.subjectName}
-            </p>
-           </div>
-           <p className={`text-[11px] truncate flex items-center gap-1.5 flex-wrap ${textMuted}`}>
-            <span>{item.title}{item.max !== null ? ` • max ${formatHu(item.max)} p` : ''}</span>
-            {item.dateIso && (
-             <span className={`inline-flex items-center gap-0.5 font-bold ${
-              darkMode ? 'text-orange-300' : 'text-orange-700'
-             }`}>
-              • <Calendar className="w-3 h-3 shrink-0" /> {item.dateIso.replace(/-/g, '.')}.
-             </span>
-            )}
-            {item.time && (
-             <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
-              • <Clock className="w-3 h-3 shrink-0" /> {item.time}
-             </span>
-            )}
-           </p>
-          </div>
-         </button>
-
-         <form
-          onSubmit={(e) => {
-           e.preventDefault();
-           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
-          }}
-          className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
-         >
-          <div className="relative flex items-center flex-1 sm:flex-initial">
-           <input
-            type="number"
-            step="any"
-            placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
-            value={inputVal}
-            onChange={(e) =>
-             setTodayScoreDrafts(prev => ({
-              ...prev,
-              [draftKey]: e.target.value
-             }))
-            }
-            className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
-           />
-           {item.max !== null && (
-            <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
-             / {formatHu(item.max)} p
-            </span>
-           )}
-          </div>
-          <button
-           type="submit"
-           disabled={isSavingThis}
-           title="Pontszám mentése"
-           className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0 disabled:opacity-60 ${
-            isDirty
-             ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
-             : darkMode
-              ? 'bg-slate-800 hover:bg-slate-700 text-orange-300 border border-white/15'
-              : 'bg-slate-900 hover:bg-slate-800 text-white'
-           }`}
-          >
-           <Check className="w-3.5 h-3.5" />
-           <span>{isSavingThis ? '...' : 'Mentés'}</span>
-          </button>
-         </form>
-        </div>
-       );
-      })}
-     </div>
-    )}
-   </AnimatedPresence>
-  </div>
- </section>
+   </section>
+  );
+ })()}
 
  <div className="mb-5">
  <button
@@ -20726,6 +21204,26 @@ export default function App() {
  </h2>
  </div>
 
+ <div className="flex items-center gap-2 flex-wrap">
+ {hasMissingAttendanceDates && (
+ <button
+ type="button"
+ onClick={handleOpenTimetableImportModal}
+ title="Neptun órarend Excel importálása a hiányzó jelenléti dátumok és időpontok kitöltéséhez"
+ className={`px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer ${
+ darkMode
+ ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border-amber-400/45'
+ : 'bg-amber-50 hover:bg-amber-100 text-slate-900 border-amber-400/80 shadow-2xs'
+ }`}
+ >
+ <FileSpreadsheet className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+ <span>Órarend import</span>
+ <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white leading-none">
+ {subjectsMissingAttendanceDates.length}
+ </span>
+ </button>
+ )}
+
  <div data-sort-menu="true" className={`relative ${isSortMenuOpen ? 'z-50' : 'z-20'}`}>
  <button
  type="button"
@@ -20800,637 +21298,25 @@ export default function App() {
  )}
  </div>
  </div>
+ </div>
  </>
  )}
 
  <section key={`cards-${simpleView ? 'simple' : 'detail'}-${sortMode}`} className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${simpleView ? 'gap-2.5 sm:gap-3' : 'gap-3.5 sm:gap-4'}`}>
- {semesterSubjects.map(subj => {
- const st = subjectStatsMap[subj.id] || calcStats(subj);
- const hasJokerInSubject = (subj.assessments || []).some(a => a.isJokerRewritten);
- const subjCourseType = subj.courseType || 'mandatory';
- const isElective = subjCourseType === 'elective';
- const isMandatoryElective = subjCourseType === 'mandatory_elective';
- const alairasMin = Number(subj.alairasMin) || 0;
- const megajanlottMin = st.megajanlottMin;
- const megajanlottMinZH = st.megajanlottMinZH;
-
- const barElert = st.osszElert;
- const barBaseMax = st.osszMax;
- const barMegajanlottMin = megajanlottMin;
-
- const barMax = Math.max(barBaseMax, alairasMin, barMegajanlottMin, megajanlottMinZH, 1);
- const fillPct = Math.min(100, Math.max(0, (barElert / barMax) * 100));
- const alairasMarkerPct = Math.min(100, Math.max(0, (alairasMin / barMax) * 100));
- const zhMinMarkerPct = Math.min(100, Math.max(0, (megajanlottMinZH / barMax) * 100));
- const megajanlottMarkerPct = Math.min(100, Math.max(0, (barMegajanlottMin / barMax) * 100));
-
- let barColorClass = 'bg-yellow-400';
- if (st.isFailed) {
- barColorClass = 'bg-rose-500';
- } else if (st.megajanlottTeljesul || st.progressStage === 'offered') {
- barColorClass = 'bg-emerald-500';
- } else if (st.alairasTeljesul) {
- barColorClass = 'bg-blue-500';
- }
-
- let progressBadgeClass = darkMode
- ? 'bg-yellow-400/20 text-yellow-300 border border-yellow-400/30'
- : 'bg-yellow-100 text-yellow-800 border border-yellow-300';
- if (st.progressStage === 'failed') {
- progressBadgeClass = darkMode
- ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
- : 'bg-rose-100 text-rose-800 border border-rose-300';
- } else if (st.progressStage === 'offered') {
- progressBadgeClass = darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
- : 'bg-emerald-100 text-emerald-800 border-emerald-300';
- } else if (st.progressStage === 'joker_pending') {
- progressBadgeClass = darkMode
- ? 'bg-violet-500/25 text-violet-200 border border-violet-400/50'
- : 'bg-violet-100 text-violet-900 border border-violet-300';
- } else if (st.progressStage === 'exam') {
- progressBadgeClass = darkMode
- ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
- : 'bg-blue-100 text-blue-800 border-blue-300';
- }
-
- const cardSurfaceClass = st.isFailed
- ? darkMode
- ? 'bg-rose-950/30 border-rose-500/50 hover:border-rose-400'
- : 'bg-rose-50/90 border-rose-300 hover:border-rose-400'
- : st.isSubjectCompleted
- ? `${bgCard} !border-emerald-500 ring-1 ring-emerald-500/35 hover:!border-emerald-400`
- : bgCard;
-
- const gradeColors = {
- 5: 'bg-emerald-500 text-white shadow-emerald-500/30',
- 4: 'bg-lime-400 text-slate-950 shadow-lime-400/30',
- 3: 'bg-amber-400 text-slate-950 shadow-amber-400/30',
- 2: 'bg-orange-500 text-white shadow-orange-500/30',
- 1: 'bg-rose-600 text-white shadow-rose-600/35'
- };
-
- const gradeOutlineColors = {
- 5: darkMode
- ? 'bg-transparent border-x-2 border-b-2 border-emerald-400 text-emerald-400 shadow-none'
- : 'bg-transparent border-x-2 border-b-2 border-emerald-500 text-emerald-600 shadow-none',
- 4: darkMode
- ? 'bg-transparent border-x-2 border-b-2 border-lime-400 text-lime-400 shadow-none'
- : 'bg-transparent border-x-2 border-b-2 border-lime-500 text-lime-700 shadow-none',
- 3: darkMode
- ? 'bg-transparent border-x-2 border-b-2 border-amber-400 text-amber-400 shadow-none'
- : 'bg-transparent border-x-2 border-b-2 border-amber-500 text-amber-600 shadow-none',
- 2: darkMode
- ? 'bg-transparent border-x-2 border-b-2 border-orange-400 text-orange-400 shadow-none'
- : 'bg-transparent border-x-2 border-b-2 border-orange-500 text-orange-600 shadow-none',
- 1: darkMode
- ? 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-400 shadow-none'
- : 'bg-transparent border-x-2 border-b-2 border-rose-500 text-rose-600 shadow-none'
- };
-
- const isGradeBadgeFilled = Boolean(
- st.isSubjectCompleted || (!st.isFailed && st.hasManualGrade && st.projectedGrade && st.projectedGrade >= 2)
- );
-
- const ms = st.nextOfferedMilestone;
- const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
- const showLargeBadge = st.isFailed || st.isGradeOnlyCard || st.progressStage === 'offered';
- const needsMoreZhPointsAfterTotalMet = Boolean(
- !st.isFailed &&
- !st.isGradeOnlyCard &&
- !st.isExamCourse &&
- !st.needsAutoExam &&
- st.megajanlottPontOk &&
- megajanlottMinZH > 0 &&
- !st.megajanlottZHOk &&
- st.megajanlottZHHianyzik > 0
- );
- let nextGradeText = '';
- if (!st.isFailed && !st.isGradeOnlyCard) {
- const gradeSuffix = { 2: '2-eshez', 3: '3-ashoz', 4: '4-eshez', 5: '5-öshöz' };
- if (needsMoreZhPointsAfterTotalMet) {
- nextGradeText = ms.allMaxed
- ? `${gradeLabelPrefix} 5-ös összpontszám megvan`
- : `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} összpontszámból még ${formatHu(ms.needed)} p kell`;
- } else if (ms.allMaxed && (st.isExamCourse || st.needsAutoExam || st.megajanlottZHOk)) {
- nextGradeText = `${gradeLabelPrefix} 5-ös elérve!`;
- } else if (ms.targetGrade === 2) {
- const effectiveNeeded2 = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
- ? Math.max(ms.needed, st.megajanlottZHHianyzik)
- : ms.needed;
- nextGradeText = `${gradeLabelPrefix} 2-eshez még ${formatHu(effectiveNeeded2)} p kell`;
- } else {
- const effectiveNeededHigher = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
- ? Math.max(ms.needed, st.megajanlottZHHianyzik)
- : ms.needed;
- nextGradeText = `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} még ${formatHu(effectiveNeededHigher)} p kell`;
- }
- }
-
- if (simpleView) {
- return (
- <div
- key={subj.id}
- onClick={() => openSubjectPage(subj.id, 'points')}
- className={`min-w-0 rounded-2xl border p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
- >
- <div className="flex items-start justify-between gap-2.5">
- <div className="min-w-0">
- <div className="flex items-center gap-1.5 flex-wrap mb-1">
- {st.isSubjectCompleted && (
- <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
- darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
- : 'bg-emerald-100 text-emerald-800 border-emerald-400'
- }`}>
- <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
- </span>
- )}
- <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
- <span
- className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- isElective
- ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300'
- : isMandatoryElective
- ? darkMode
- ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
- : 'bg-violet-50 text-violet-700 border-violet-300'
- : darkMode
- ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
- : 'bg-sky-50 text-sky-700 border-sky-300'
- }`}
- >
- {isElective ? 'Szabadon választott' : isMandatoryElective ? 'Kötelezően választott' : 'Kötelező'}
- </span>
- {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
- <span
- title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
- className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- st.zhWrittenCount >= st.zhTotalCount
- ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300'
- : darkMode
- ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
- : 'bg-amber-50 text-amber-800 border-amber-300'
- }`}
- >
- ZH: {st.zhWrittenCount}/{st.zhTotalCount}
- </span>
- )}
- {(st.isIntensiveCourse || (st.isExamCourse && !st.isGradeOnlyCard)) && (
- <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- st.isIntensiveCourse
- ? darkMode
- ? 'bg-teal-500/15 text-teal-300 border-teal-500/35'
- : 'bg-teal-50 text-teal-700 border-teal-300'
- : darkMode
- ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
- : 'bg-violet-50 text-violet-700 border-violet-300'
- }`}>
- {st.isIntensiveCourse ? 'Intenzív heti' : 'Vizsgakurzus'}{st.isExamCourse && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
- </span>
- )}
- </div>
- <h3 className={`font-bold text-base leading-snug break-words ${textStrong}`}>{subj.name}</h3>
- </div>
-
- {showLargeBadge ? (
- <div
- className={`-mt-3.5 sm:-mt-4 -mr-1 px-3.5 sm:px-4 pt-3.5 sm:pt-4 pb-2.5 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
- st.isFailed
- ? `${gradeColors[1]} shadow-md`
- : st.projectedGrade
- ? isGradeBadgeFilled
- ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-md`
- : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
- : darkMode
- ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-md'
- : 'bg-slate-200 text-slate-500 shadow-md'
- }`}
- >
- {st.isFailed ? (
- <>
- <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">
- X
- </span>
- <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
- Nincs teljesítve
- </span>
- </>
- ) : (
- <>
- <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
- {st.isSimulatedGrade ? 'Szim.' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
- </span>
- <span className="text-2xl sm:text-3xl font-black leading-none tracking-tight">
- {st.projectedGrade ?? '—'}
- </span>
- </>
- )}
- </div>
- ) : (
- <div className="text-right shrink-0">
- <span className={`text-base sm:text-lg font-extrabold block leading-tight ${textStrong}`}>
- {st.needsAutoExam && !st.hasAutoExamScore ? '?' : formatHu(st.osszElert)} p
- {st.osszMax > 0 && (
- <span className={`text-xs font-medium ${textMuted}`}> / {formatHu(st.osszMax)}</span>
- )}
- </span>
- </div>
- )}
- </div>
-
- {!st.isGradeOnlyCard && st.needsAutoExam && (
- <div className={`mt-2.5 px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
- darkMode
- ? 'bg-amber-950/45 border-amber-600/75 text-amber-100'
- : 'bg-amber-100/85 border-amber-600/75 text-amber-950'
- }`}>
- <span className="font-extrabold uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-amber-700 text-white">
- VIZSGA
- </span>
- <span className="font-bold">
- Max: 100 p • Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} p` : '—'}
- </span>
- </div>
- )}
-
- {!st.isGradeOnlyCard && (
- <div className={`mt-3 pt-2.5 border-t flex items-center justify-between gap-2 ${darkMode ? 'border-slate-800/80' : 'border-slate-100'}`}>
- {st.progressLabel ? (
- <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full whitespace-nowrap ${progressBadgeClass}`}>
- {st.progressLabel}
- </span>
- ) : (
- <span />
- )}
- {!st.isFailed && (
- <span className={`text-[11px] font-medium truncate ${
- needsMoreZhPointsAfterTotalMet
- ? (darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold')
- : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
- }`}>
- {needsMoreZhPointsAfterTotalMet
- ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell${st.pendingJokerTargetScoreForZhMin !== null ? ` (${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p)` : ''}`
- : nextGradeText}
- </span>
- )}
- </div>
- )}
- </div>
- );
- }
-
- return (
- <div
- key={subj.id}
- onClick={() => openSubjectPage(subj.id, 'points')}
- className={`min-w-0 rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
- >
- <div>
- <div className="flex justify-between items-start gap-3 mb-3">
- <div className="min-w-0 pt-0.5">
- <div className="flex items-center gap-1.5 flex-wrap mb-1">
- {st.isSubjectCompleted && (
- <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-extrabold rounded-full border ${
- darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
- : 'bg-emerald-100 text-emerald-800 border-emerald-400'
- }`}>
- <Check className="w-3 h-3 stroke-[2.75]" /> Teljesítve
- </span>
- )}
- <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
- <span
- className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- isElective
- ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300'
- : isMandatoryElective
- ? darkMode
- ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
- : 'bg-violet-50 text-violet-700 border-violet-300'
- : darkMode
- ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
- : 'bg-sky-50 text-sky-700 border-sky-300'
- }`}
- >
- {isElective ? 'Szabadon választott' : isMandatoryElective ? 'Kötelezően választott' : 'Kötelező'}
- </span>
- {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
- <span
- title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
- className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- st.zhWrittenCount >= st.zhTotalCount
- ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300'
- : darkMode
- ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
- : 'bg-amber-50 text-amber-800 border-amber-300'
- }`}
- >
- ZH: {st.zhWrittenCount}/{st.zhTotalCount}
- </span>
- )}
- {(st.isIntensiveCourse || (st.isExamCourse && !st.isGradeOnlyCard)) && (
- <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
- st.isIntensiveCourse
- ? darkMode
- ? 'bg-teal-500/15 text-teal-300 border-teal-500/35'
- : 'bg-teal-50 text-teal-700 border-teal-300'
- : darkMode
- ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
- : 'bg-violet-50 text-violet-700 border-violet-300'
- }`}>
- {st.isIntensiveCourse ? 'Intenzív heti' : 'Vizsgakurzus'}{st.isExamCourse && st.examAttemptCount > 1 ? ` (${st.examAttemptCount}./3)` : ''}
- </span>
- )}
- {hasJokerInSubject && !st.isGradeOnlyCard && (
- <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-600/20 text-violet-400 border border-violet-500/30">
- <JokerIcon className="w-3 h-3" /> Joker ZH
- </span>
- )}
- </div>
- <h3 className={`font-bold text-base sm:text-lg leading-snug break-words ${textStrong}`}>{subj.name}</h3>
- </div>
-
- {showLargeBadge ? (
- <div
- className={`-mt-4 sm:-mt-5 -mr-1 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 rounded-b-2xl flex flex-col items-center justify-center shrink-0 select-none ${
- st.isFailed
- ? `${gradeColors[1]} shadow-lg`
- : st.projectedGrade
- ? isGradeBadgeFilled
- ? `${gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white'} shadow-lg`
- : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
- : darkMode
- ? 'bg-slate-800 text-slate-400 border-x border-b border-slate-700 shadow-lg'
- : 'bg-slate-200 text-slate-500 shadow-lg'
- }`}
- >
- {st.isFailed ? (
- <>
- <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">
- X
- </span>
- <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-1 text-center">
- Nincs teljesítve
- </span>
- </>
- ) : (
- <>
- <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-1">
- {st.isSimulatedGrade ? 'Szim. jegy' : (st.isExamCourse || st.needsAutoExam ? 'Vizsgajegy' : (st.hasManualGrade ? 'Jegy' : 'Megajánlott'))}
- </span>
- <span className="text-3xl sm:text-4xl font-black leading-none tracking-tight">
- {st.projectedGrade ?? '—'}
- </span>
- </>
- )}
- </div>
- ) : (
- st.progressLabel && (
- <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full shrink-0 whitespace-nowrap ${progressBadgeClass}`}>
- {st.progressLabel}
- </span>
- )
- )}
- </div>
-
- {!st.isGradeOnlyCard && (
- <>
- {st.needsAutoExam && (
- <div className={`mb-3.5 p-3 rounded-xl border-2 flex items-center justify-between gap-2 ${
- darkMode
- ? 'bg-amber-950/45 border-amber-600/80 text-amber-100'
- : 'bg-amber-100/85 border-amber-600/80 text-amber-950'
- }`}>
- <div className="flex items-center gap-2">
- <span className="px-2 py-0.5 rounded text-[11px] font-extrabold uppercase tracking-wider bg-amber-700 text-white">
- VIZSGA{st.autoExamAttemptCount > 1 ? ` (${st.autoExamAttemptCount}./3)` : ''}
- </span>
- <span className="text-xs font-bold">
- Max: 100 p
- </span>
- </div>
- <div className="text-right">
- <span className="text-xs font-extrabold">
- Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} / 100 p` : '? / 100 p'}
- </span>
- {!st.isFailed && (
- <span className="block text-[10px] font-semibold opacity-85">
- {nextGradeText}
- </span>
- )}
- </div>
- </div>
- )}
-
- {(st.isExamCourse || st.isIntensiveCourse) ? (
- <div className="mb-4 flex justify-center">
- <div className={`w-full py-2.5 px-3 rounded-xl border-2 text-center ${
- darkMode ? 'border-slate-200 bg-slate-800' : 'border-slate-900 bg-white'
- }`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide ${
- darkMode ? 'text-slate-300' : 'text-slate-700'
- }`}>
- Összesen
- </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
- darkMode ? 'text-white' : 'text-slate-950'
- }`}>
- {st.isExamCourse
- ? (st.hasExamScore ? formatHu(st.osszElert) : '?')
- : (st.zhWrittenCount > 0 ? formatHu(st.regularOsszElert) : '?')}
- <span className={`text-xs sm:text-sm font-medium ${
- darkMode ? 'text-slate-400' : 'text-slate-600'
- }`}>
- {' '}/ {st.isExamCourse ? '100' : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
- </span>
- </p>
- </div>
- </div>
- ) : (
- <div className={`grid grid-cols-3 gap-1.5 sm:gap-2 items-center text-center rounded-xl p-2 mb-4 border transition-opacity ${bgSubCard} ${
- st.needsAutoExam ? 'opacity-40 grayscale' : ''
- }`}>
- <div className="py-1">
- <p className={`text-[10px] sm:text-[11px] ${textMuted}`}>ZH pontok</p>
- <p className={`text-xs sm:text-sm font-bold ${textStrong}`}>
- {formatHu(st.zhElert)}
- {st.zhMax > 0 && <span className={`text-[11px] sm:text-xs font-normal ${textMuted}`}> / {formatHu(st.zhMax)}</span>}
- </p>
- </div>
- <div className="py-1">
- <p className={`text-[10px] sm:text-[11px] ${textMuted}`}>Plusz + Egyéb</p>
- <p className="text-xs sm:text-sm font-bold text-emerald-500">
- +{formatHu(+(st.pluszElert + st.egyebElert).toFixed(2), 2)}
- </p>
- </div>
- <div className={`py-1 px-1 sm:px-1.5 rounded-lg border-2 ${darkMode ? 'border-slate-200 bg-slate-800' : 'border-slate-900 bg-white'}`}>
- <p className={`text-[10px] sm:text-[11px] font-semibold ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Összesen</p>
- <p className={`text-xs sm:text-sm font-extrabold ${darkMode ? 'text-white' : 'text-slate-950'}`}>
- {formatHu(st.regularOsszElert)}
- {st.regularOsszMax > 0 && <span className={`text-[11px] sm:text-xs font-medium ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}> / {formatHu(st.regularOsszMax)}</span>}
- </p>
- </div>
- </div>
- )}
-
- <div className="mb-4">
- <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] mb-1.5">
- {st.isExamCourse ? (
- <span className={subj.isIntensive ? "text-teal-500 font-semibold" : "text-violet-400 font-semibold"}>{subj.isIntensive ? "Intenzív heti (aláírás nem szükséges)" : "Vizsgakurzus (aláírás nem szükséges)"}</span>
- ) : st.needsAutoExam ? (
- <span className="text-amber-500 font-semibold">Vizsgára bocsátva (aláírás megvan)</span>
- ) : (
- <span className={`flex items-center gap-1 ${textMuted}`}>
- <span className={`inline-block w-2 h-2 rounded-full ${darkMode ? 'bg-white' : 'bg-slate-900'}`} />
- Aláírás: <strong className={textStrong}>{formatHu(alairasMin)} p</strong>
- </span>
- )}
-
- <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
- {!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0 && (
- <span className={`flex items-center gap-1 ${textMuted}`}>
- <span
- className={`inline-block w-2 h-2 rounded-full bg-white ${
- darkMode ? '' : 'border border-slate-400'
- }`}
- />
- ZH min: <strong className={textStrong}>{formatHu(megajanlottMinZH)} p</strong>
- </span>
- )}
- {barMegajanlottMin > 0 && (
- <span className={`flex items-center gap-1 ${textMuted}`}>
- <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
- {(st.isExamCourse || st.needsAutoExam) ? '2-es határ:' : 'Megajánlott:'}{' '}
- <strong className="text-emerald-500">{formatHu(barMegajanlottMin)} p</strong>
- </span>
- )}
- </div>
- </div>
-
- <div className={`relative isolate w-full h-3.5 rounded-full overflow-visible ${darkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
- <div className="w-full h-full rounded-full overflow-hidden">
- <div
- className={`h-full transition-all duration-300 ${barColorClass}`}
- style={{ width: `${fillPct}%` }}
- />
- </div>
-
- {!st.isExamCourse && !st.needsAutoExam && alairasMin > 0 && (
- <div
- title={`Aláírás minimum: ${formatHu(alairasMin)} pont`}
- style={{ left: `${alairasMarkerPct}%` }}
- className={`absolute -top-1 -bottom-1 w-[3px] rounded-full z-10 ${darkMode ? 'bg-white' : 'bg-slate-900'}`}
- />
- )}
-
- {!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0 && (
- <div
- title={`ZH összpontszám minimum (megajánlotthoz): ${formatHu(megajanlottMinZH)} pont`}
- style={{ left: `${zhMinMarkerPct}%` }}
- className={`absolute -top-1.5 -bottom-1.5 w-[3.5px] rounded-full z-20 bg-white ring-1 ${
- darkMode ? 'ring-slate-950' : 'ring-slate-900/50'
- } ${megajanlottMinZH === alairasMin ? 'translate-x-[4px]' : ''}`}
- />
- )}
-
- {barMegajanlottMin > 0 && (
- <div
- title={`${(st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy 2-es' : 'Megajánlott jegy'} minimum: ${formatHu(barMegajanlottMin)} pont`}
- style={{ left: `${megajanlottMarkerPct}%` }}
- className={`absolute -top-1.5 -bottom-1.5 w-[3.5px] rounded-full z-30 bg-emerald-500 ring-1 ${
- darkMode ? 'ring-slate-950' : 'ring-white'
- } ${!st.isExamCourse && !st.needsAutoExam && (barMegajanlottMin === megajanlottMinZH || barMegajanlottMin === alairasMin) ? 'translate-x-[4px]' : ''}`}
- />
- )}
- </div>
-
- <div className="flex flex-col gap-0.5 text-[11px] mt-1.5">
- {st.isFailed ? (
- <span className="text-rose-500 font-semibold">
- {st.autoFailedByNoSignature
- ? 'Nincs aláírás • Vizsgára nem bocsátható (újrafelvétel 1 év múlva)'
- : 'Nem teljesített tárgy • Nem számít az átlagba'}
- </span>
- ) : (
- <>
- {!st.isExamCourse && !st.needsAutoExam && (
- <span className={st.alairasTeljesul ? 'text-emerald-500 font-semibold' : textMuted}>
- {st.alairasTeljesul
- ? 'Aláírás pontszám megvan'
- : `Aláíráshoz még ${formatHu(st.alairasHianyzik)} p kell`}
- </span>
- )}
- {needsMoreZhPointsAfterTotalMet && (
- <>
- <span className={darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold'}>
- ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell a megajánlott jegyhez (min. {formatHu(megajanlottMinZH)} p)
- </span>
- {st.hasPendingJokerForSubject && st.pendingJokerTargetScoreForZhMin !== null && (
- <span className={darkMode ? 'text-violet-300 font-semibold' : 'text-violet-700 font-semibold'}>
- Ehhez a(z) {st.pendingJokerZhTitle}-t legalább {formatHu(st.pendingJokerTargetScoreForZhMin)} p-ra kell megírni
- </span>
- )}
- </>
- )}
- <span className={!needsMoreZhPointsAfterTotalMet && (ms.allMaxed || ms.targetGrade > 2) ? 'text-emerald-500 font-semibold' : textMuted}>
- {nextGradeText}
- </span>
- </>
- )}
- </div>
- </div>
- </>
- )}
- </div>
-
- <div className={`pt-3 mt-2 border-t flex items-center justify-between gap-2 ${darkMode ? 'border-slate-800' : 'border-slate-100'}`}>
- <div className="text-xs">
- {st.isGradeOnlyCard ? (
- <span className={`text-xs font-medium ${st.isFailed ? 'text-rose-500 font-semibold' : textMuted}`}>
- {st.isFailed
- ? 'Tárgy nem lett teljesítve • Pontszámítás kikapcsolva'
- : st.disablePointCalc
- ? 'Pontszámítás kikapcsolva'
- : 'Kézzel rögzített jegy'}
- </span>
- ) : st.isExamCourse ? (
- <span className={`px-2.5 py-1 rounded-lg font-medium ${
- darkMode ? 'bg-violet-500/15 text-violet-300' : 'bg-violet-50 text-violet-700'
- }`}>
- {subj.isIntensive ? 'Intenzív heti (nincs jelenlét)' : 'Vizsgakurzus (nincs jelenlét)'}
- </span>
- ) : st.totalClasses > 0 ? (
- <span className={`px-2.5 py-1 rounded-lg font-medium ${
- !st.attendanceAlairasPossible
- ? 'bg-rose-500/20 text-rose-400 font-bold'
- : st.presentCount >= st.minAttAlairas
- ? 'bg-emerald-500/15 text-emerald-500'
- : darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
- }`}>
- Jelenlét: <strong>{st.presentCount}</strong> / {st.totalClasses} (min. {st.minAttAlairas})
- </span>
- ) : (
- <span className={`text-xs ${textMuted}`}>Nincs gyakorlati jelenlét</span>
- )}
- </div>
- <span className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition shrink-0 ${
- darkMode ? 'bg-slate-800 text-amber-400 hover:bg-slate-700' : 'bg-slate-100 text-slate-900 hover:bg-amber-400'
- }`}>
- Megnyitás →
- </span>
- </div>
- </div>
- );
- })}
+ {semesterSubjects.map(subj => (
+  <SubjectCardItem
+   key={subj.id}
+   subj={subj}
+   st={subjectStatsMap[subj.id] || calcStats(subj)}
+   simpleView={simpleView}
+   darkMode={darkMode}
+   bgCard={bgCard}
+   bgSubCard={bgSubCard}
+   textStrong={textStrong}
+   textMuted={textMuted}
+   onOpenSubject={openSubjectPage}
+  />
+ ))}
  </section>
 
  {appFooter}
@@ -21519,28 +21405,6 @@ export default function App() {
  </div>
  ) : activeView === 'semester' ? (
  <>
- {hasMissingAttendanceDates && (
- <div className="fixed bottom-[82px] left-4 sm:bottom-[86px] sm:left-7 z-30">
- <button
- type="button"
- onClick={handleOpenTimetableImportModal}
- title="Neptun órarend Excel importálása a hiányzó jelenléti dátumok és időpontok kitöltéséhez"
- className={`bge-fluid-reveal px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-full border-2 font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
- darkMode
- ? 'bg-slate-900/78 hover:bg-slate-800/90 text-amber-300 border-amber-400/80 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
- : 'bg-white/85 hover:bg-amber-50 text-slate-900 border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.45)]'
- }`}
- >
- <span className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
- <FileSpreadsheet className="w-4 h-4" />
- </span>
- <span className="whitespace-nowrap">Órarend import</span>
- <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white leading-none">
- {subjectsMissingAttendanceDates.length}
- </span>
- </button>
- </div>
- )}
  <div data-collector-menu="true" className="fixed bottom-[82px] right-4 sm:bottom-[86px] sm:right-7 z-30 flex flex-col items-end gap-3">
  {(isCollectorMenuOpen || isCollectorClosing) && (() => {
  const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
@@ -29974,8 +29838,9 @@ export default function App() {
  </div>
 
  {activeCountdowns.map((cfg) => {
- const itemNotStarted = countdownNowMs < Number(cfg.startedAtMs || 0);
- const itemExpired = !itemNotStarted && countdownNowMs >= Number(cfg.targetAtMs);
+ const itemNowSnapshot = Date.now();
+ const itemNotStarted = itemNowSnapshot < Number(cfg.startedAtMs || 0);
+ const itemExpired = !itemNotStarted && itemNowSnapshot >= Number(cfg.targetAtMs);
  const isAckingItem = acknowledgingCountdownId === cfg.id;
  const isEditingThis = editingCountdownId === cfg.id;
  return (
@@ -30007,17 +29872,7 @@ export default function App() {
  <span>Értesítések: {formatCountdownNotifySummary(cfg)}</span>
  </p>
  </div>
- <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
- itemNotStarted
- ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
- : itemExpired
- ? 'bg-emerald-500 text-white'
- : cfg.mode === 'duration'
- ? 'bg-emerald-700 text-white'
- : 'bg-blue-600 text-white'
- }`}>
- {itemNotStarted ? 'Hamarosan' : itemExpired ? 'Lejárt' : formatCountdownRemaining(Number(cfg.targetAtMs) - countdownNowMs).compactText}
- </span>
+ <CountdownLiveBadge cfg={cfg} darkMode={darkMode} />
  </div>
 
  <div className="flex items-center gap-2">

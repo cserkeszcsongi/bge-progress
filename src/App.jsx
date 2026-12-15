@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.11',
+    date: '2026. 12. 15.',
+    time: '20:16',
+    changes: [
+      'Megbízhatóbb faliújság olvasottság-rögzítés és számlálás: az olvasás a readByUids tömb mellett a felhasználó appUsers profiljában is rögzítésre kerül, és az admin nézet mindkét forrást összefésüli'
+    ]
+  },
+  {
     version: 'v3.19.10',
     date: '2026. 12. 15.',
     time: '18:12',
@@ -7223,6 +7231,14 @@ export default function App() {
  const recordNoticeReadInFirestore = (noticeIds) => {
  if (!user || !user.uid || !Array.isArray(noticeIds) || noticeIds.length === 0) return;
  const uniqueIds = Array.from(new Set(noticeIds.filter(Boolean)));
+ setDoc(
+  doc(db, 'appUsers', user.uid),
+  {
+   uid: user.uid,
+   readNoticeIds: arrayUnion(...uniqueIds)
+  },
+  { merge: true }
+ ).catch(() => {});
  uniqueIds.forEach((nId) => {
   setNoticeboardItems(prev => prev.map(item => {
    if (item.id !== nId) return item;

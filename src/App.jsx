@@ -29,6 +29,7 @@ async function getXlsxLib() {
 const BONUS_POINTS_CAP = 10;
 const DEFAULT_RECLASSIFICATION_AVG_THRESHOLD = 2.75;
 const DEFAULT_DEGREE_MANDATORY_CREDITS = 198;
+const DEFAULT_DEGREE_MANDATORY_ELECTIVE_CREDITS = 0;
 const DEFAULT_DEGREE_ELECTIVE_CREDITS = 12;
 
 const ADMIN_EMAILS = ['csongorcserkesz@gmail.com'];
@@ -887,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.17.0',
+    date: '2026. 12. 15.',
+    time: '08:56',
+    changes: [
+      'Új 3. tárgybesorolás: „Kötelezően választott” a Kötelező és a Szabadon választott mellett — megjelenik a főoldali képzési kreditelőrehaladásban is ugyanabban a sorban, saját szerkeszthető maximum kreditszámmal',
+      'A „Kötelezően választott” besorolás kiválasztható új tantárgy felvételekor, a tárgyak beállításaiban és a múltbéli félévek importálásánál is',
+      'Véletlen besorolásváltás megelőzése: a féléves dashboard tantárgykártyáin lévő besorolás-jelvényre kattintva többé nem vált át a tárgy típusa (a módosítás a tárgy Beállítások menüjében érhető el)'
+    ]
+  },
   {
     version: 'v3.16.1',
     date: '2026. 12. 14.',
@@ -2057,10 +2068,15 @@ async function parseNeptunExcelWorkbook(arrayBuffer) {
  const rawCourseType = String(
  findColValue([/felvétel\s*típusa/i, /típus/i, /jelleg/i])
  ).toLowerCase();
+ const isMandatoryElective =
+ (rawCourseType.includes('kötelező') && (rawCourseType.includes('választ') || rawCourseType.includes('vál.'))) ||
+ rawCourseType.includes('köt. vál') ||
+ rawCourseType.includes('mandatory elective');
  const isElective =
- rawCourseType.includes('szabadon') ||
+ !isMandatoryElective &&
+ (rawCourseType.includes('szabadon') ||
  rawCourseType.includes('választható') ||
- rawCourseType.includes('elective');
+ rawCourseType.includes('elective'));
 
  parsedItems.push({
  name: rawName,
@@ -2068,7 +2084,7 @@ async function parseNeptunExcelWorkbook(arrayBuffer) {
  grade: numericGrade !== null ? numericGrade : 1,
  hasParsedGrade: numericGrade !== null,
  rawGradeText: String(rawGradeText || '').trim(),
- courseType: isElective ? 'elective' : 'mandatory'
+ courseType: isMandatoryElective ? 'mandatory_elective' : isElective ? 'elective' : 'mandatory'
  });
  });
 
@@ -4581,15 +4597,20 @@ export default function App() {
  const saved = parseInt(localStorage.getItem('bge_degree_mandatory_credits'), 10);
  return !isNaN(saved) && saved >= 0 ? saved : DEFAULT_DEGREE_MANDATORY_CREDITS;
  });
+ const [degreeMandatoryElectiveCredits, setDegreeMandatoryElectiveCredits] = useState(() => {
+ const saved = parseInt(localStorage.getItem('bge_degree_mandatory_elective_credits'), 10);
+ return !isNaN(saved) && saved >= 0 ? saved : DEFAULT_DEGREE_MANDATORY_ELECTIVE_CREDITS;
+ });
  const [degreeElectiveCredits, setDegreeElectiveCredits] = useState(() => {
  const saved = parseInt(localStorage.getItem('bge_degree_elective_credits'), 10);
  return !isNaN(saved) && saved >= 0 ? saved : DEFAULT_DEGREE_ELECTIVE_CREDITS;
  });
  const [isDegreeCreditsModalOpen, setIsDegreeCreditsModalOpen] = useState(false);
  const [mandatoryCreditsInput, setMandatoryCreditsInput] = useState(() => String(DEFAULT_DEGREE_MANDATORY_CREDITS));
+ const [mandatoryElectiveCreditsInput, setMandatoryElectiveCreditsInput] = useState(() => String(DEFAULT_DEGREE_MANDATORY_ELECTIVE_CREDITS));
  const [electiveCreditsInput, setElectiveCreditsInput] = useState(() => String(DEFAULT_DEGREE_ELECTIVE_CREDITS));
 
- const degreeTotalCredits = degreeMandatoryCredits + degreeElectiveCredits;
+ const degreeTotalCredits = degreeMandatoryCredits + degreeMandatoryElectiveCredits + degreeElectiveCredits;
 
  const [user, setUser] = useState(null);
  const [authLoading, setAuthLoading] = useState(true);
@@ -6478,6 +6499,13 @@ export default function App() {
  localStorage.setItem('bge_degree_mandatory_credits', String(mandVal));
  }
  }
+ if (data.degreeMandatoryElectiveCredits !== undefined && data.degreeMandatoryElectiveCredits !== null) {
+ const mandElecVal = parseInt(data.degreeMandatoryElectiveCredits, 10);
+ if (!isNaN(mandElecVal) && mandElecVal >= 0) {
+ setDegreeMandatoryElectiveCredits(mandElecVal);
+ localStorage.setItem('bge_degree_mandatory_elective_credits', String(mandElecVal));
+ }
+ }
  if (data.degreeElectiveCredits !== undefined && data.degreeElectiveCredits !== null) {
  const elecVal = parseInt(data.degreeElectiveCredits, 10);
  if (!isNaN(elecVal) && elecVal >= 0) {
@@ -6867,6 +6895,7 @@ export default function App() {
 
  const handleOpenDegreeCreditsModal = () => {
  setMandatoryCreditsInput(String(degreeMandatoryCredits));
+ setMandatoryElectiveCreditsInput(String(degreeMandatoryElectiveCredits));
  setElectiveCreditsInput(String(degreeElectiveCredits));
  setIsDegreeCreditsModalOpen(true);
  };
@@ -6874,22 +6903,26 @@ export default function App() {
  const handleSaveDegreeCredits = async (e) => {
  e.preventDefault();
  const parsedMand = parseInt(String(mandatoryCreditsInput).trim(), 10);
+ const parsedMandElec = parseInt(String(mandatoryElectiveCreditsInput).trim(), 10);
  const parsedElec = parseInt(String(electiveCreditsInput).trim(), 10);
- if (isNaN(parsedMand) || parsedMand < 0 || isNaN(parsedElec) || parsedElec < 0) return;
- if (parsedMand + parsedElec <= 0) return;
+ if (isNaN(parsedMand) || parsedMand < 0 || isNaN(parsedMandElec) || parsedMandElec < 0 || isNaN(parsedElec) || parsedElec < 0) return;
+ if (parsedMand + parsedMandElec + parsedElec <= 0) return;
 
  setDegreeMandatoryCredits(parsedMand);
+ setDegreeMandatoryElectiveCredits(parsedMandElec);
  setDegreeElectiveCredits(parsedElec);
  localStorage.setItem('bge_degree_mandatory_credits', String(parsedMand));
+ localStorage.setItem('bge_degree_mandatory_elective_credits', String(parsedMandElec));
  localStorage.setItem('bge_degree_elective_credits', String(parsedElec));
  setIsDegreeCreditsModalOpen(false);
- showToast(`Kreditszámok mentve: ${parsedMand} kötelező + ${parsedElec} szab. vál. = ${parsedMand + parsedElec} teljes kredit`);
+ showToast(`Kreditszámok mentve: ${parsedMand} kötelező + ${parsedMandElec} köt. vál. + ${parsedElec} szab. vál. = ${parsedMand + parsedMandElec + parsedElec} teljes kredit`);
 
  if (user) {
  setDoc(
  doc(db, 'users', user.uid, 'settings', 'preferences'),
  {
  degreeMandatoryCredits: parsedMand,
+ degreeMandatoryElectiveCredits: parsedMandElec,
  degreeElectiveCredits: parsedElec,
  gazdinfoCreditsResetV3: true
  },
@@ -7934,7 +7967,7 @@ export default function App() {
  id: subjId,
  semester: pastSem.code,
  courseKind: 'regular',
- courseType: row.courseType === 'elective' ? 'elective' : 'mandatory',
+ courseType: row.courseType === 'mandatory_elective' ? 'mandatory_elective' : row.courseType === 'elective' ? 'elective' : 'mandatory',
  disablePointCalc: true,
  isFailed: isFailedGrade,
  name: trimmedName,
@@ -8494,12 +8527,13 @@ export default function App() {
 
  const handleToggleCourseType = async (subj) => {
  if (!user || !subj) return;
- const nextType = (subj.courseType || 'mandatory') === 'elective' ? 'mandatory' : 'elective';
+ const cur = subj.courseType || 'mandatory';
+ const nextType = cur === 'mandatory' ? 'mandatory_elective' : cur === 'mandatory_elective' ? 'elective' : 'mandatory';
  await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
  courseType: nextType
  });
  showToast(
- `„${subj.name}” besorolása: ${nextType === 'elective' ? 'Szabadon választott' : 'Kötelező'}`
+ `„${subj.name}” besorolása: ${nextType === 'mandatory_elective' ? 'Kötelezően választott' : nextType === 'elective' ? 'Szabadon választott' : 'Kötelező'}`
  );
  };
 
@@ -9036,6 +9070,7 @@ export default function App() {
  const degreeCreditSummary = useMemo(() => {
  let totalCompleted = 0;
  let mandatoryCompleted = 0;
+ let mandatoryElectiveCompleted = 0;
  let electiveCompleted = 0;
 
  subjects.forEach(subj => {
@@ -9043,8 +9078,11 @@ export default function App() {
  if (!st.isFailed && st.projectedGrade && st.projectedGrade >= 2) {
  const cred = Number(subj.credits) || 0;
  totalCompleted += cred;
- if ((subj.courseType || 'mandatory') === 'elective') {
+ const cType = subj.courseType || 'mandatory';
+ if (cType === 'elective') {
  electiveCompleted += cred;
+ } else if (cType === 'mandatory_elective') {
+ mandatoryElectiveCompleted += cred;
  } else {
  mandatoryCompleted += cred;
  }
@@ -9054,6 +9092,7 @@ export default function App() {
  return {
  totalCompleted,
  mandatoryCompleted,
+ mandatoryElectiveCompleted,
  electiveCompleted
  };
  }, [subjects, subjectStatsMap]);
@@ -15243,7 +15282,9 @@ export default function App() {
  )
  : [];
  const alreadyPublished = templates.some(t => t.id === activeSubject.id);
- const isElective = (activeSubject.courseType || 'mandatory') === 'elective';
+ const activeCourseType = activeSubject.courseType || 'mandatory';
+ const isElective = activeCourseType === 'elective';
+ const isMandatoryElective = activeCourseType === 'mandatory_elective';
 
  const zhSummaryPct = formatPct(st.zhElert, st.zhMax);
  const pluszSummaryPct = formatPct(st.pluszElert, BONUS_POINTS_CAP);
@@ -15651,22 +15692,23 @@ export default function App() {
  {st.progressLabel}
  </span>
  )}
- <button
- type="button"
- onClick={() => handleToggleCourseType(activeSubject)}
- title="Kattints a besorolás váltásához (Kötelező / Szabadon választott)"
- className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border transition cursor-pointer ${
+ <span
+ className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${
  isElective
  ? darkMode
- ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/30'
- : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35 hover:bg-emerald-500/25'
+ ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+ : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35'
+ : isMandatoryElective
+ ? darkMode
+ ? 'bg-violet-500/20 text-violet-300 border-violet-400/40'
+ : 'bg-violet-500/15 text-violet-700 border-violet-500/35'
  : darkMode
- ? 'bg-sky-500/20 text-sky-300 border-sky-400/40 hover:bg-sky-500/30'
- : 'bg-sky-500/15 text-sky-700 border-sky-500/35 hover:bg-sky-500/25'
+ ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+ : 'bg-sky-500/15 text-sky-700 border-sky-500/35'
  }`}
  >
- {isElective ? 'Szabadon választott' : 'Kötelező'}
- </button>
+ {isElective ? 'Szabadon választott' : isMandatoryElective ? 'Kötelezően választott' : 'Kötelező'}
+ </span>
  {(st.isExamCourse || st.isIntensiveCourse) && (
  <span className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border ${
  st.isIntensiveCourse
@@ -18290,6 +18332,9 @@ export default function App() {
  const mandatoryCreditPct = degreeMandatoryCredits > 0
  ? Math.min(100, Math.round((degreeCreditSummary.mandatoryCompleted / degreeMandatoryCredits) * 100))
  : 100;
+ const mandatoryElectiveCreditPct = degreeMandatoryElectiveCredits > 0
+ ? Math.min(100, Math.round((degreeCreditSummary.mandatoryElectiveCompleted / degreeMandatoryElectiveCredits) * 100))
+ : 100;
  const electiveCreditPct = degreeElectiveCredits > 0
  ? Math.min(100, Math.round((degreeCreditSummary.electiveCompleted / degreeElectiveCredits) * 100))
  : 100;
@@ -19330,7 +19375,7 @@ export default function App() {
  Képzési kreditelőrehaladás
  </h2>
  <p className={`text-xs mt-0.5 leading-relaxed ${textMuted}`}>
- A {degreeTotalCredits} kredites oklevélhez szükséges összes ({degreeMandatoryCredits} kötelező + {degreeElectiveCredits} szab. választott) kredit állása.
+ A {degreeTotalCredits} kredites oklevélhez szükséges összes ({degreeMandatoryCredits} kötelező + {degreeMandatoryElectiveCredits} köt. választott + {degreeElectiveCredits} szab. választott) kredit állása.
  </p>
  </div>
  </div>
@@ -19346,7 +19391,7 @@ export default function App() {
  }`}
  >
  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-500" />
- <span>Kreditek: {degreeMandatoryCredits} + {degreeElectiveCredits}</span>
+ <span>Kreditek: {degreeMandatoryCredits} + {degreeMandatoryElectiveCredits} + {degreeElectiveCredits}</span>
  <Pencil className="w-3 h-3 opacity-70" />
  </button>
  </div>
@@ -19374,7 +19419,7 @@ export default function App() {
 
  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
  <p className={`text-[11px] ${textMuted}`}>
- Automatikusan számolva: {degreeMandatoryCredits} kötelező + {degreeElectiveCredits} szab. választott
+ Automatikusan számolva: {degreeMandatoryCredits} kötelező + {degreeMandatoryElectiveCredits} köt. választott + {degreeElectiveCredits} szab. választott
  </p>
  <p className={`text-xs ${textMuted} ml-auto`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeTotalCredits - degreeCreditSummary.totalCompleted)}</strong> kr.
@@ -19389,30 +19434,30 @@ export default function App() {
  </div>
  </div>
 
- <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+ <div className="grid grid-cols-3 gap-2 sm:gap-3">
  <div
  onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
  title="Kattints a kötelező kreditszám szerkesztéséhez"
- className={`rounded-xl border p-3 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
+ className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
  darkMode
  ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
  : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
  }`}
  >
- <div className="flex items-start justify-between gap-1.5 mb-2">
+ <div className="flex items-start justify-between gap-1 mb-2">
  <div className="min-w-0">
- <p className={`text-[10px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
  darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
  }`}>
- <span>Kötelező</span>
- <Pencil className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
+ <span className="truncate">Kötelező</span>
+ <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
  </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
  {degreeCreditSummary.mandatoryCompleted}{' '}
- <span className={`text-xs font-semibold ${textMuted}`}>/ {degreeMandatoryCredits}</span>
+ <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeMandatoryCredits}</span>
  </p>
  </div>
- <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold shrink-0 ${
+ <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
  darkMode
  ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
  : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
@@ -19421,7 +19466,7 @@ export default function App() {
  </span>
  </div>
  <div>
- <div className={`w-full h-2 rounded-full overflow-hidden ${
+ <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
  darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
  }`}>
  <div
@@ -19429,7 +19474,7 @@ export default function App() {
  style={{ width: `${mandatoryCreditPct}%` }}
  />
  </div>
- <p className={`text-[10px] sm:text-[11px] mt-1 ${textMuted}`}>
+ <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryCredits - degreeCreditSummary.mandatoryCompleted)}</strong> kr.
  </p>
  </div>
@@ -19437,27 +19482,72 @@ export default function App() {
 
  <div
  onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
- title="Kattints a szabadon választott kreditszám szerkesztéséhez"
- className={`rounded-xl border p-3 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
+ title="Kattints a kötelezően választott kreditszám szerkesztéséhez"
+ className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
  darkMode
  ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
  : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
  }`}
  >
- <div className="flex items-start justify-between gap-1.5 mb-2">
+ <div className="flex items-start justify-between gap-1 mb-2">
  <div className="min-w-0">
- <p className={`text-[10px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
  darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
  }`}>
- <span>Szab. választott</span>
- <Pencil className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
+ <span className="truncate">Köt. választott</span>
+ <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
  </p>
- <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {degreeCreditSummary.electiveCompleted}{' '}
- <span className={`text-xs font-semibold ${textMuted}`}>/ {degreeElectiveCredits}</span>
+ <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {degreeCreditSummary.mandatoryElectiveCompleted}{' '}
+ <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeMandatoryElectiveCredits}</span>
  </p>
  </div>
- <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold shrink-0 ${
+ <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
+ darkMode
+ ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
+ : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
+ }`}>
+ {mandatoryElectiveCreditPct}%
+ </span>
+ </div>
+ <div>
+ <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
+ darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
+ }`}>
+ <div
+ className="h-full bg-[#5c7896] transition-all duration-300 rounded-full"
+ style={{ width: `${mandatoryElectiveCreditPct}%` }}
+ />
+ </div>
+ <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
+ Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryElectiveCredits - degreeCreditSummary.mandatoryElectiveCompleted)}</strong> kr.
+ </p>
+ </div>
+ </div>
+
+ <div
+ onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
+ title="Kattints a szabadon választott kreditszám szerkesztéséhez"
+ className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
+ darkMode
+ ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
+ : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
+ }`}
+ >
+ <div className="flex items-start justify-between gap-1 mb-2">
+ <div className="min-w-0">
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
+ }`}>
+ <span className="truncate">Szab. választott</span>
+ <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
+ </p>
+ <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
+ {degreeCreditSummary.electiveCompleted}{' '}
+ <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeElectiveCredits}</span>
+ </p>
+ </div>
+ <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
  darkMode
  ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
  : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
@@ -19466,7 +19556,7 @@ export default function App() {
  </span>
  </div>
  <div>
- <div className={`w-full h-2 rounded-full overflow-hidden ${
+ <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
  darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
  }`}>
  <div
@@ -19474,7 +19564,7 @@ export default function App() {
  style={{ width: `${electiveCreditPct}%` }}
  />
  </div>
- <p className={`text-[10px] sm:text-[11px] mt-1 ${textMuted}`}>
+ <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeElectiveCredits - degreeCreditSummary.electiveCompleted)}</strong> kr.
  </p>
  </div>
@@ -20717,7 +20807,9 @@ export default function App() {
  {semesterSubjects.map(subj => {
  const st = subjectStatsMap[subj.id] || calcStats(subj);
  const hasJokerInSubject = (subj.assessments || []).some(a => a.isJokerRewritten);
- const isElective = (subj.courseType || 'mandatory') === 'elective';
+ const subjCourseType = subj.courseType || 'mandatory';
+ const isElective = subjCourseType === 'elective';
+ const isMandatoryElective = subjCourseType === 'mandatory_elective';
  const alairasMin = Number(subj.alairasMin) || 0;
  const megajanlottMin = st.megajanlottMin;
  const megajanlottMinZH = st.megajanlottMinZH;
@@ -20855,25 +20947,23 @@ export default function App() {
  </span>
  )}
  <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleToggleCourseType(subj);
- }}
- title="Kattints a besorolás váltásához (Kötelező / Szabadon választott)"
- className={`px-2 py-0.5 text-[10px] font-bold rounded-full border transition cursor-pointer ${
+ <span
+ className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  isElective
  ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+ : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ : isMandatoryElective
+ ? darkMode
+ ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
+ : 'bg-violet-50 text-violet-700 border-violet-300'
  : darkMode
- ? 'bg-sky-500/15 text-sky-300 border-sky-500/35 hover:bg-sky-500/25'
- : 'bg-sky-50 text-sky-700 border-sky-300 hover:bg-sky-100'
+ ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+ : 'bg-sky-50 text-sky-700 border-sky-300'
  }`}
  >
- {isElective ? 'Szabadon választott' : 'Kötelező'}
- </button>
+ {isElective ? 'Szabadon választott' : isMandatoryElective ? 'Kötelezően választott' : 'Kötelező'}
+ </span>
  {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
  <span
  title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
@@ -21014,25 +21104,23 @@ export default function App() {
  </span>
  )}
  <span className="text-xs font-semibold text-amber-500">{subj.credits} kredit</span>
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleToggleCourseType(subj);
- }}
- title="Kattints a besorolás váltásához (Kötelező / Szabadon választott)"
- className={`px-2 py-0.5 text-[10px] font-bold rounded-full border transition cursor-pointer ${
+ <span
+ className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${
  isElective
  ? darkMode
- ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
- : 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+ ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+ : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ : isMandatoryElective
+ ? darkMode
+ ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
+ : 'bg-violet-50 text-violet-700 border-violet-300'
  : darkMode
- ? 'bg-sky-500/15 text-sky-300 border-sky-500/35 hover:bg-sky-500/25'
- : 'bg-sky-50 text-sky-700 border-sky-300 hover:bg-sky-100'
+ ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+ : 'bg-sky-50 text-sky-700 border-sky-300'
  }`}
  >
- {isElective ? 'Szabadon választott' : 'Kötelező'}
- </button>
+ {isElective ? 'Szabadon választott' : isMandatoryElective ? 'Kötelezően választott' : 'Kötelező'}
+ </span>
  {!st.isExamCourse && !st.isIntensiveCourse && !st.isGradeOnlyCard && st.zhTotalCount > 0 && (
  <span
  title={`Megírt ZH-k: ${st.zhWrittenCount} / ${st.zhTotalCount}`}
@@ -21914,7 +22002,7 @@ export default function App() {
  activePastSem.code,
  row.rowId,
  'courseType',
- row.courseType === 'elective' ? 'mandatory' : 'elective'
+ row.courseType === 'mandatory' ? 'mandatory_elective' : row.courseType === 'mandatory_elective' ? 'elective' : 'mandatory'
  )
  }
  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer ${
@@ -21922,12 +22010,16 @@ export default function App() {
  ? darkMode
  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
  : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+ : row.courseType === 'mandatory_elective'
+ ? darkMode
+ ? 'bg-violet-500/15 text-violet-300 border-violet-500/35'
+ : 'bg-violet-50 text-violet-700 border-violet-300'
  : darkMode
  ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
  : 'bg-sky-50 text-sky-700 border-sky-300'
  }`}
  >
- {row.courseType === 'elective' ? 'Szab. választott' : 'Kötelező'}
+ {row.courseType === 'elective' ? 'Szab. választott' : row.courseType === 'mandatory_elective' ? 'Köt. választott' : 'Kötelező'}
  </button>
  <button
  data-no-glass="true"
@@ -23809,7 +23901,7 @@ export default function App() {
  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
  darkMode ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'
  }`}>
- {(subj.courseType || 'mandatory') === 'elective' ? 'Szab. vál.' : 'Kötelező'}
+ {(subj.courseType || 'mandatory') === 'elective' ? 'Szab. vál.' : (subj.courseType || 'mandatory') === 'mandatory_elective' ? 'Köt. vál.' : 'Kötelező'}
  </span>
  {finalGrade !== null && (
  <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold border ${
@@ -23985,7 +24077,7 @@ export default function App() {
  {subj.name}
  </p>
  <p className={`text-[10px] ${textMuted}`}>
- {subj.credits} kredit • {subj.isIntensive ? 'Intenzív heti' : subj.courseKind === 'exam' ? 'Vizsgakurzus' : (subj.courseType === 'elective' ? 'Szabadon választott' : 'Kötelező')}
+ {subj.credits} kredit • {subj.isIntensive ? 'Intenzív heti' : subj.courseKind === 'exam' ? 'Vizsgakurzus' : (subj.courseType === 'elective' ? 'Szabadon választott' : subj.courseType === 'mandatory_elective' ? 'Kötelezően választott' : 'Kötelező')}
  </p>
  </div>
  </div>
@@ -24653,12 +24745,15 @@ export default function App() {
  <AnimatedPresence show={Boolean(isDegreeCreditsModalOpen)} variant="modal" duration={240}>
  {isDegreeCreditsModalOpen && (() => {
  const draftMand = parseInt(String(mandatoryCreditsInput).trim(), 10);
+ const draftMandElec = parseInt(String(mandatoryElectiveCreditsInput).trim(), 10);
  const draftElec = parseInt(String(electiveCreditsInput).trim(), 10);
  const isDraftValid =
  !isNaN(draftMand) && draftMand >= 0 &&
+ !isNaN(draftMandElec) && draftMandElec >= 0 &&
  !isNaN(draftElec) && draftElec >= 0 &&
- draftMand + draftElec > 0;
+ draftMand + draftMandElec + draftElec > 0;
  const previewTotal = (!isNaN(draftMand) && draftMand >= 0 ? draftMand : 0) +
+ (!isNaN(draftMandElec) && draftMandElec >= 0 ? draftMandElec : 0) +
  (!isNaN(draftElec) && draftElec >= 0 ? draftElec : 0);
 
  return (
@@ -24679,7 +24774,7 @@ export default function App() {
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Képzési kreditek beállítása</h2>
  <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
- Kötelező + szabadon választott kreditek a szakod szerint
+ Kötelező + kötelezően választott + szabadon választott kreditek
  </p>
  </div>
  </div>
@@ -24695,10 +24790,10 @@ export default function App() {
 
  <form onSubmit={handleSaveDegreeCredits} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <p className={`text-xs leading-relaxed ${textMuted}`}>
- Add meg a szakod mintatantervében előírt <strong>kötelező</strong> és <strong>szabadon választott</strong> kreditek számát — a teljes oklevélkreditet ezek összegéből automatikusan számoljuk ki:
+ Add meg a szakod mintatantervében előírt <strong>kötelező</strong>, <strong>kötelezően választott</strong> és <strong>szabadon választott</strong> kreditek számát — a teljes oklevélkreditet ezek összegéből automatikusan számoljuk ki:
  </p>
 
- <div className="grid grid-cols-2 gap-3">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
  <div>
  <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>
  Kötelező kreditek
@@ -24712,6 +24807,23 @@ export default function App() {
  placeholder="Pl. 198"
  value={mandatoryCreditsInput}
  onChange={e => setMandatoryCreditsInput(e.target.value)}
+ className={`w-full border rounded-xl px-3.5 py-2.5 font-extrabold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <div>
+ <label className={`block text-xs font-semibold mb-1.5 ${textMuted}`}>
+ Kötelezően választott
+ </label>
+ <input
+ type="number"
+ min="0"
+ max="500"
+ step="1"
+ required
+ placeholder="Pl. 18"
+ value={mandatoryElectiveCreditsInput}
+ onChange={e => setMandatoryElectiveCreditsInput(e.target.value)}
  className={`w-full border rounded-xl px-3.5 py-2.5 font-extrabold focus:outline-none ${inputStyle}`}
  />
  </div>
@@ -24744,7 +24856,7 @@ export default function App() {
  Kiszámolt teljes kreditszám
  </p>
  <p className={`text-[11px] ${textMuted}`}>
- {!isNaN(draftMand) && draftMand >= 0 ? draftMand : 0} kötelező + {!isNaN(draftElec) && draftElec >= 0 ? draftElec : 0} szab. választott
+ {!isNaN(draftMand) && draftMand >= 0 ? draftMand : 0} kötelező + {!isNaN(draftMandElec) && draftMandElec >= 0 ? draftMandElec : 0} köt. választott + {!isNaN(draftElec) && draftElec >= 0 ? draftElec : 0} szab. választott
  </p>
  </div>
  <p className={`text-2xl font-extrabold ${textStrong}`}>
@@ -27539,7 +27651,7 @@ export default function App() {
  </p>
  </div>
 
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
  <button
  type="button"
  onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory', isIntensive: false })}
@@ -27556,7 +27668,27 @@ export default function App() {
  {(editingSubject.courseType || 'mandatory') === 'mandatory' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
  </div>
  <p className={`text-xs leading-relaxed ${(editingSubject.courseType || 'mandatory') === 'mandatory' ? 'text-sky-100' : textMuted}`}>
- A mintatanterv szerinti kötelező vagy kötelezően választott szakmai tantárgy.
+ A mintatanterv szerinti kötelező tantárgy.
+ </p>
+ </button>
+
+ <button
+ type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory_elective' })}
+ className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+ editingSubject.courseType === 'mandatory_elective'
+ ? 'bg-violet-600 text-white border-violet-500 shadow-md'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-sm font-extrabold">Kötelezően választott</span>
+ {editingSubject.courseType === 'mandatory_elective' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
+ </div>
+ <p className={`text-xs leading-relaxed ${editingSubject.courseType === 'mandatory_elective' ? 'text-violet-100' : textMuted}`}>
+ A kötelezően választott kreditkeretbe számító tantárgy.
  </p>
  </button>
 
@@ -27572,7 +27704,7 @@ export default function App() {
  }`}
  >
  <div className="flex items-center justify-between gap-2">
- <span className="text-sm font-extrabold">Szabadon választott tárgy</span>
+ <span className="text-sm font-extrabold">Szabadon választott</span>
  {editingSubject.courseType === 'elective' && <CheckCircle2 className="w-5 h-5 shrink-0" />}
  </div>
  <p className={`text-xs leading-relaxed ${editingSubject.courseType === 'elective' ? 'text-emerald-100' : textMuted}`}>
@@ -28278,7 +28410,7 @@ export default function App() {
  </div>
  </div>
 
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
  <button
  type="button"
  onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory', isIntensive: false })}
@@ -28301,6 +28433,26 @@ export default function App() {
 
  <button
  type="button"
+ onClick={() => setEditingSubject({ ...editingSubject, courseType: 'mandatory_elective' })}
+ className={`p-3.5 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
+ editingSubject.courseType === 'mandatory_elective'
+ ? 'bg-violet-600 text-white border-violet-500 shadow-sm'
+ : darkMode
+ ? 'bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700'
+ : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
+ }`}
+ >
+ <div className="flex items-center justify-between gap-2">
+ <span className="text-xs sm:text-sm font-extrabold">Kötelezően választott</span>
+ {editingSubject.courseType === 'mandatory_elective' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+ </div>
+ <p className={`text-[11px] leading-snug ${editingSubject.courseType === 'mandatory_elective' ? 'text-violet-100' : textMuted}`}>
+ A kötelezően választott keretbe számít.
+ </p>
+ </button>
+
+ <button
+ type="button"
  onClick={() => setEditingSubject({ ...editingSubject, courseType: 'elective' })}
  className={`p-3.5 rounded-xl border-2 text-left transition cursor-pointer space-y-1 ${
  editingSubject.courseType === 'elective'
@@ -28311,7 +28463,7 @@ export default function App() {
  }`}
  >
  <div className="flex items-center justify-between gap-2">
- <span className="text-xs sm:text-sm font-extrabold">Szabadon választott tárgy</span>
+ <span className="text-xs sm:text-sm font-extrabold">Szabadon választott</span>
  {editingSubject.courseType === 'elective' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
  </div>
  <p className={`text-[11px] leading-snug ${editingSubject.courseType === 'elective' ? 'text-emerald-100' : textMuted}`}>

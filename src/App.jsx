@@ -6729,6 +6729,7 @@ export default function App() {
  const heartbeatTimer = setInterval(() => {
  if (document.visibilityState === 'visible') {
  updatePresence(true, false);
+ }
  }, HEARTBEAT_INTERVAL_MS);
 
  const handleVisibility = () => {

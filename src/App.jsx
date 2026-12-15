@@ -891,6 +891,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.2',
+    date: '2026. 12. 15.',
+    time: '16:33',
+    changes: [
+      'Egységesített gombmagasság a felső fejlécben: a NEXUS órarendtervező, a Visszajelzés és az értesítési csengő gomb mostantól pontosan ugyanakkora magasságú mobilon és asztali nézetben is'
+    ]
+  },
+  {
     version: 'v3.19.1',
     date: '2026. 12. 15.',
     time: '16:26',
@@ -15766,10 +15774,10 @@ export default function App() {
 
  const renderNoticeboardBellButton = (isDarkHeader = false) => {
  const btnClass = isDarkHeader
- ? 'p-2 rounded-lg bg-slate-800/60 hover:bg-slate-700/75 text-amber-400 border border-white/15 transition cursor-pointer relative shrink-0'
+ ? 'h-9 w-9 sm:h-8 sm:w-8 rounded-lg bg-slate-800/60 hover:bg-slate-700/75 text-amber-400 border border-white/15 inline-flex items-center justify-center transition cursor-pointer relative shrink-0'
  : darkMode
- ? 'p-2 sm:p-1.5 rounded-lg bg-slate-900/55 hover:bg-slate-800/75 text-amber-400 border border-white/15 transition cursor-pointer relative shrink-0'
- : 'p-2 sm:p-1.5 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-600 border border-white/80 shadow-2xs transition cursor-pointer relative shrink-0';
+ ? 'h-9 w-9 sm:h-8 sm:w-8 rounded-lg bg-slate-900/55 hover:bg-slate-800/75 text-amber-400 border border-white/15 inline-flex items-center justify-center transition cursor-pointer relative shrink-0'
+ : 'h-9 w-9 sm:h-8 sm:w-8 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-600 border border-white/80 shadow-2xs inline-flex items-center justify-center transition cursor-pointer relative shrink-0';
 
  return (
  <button
@@ -15806,16 +15814,16 @@ export default function App() {
 
  const renderTopFeedbackButton = (isDarkHeader = false) => {
  const btnClass = isDarkHeader
- ? 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700/75 text-amber-400 border border-white/15 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
+ ? 'h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-slate-800/60 hover:bg-slate-700/75 text-amber-400 border border-white/15 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
  : darkMode
- ? 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900/55 hover:bg-slate-800/75 text-amber-400 border border-white/15 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
- : 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-700 border border-white/80 shadow-2xs text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0';
+ ? 'h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-slate-900/55 hover:bg-slate-800/75 text-amber-400 border border-white/15 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
+ : 'h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-700 border border-white/80 shadow-2xs text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0';
 
  const nexusLinkClass = isDarkHeader
- ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800/65 hover:bg-violet-950/70 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
+ ? 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-slate-800/65 hover:bg-violet-950/70 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
  : darkMode
- ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-900/60 hover:bg-violet-950/65 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
- : 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-white/65 hover:bg-violet-50/90 text-slate-800 border border-violet-300/80 hover:border-violet-400 shadow-2xs text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0';
+ ? 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-slate-900/60 hover:bg-violet-950/65 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
+ : 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-white/65 hover:bg-violet-50/90 text-slate-800 border border-violet-300/80 hover:border-violet-400 shadow-2xs text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0';
 
  return (
  <>
@@ -15827,13 +15835,13 @@ export default function App() {
  aria-label="Tervezd meg az órarended a NEXUS felületén"
  className={nexusLinkClass}
  >
- <span className="leading-tight max-w-[78px] sm:max-w-none sm:whitespace-nowrap">
+ <span className="leading-[1.1] max-w-[76px] sm:max-w-none sm:whitespace-nowrap">
  Tervezd meg az órarended:
  </span>
  <img
  src={NEXUS_LOGO_DATA_URI}
  alt="NEXUS"
- className="h-4 sm:h-5 w-auto object-contain shrink-0"
+ className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
  />
  </a>
 

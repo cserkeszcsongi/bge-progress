@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.19',
+    date: '2026. 12. 15.',
+    time: '22:03',
+    changes: [
+      'Piros figyelmeztető sáv a ZH-k szekcióban, ha valamelyik ZH max pontszáma üres (a CoSpace tárgy előadás színterében a Tantárgyleírás Excel fájl Tárgyteljesítési feltételek munkalapján érhető el)'
+    ]
+  },
+  {
     version: 'v3.19.18',
     date: '2026. 12. 15.',
     time: '21:55',
@@ -17911,6 +17919,28 @@ export default function App() {
     })}
    </div>
   );
+ })()}
+
+ {(() => {
+ const hasMissingZhMax = !st.isIntensiveCourse && zhItems.some(zh => (
+ zh.max === null || zh.max === undefined || String(zh.max).trim() === '' || isNaN(Number(zh.max))
+ ));
+ if (!hasMissingZhMax) return null;
+ return (
+ <div
+ role="alert"
+ className={`mb-2.5 px-3.5 py-2.5 rounded-xl border flex items-start gap-2.5 text-xs ${
+ darkMode
+ ? 'bg-rose-950/45 border-rose-500/60 text-rose-200'
+ : 'bg-rose-50 border-rose-300 text-rose-900'
+ }`}
+ >
+ <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${darkMode ? 'text-rose-400' : 'text-rose-600'}`} />
+ <p className="font-semibold leading-relaxed">
+ Ki kell tölteni a ZH-k max pontszámát! Ez a <strong className={darkMode ? 'text-white' : 'text-rose-950'}>CoSpace</strong>-ben a tárgy <strong className={darkMode ? 'text-white' : 'text-rose-950'}>előadás színterében</strong> a <strong className={darkMode ? 'text-white' : 'text-rose-950'}>Tantárgyleírás</strong> Excel fájl <strong className={darkMode ? 'text-white' : 'text-rose-950'}>Tárgyteljesítési feltételek</strong> munkalapján érhető el.
+ </p>
+ </div>
+ );
  })()}
 
  {zhItems.length === 0 ? (

@@ -952,6 +952,16 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.20',
+    date: '2026. 12. 15.',
+    time: '22:13',
+    changes: [
+      'Eltávolítva a Félév statisztikái ikon pulzálása, a pattern animáció folytonos loopra finomítva',
+      'A jelenléti statisztikákból kiszűrve azok a tárgyak, amelyeknek nincs gyakorlatuk vagy előadásuk (0 alkalom)',
+      'A Félév statisztikái gomb kis kompakt gombként jelenik meg, amíg a ZH-s tárgyakból nincs legalább 2 megírt ZH eredmény, és csak utána vált nagy, hangsúlyos animált kártyára'
+    ]
+  },
+  {
     version: 'v3.19.19',
     date: '2026. 12. 15.',
     time: '22:03',
@@ -13060,30 +13070,32 @@ export default function App() {
  const pTot = Math.max(Number(st.totalClasses) || 0, toArraySafe(subj.attendanceSessions).length);
  const pRem = Math.max(0, pTot - pPres - pAbs);
 
- totalPracticePresent += pPres;
- totalPracticeAbsent += pAbs;
- totalPracticeClasses += pTot;
+ if (pTot > 0) {
+  totalPracticePresent += pPres;
+  totalPracticeAbsent += pAbs;
+  totalPracticeClasses += pTot;
 
- const minAttAlairasVal = Number(st.minAttAlairas) || 0;
- const minAttMegajanlottVal = Number(st.minAttMegajanlott) || 0;
- const hasReachedMegajanlottAttendance = pTot > 0 && minAttMegajanlottVal > 0 && pPres >= minAttMegajanlottVal;
- const hasReachedAlairasAttendance = pTot > 0 && minAttAlairasVal > 0 && pPres >= minAttAlairasVal;
+  const minAttAlairasVal = Number(st.minAttAlairas) || 0;
+  const minAttMegajanlottVal = Number(st.minAttMegajanlott) || 0;
+  const hasReachedMegajanlottAttendance = minAttMegajanlottVal > 0 && pPres >= minAttMegajanlottVal;
+  const hasReachedAlairasAttendance = minAttAlairasVal > 0 && pPres >= minAttAlairasVal;
 
- practiceRows.push({
- id: subj.id,
- name: subj.name || 'Névtelen tárgy',
- practicePresent: pPres,
- practiceAbsent: pAbs,
- practiceRemaining: pRem,
- practiceTotal: pTot,
- practicePresentPct: pTot > 0 ? Math.min(100, Math.max(0, Math.round((pPres / pTot) * 100))) : null,
- practiceAbsentPct: pTot > 0 ? Math.min(100, Math.max(0, Math.round((pAbs / pTot) * 100))) : 0,
- minAttAlairas: minAttAlairasVal,
- minAttMegajanlott: minAttMegajanlottVal,
- hasReachedAlairasAttendance,
- hasReachedMegajanlottAttendance,
- attendanceAlairasPossible: Boolean(st.attendanceAlairasPossible)
- });
+  practiceRows.push({
+  id: subj.id,
+  name: subj.name || 'Névtelen tárgy',
+  practicePresent: pPres,
+  practiceAbsent: pAbs,
+  practiceRemaining: pRem,
+  practiceTotal: pTot,
+  practicePresentPct: Math.min(100, Math.max(0, Math.round((pPres / pTot) * 100))),
+  practiceAbsentPct: Math.min(100, Math.max(0, Math.round((pAbs / pTot) * 100))),
+  minAttAlairas: minAttAlairasVal,
+  minAttMegajanlott: minAttMegajanlottVal,
+  hasReachedAlairasAttendance,
+  hasReachedMegajanlottAttendance,
+  attendanceAlairasPossible: Boolean(st.attendanceAlairasPossible)
+  });
+ }
 
  if (st.hasLectures) {
  const lPres = Number(st.lecturePresentCount) || 0;
@@ -13091,20 +13103,22 @@ export default function App() {
  const lTot = Math.max(Number(st.totalLectures) || 0, pTot, toArraySafe(subj.lectureAttendanceSessions).length);
  const lRem = Math.max(0, lTot - lPres - lAbs);
 
- totalLecturePresent += lPres;
- totalLectureAbsent += lAbs;
- totalLectureClasses += lTot;
+ if (lTot > 0) {
+  totalLecturePresent += lPres;
+  totalLectureAbsent += lAbs;
+  totalLectureClasses += lTot;
 
- lectureRows.push({
- id: subj.id,
- name: subj.name || 'Névtelen tárgy',
- lecturePresent: lPres,
- lectureAbsent: lAbs,
- lectureRemaining: lRem,
- lectureTotal: lTot,
- lecturePresentPct: lTot > 0 ? Math.min(100, Math.max(0, Math.round((lPres / lTot) * 100))) : null,
- lectureAbsentPct: lTot > 0 ? Math.min(100, Math.max(0, Math.round((lAbs / lTot) * 100))) : 0
- });
+  lectureRows.push({
+  id: subj.id,
+  name: subj.name || 'Névtelen tárgy',
+  lecturePresent: lPres,
+  lectureAbsent: lAbs,
+  lectureRemaining: lRem,
+  lectureTotal: lTot,
+  lecturePresentPct: Math.min(100, Math.max(0, Math.round((lPres / lTot) * 100))),
+  lectureAbsentPct: Math.min(100, Math.max(0, Math.round((lAbs / lTot) * 100)))
+  });
+ }
  }
  });
 
@@ -20137,16 +20151,10 @@ export default function App() {
  display: flex;
  width: max-content;
  flex-shrink: 0;
- animation: bgeStatsPatternDrift 24s linear infinite;
+ animation: bgeStatsPatternDrift 22s linear infinite;
  will-change: transform;
- }
- @keyframes bgeStatsIconLoop {
- 0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
- 50% { transform: translate3d(0, -2px, 0) scale(1.06); }
- }
- .bge-stats-icon-loop {
- animation: bgeStatsIconLoop 2.8s ease-in-out infinite;
- will-change: transform;
+ backface-visibility: hidden;
+ transform: translate3d(0, 0, 0);
  }
 
  .bge-fluid-app.bge-reduce-motion,
@@ -21909,128 +21917,170 @@ export default function App() {
   </div>
  </section>
 
- <div className="mb-5">
- <button
- type="button"
- onClick={() => setIsSemesterStatsOpen(true)}
- className={`group relative overflow-hidden w-full px-4 sm:px-5 py-4 sm:py-5 rounded-2xl border-2 shadow-md hover:shadow-lg flex items-center justify-between gap-3 transition-all duration-300 cursor-pointer ${
- isOledMode
- ? 'bg-black hover:bg-slate-950 border-amber-400/40 hover:border-amber-400/75 text-slate-100'
- : darkMode
- ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/35 hover:from-slate-800/95 hover:to-amber-950/50 border-amber-400/35 hover:border-amber-400/70 text-slate-100'
- : 'bg-gradient-to-r from-white via-amber-50/40 to-amber-100/50 hover:from-amber-50/60 hover:to-amber-100/80 border-amber-300/80 hover:border-amber-400 text-slate-900'
- }`}
- >
- {/* Animated faint pattern background with statistical icons & BGE logo */}
- <div
- aria-hidden="true"
- className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
- isOledMode
- ? 'opacity-[0.22] group-hover:opacity-[0.30]'
- : darkMode
- ? 'opacity-[0.15] group-hover:opacity-[0.22]'
- : 'opacity-[0.18] group-hover:opacity-[0.26]'
- }`}
- >
- <div
- className="absolute -inset-x-20 -inset-y-16 flex items-center"
- style={{ transform: 'rotate(-8deg)' }}
- >
- <div className="bge-stats-pattern-track">
- {[0, 1].map((dupIdx) => (
- <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
- {[0, 1, 2, 3, 4].map((rowIdx) => (
- <div
- key={rowIdx}
- className="flex items-center"
- >
- {Array.from({ length: 24 }, (_, cellIdx) => {
- const kind = (cellIdx + rowIdx * 2) % 4;
- return (
- <span
- key={cellIdx}
- className="w-10 h-7 flex items-center justify-center shrink-0"
- >
- {kind === 0 ? (
- <img
- src="/logo.png"
- onError={(e) => {
- e.currentTarget.onerror = null;
- e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
- }}
- alt=""
- className={`w-5 h-5 object-contain ${isOledMode ? 'grayscale brightness-200 contrast-125' : darkMode ? 'grayscale brightness-150' : 'grayscale brightness-50 contrast-125'}`}
- />
- ) : kind === 1 ? (
- <BarChart3
- className={`w-4 h-4 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
- />
- ) : kind === 2 ? (
- <svg
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- strokeLinecap="round"
- strokeLinejoin="round"
- className={`w-4 h-4 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
- >
- <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
- <path d="M22 12A10 10 0 0 0 12 2v10z" />
- </svg>
- ) : (
- <svg
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- strokeWidth="2"
- strokeLinecap="round"
- strokeLinejoin="round"
- className={`w-4 h-4 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
- >
- <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
- <polyline points="16 7 22 7 22 13" />
- </svg>
- )}
- </span>
- );
- })}
- </div>
- ))}
- </div>
- ))}
- </div>
- </div>
- </div>
+ {(() => {
+  const subjectsWithZhs = (semesterSubjects || []).filter((subj) => {
+   if (!subj || subj.disablePointCalc || subj.courseKind === 'exam') return false;
+   const zhs = toArraySafe(subj.assessments).filter(a => a && a.category === 'ZH');
+   return zhs.length > 0;
+  });
+  const hasSubjectsAndZhs = semesterSubjects.length > 0 && subjectsWithZhs.length > 0;
+  const allSubjectsHaveMinTwoGradedZhs = hasSubjectsAndZhs && subjectsWithZhs.every((subj) => {
+   const zhs = toArraySafe(subj.assessments).filter(a => a && a.category === 'ZH');
+   const gradedCount = zhs.filter((zh) => {
+    const v = getEffectiveScore(zh);
+    return v !== null && v !== undefined && String(v).trim() !== '' && !isNaN(Number(v));
+   }).length;
+   const requiredGradedCount = Math.min(2, zhs.length);
+   return gradedCount >= requiredGradedCount && gradedCount > 0;
+  });
 
- <span className="relative z-10 inline-flex items-center gap-3 min-w-0 text-left">
- <span className={`bge-stats-icon-loop w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-xs ${
- darkMode
- ? 'bg-amber-400/15 border-amber-400/35 text-amber-400'
- : 'bg-amber-100 border-amber-300 text-amber-600'
- }`}>
- <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />
- </span>
- <span className="min-w-0">
- <span className="block text-sm sm:text-base font-extrabold tracking-tight truncate">
- Félév statisztikái
- </span>
- <span className={`block text-[11px] sm:text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
- Jelenlétek, ZH / vizsga eredmények és jegyeloszlás
- </span>
- </span>
- </span>
+  if (!allSubjectsHaveMinTwoGradedZhs) {
+   return (
+    <div className="mb-4 flex items-center justify-end">
+     <button
+      type="button"
+      onClick={() => setIsSemesterStatsOpen(true)}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-xs transition cursor-pointer ${
+       isOledMode
+        ? 'bg-black hover:bg-slate-950 border-slate-700 hover:border-amber-400/60 text-slate-200'
+        : darkMode
+         ? 'bg-slate-900/85 hover:bg-slate-800 border-slate-700/80 hover:border-amber-400/50 text-slate-200'
+         : 'bg-white/90 hover:bg-amber-50/70 border-slate-200 hover:border-amber-400 text-slate-800'
+      }`}
+     >
+      <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+      <span>Félév statisztikái</span>
+      <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
+     </button>
+    </div>
+   );
+  }
 
- <span className={`relative z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 border transition-all duration-300 ${
- darkMode
- ? 'bg-amber-400/15 border-amber-400/35 text-amber-400 group-hover:bg-amber-400 group-hover:text-slate-950'
- : 'bg-amber-400/20 border-amber-400/50 text-amber-700 group-hover:bg-amber-400 group-hover:text-slate-950'
- }`}>
- <span>Megnyitás</span>
- <ChevronRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
- </span>
- </button>
- </div>
+  return (
+   <div className="mb-5">
+    <button
+     type="button"
+     onClick={() => setIsSemesterStatsOpen(true)}
+     className={`group relative overflow-hidden w-full px-4 sm:px-5 py-4 sm:py-5 rounded-2xl border-2 shadow-md hover:shadow-lg flex items-center justify-between gap-3 transition-all duration-300 cursor-pointer ${
+      isOledMode
+       ? 'bg-black hover:bg-slate-950 border-amber-400/55 hover:border-amber-400 text-slate-100'
+       : darkMode
+        ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/40 hover:from-slate-800/95 hover:to-amber-950/55 border-amber-400/45 hover:border-amber-400/80 text-slate-100'
+        : 'bg-gradient-to-r from-white via-amber-50/50 to-amber-100/60 hover:from-amber-50/70 hover:to-amber-100/85 border-amber-400/85 hover:border-amber-500 text-slate-900'
+     }`}
+    >
+     {/* Continuous looping pattern background with statistical icons & BGE logo */}
+     <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
+       isOledMode
+        ? 'opacity-[0.22] group-hover:opacity-[0.30]'
+        : darkMode
+         ? 'opacity-[0.15] group-hover:opacity-[0.22]'
+         : 'opacity-[0.18] group-hover:opacity-[0.26]'
+      }`}
+     >
+      <div
+       className="absolute -inset-x-20 -inset-y-16 flex items-center"
+       style={{ transform: 'rotate(-8deg)' }}
+      >
+       <div className="bge-stats-pattern-track">
+        {[0, 1].map((dupIdx) => (
+         <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
+          {[0, 1, 2, 3, 4].map((rowIdx) => (
+           <div
+            key={rowIdx}
+            className="flex items-center"
+           >
+            {Array.from({ length: 24 }, (_, cellIdx) => {
+             const kind = (cellIdx + rowIdx * 2) % 4;
+             return (
+              <span
+               key={cellIdx}
+               className="w-10 h-7 flex items-center justify-center shrink-0"
+              >
+               {kind === 0 ? (
+                <img
+                 src="/logo.png"
+                 onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png';
+                 }}
+                 alt=""
+                 className={`w-5 h-5 object-contain ${isOledMode ? 'grayscale brightness-200 contrast-125' : darkMode ? 'grayscale brightness-150' : 'grayscale brightness-50 contrast-125'}`}
+                />
+               ) : kind === 1 ? (
+                <BarChart3
+                 className={`w-4 h-4 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`}
+                />
+               ) : kind === 2 ? (
+                <svg
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 strokeWidth="2"
+                 strokeLinecap="round"
+                 strokeLinejoin="round"
+                 className={`w-4 h-4 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`}
+                >
+                 <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                 <path d="M22 12A10 10 0 0 0 12 2v10z" />
+                </svg>
+               ) : (
+                <svg
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 strokeWidth="2"
+                 strokeLinecap="round"
+                 strokeLinejoin="round"
+                 className={`w-4 h-4 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`}
+                >
+                 <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                 <polyline points="16 7 22 7 22 13" />
+                </svg>
+               )}
+              </span>
+             );
+            })}
+           </div>
+          ))}
+         </div>
+        ))}
+       </div>
+      </div>
+     </div>
+
+     <span className="relative z-10 inline-flex items-center gap-3 min-w-0 text-left">
+      <span className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-xs ${
+       darkMode
+        ? 'bg-amber-400/15 border-amber-400/35 text-amber-400'
+        : 'bg-amber-100 border-amber-300 text-amber-600'
+      }`}>
+       <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />
+      </span>
+      <span className="min-w-0">
+       <span className="block text-sm sm:text-base font-extrabold tracking-tight truncate">
+        Félév statisztikái
+       </span>
+       <span className={`block text-[11px] sm:text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+        Jelenlétek, ZH / vizsga eredmények és jegyeloszlás
+       </span>
+      </span>
+     </span>
+
+     <span className={`relative z-10 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 border transition-all duration-300 ${
+      darkMode
+       ? 'bg-amber-400/15 border-amber-400/35 text-amber-400 group-hover:bg-amber-400 group-hover:text-slate-950'
+       : 'bg-amber-400/20 border-amber-400/50 text-amber-700 group-hover:bg-amber-400 group-hover:text-slate-950'
+     }`}>
+      <span>Megnyitás</span>
+      <ChevronRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+     </span>
+    </button>
+   </div>
+  );
+ })()}
 
  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
  <div className="flex items-center gap-2">

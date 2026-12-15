@@ -889,6 +889,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.18.2',
+    date: '2026. 12. 15.',
+    time: '15:46',
+    changes: [
+      'Visszaállítva a különálló, alapértelmezetten nyitott „Ma esedékes” és „Eredményre vár” ablak a féléves dashboard tetején, így a mai teendők és az eredményre váró tételek azonnal szem előtt vannak'
+    ]
+  },
+  {
     version: 'v3.18.1',
     date: '2026. 12. 15.',
     time: '15:38',
@@ -12795,7 +12803,7 @@ export default function App() {
   };
  }, [semesterZhSummary, semesterSubjects, subjectStatsMap]);
 
- const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(true);
+ const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(false);
  const [isAwaitingBoxCollapsed, setIsAwaitingBoxCollapsed] = useState(false);
  const [todayScoreDrafts, setTodayScoreDrafts] = useState({});
  const [savingTodayItemKey, setSavingTodayItemKey] = useState(null);
@@ -20713,111 +20721,84 @@ export default function App() {
 
  {semesterSubjects.length > 0 && (
  <>
- {/* EGYSÉGES NAPI TEENDŐK & EREDMÉNYEK ÖSSZECSUKHATÓ SÁV */}
- {(() => {
-  const hasTodayItems = strictlyTodayDueItems.length > 0;
-  const hasAwaitingItems = awaitingGradingItems.length > 0;
-  const hasAnyDailyHubItems = hasTodayItems || hasAwaitingItems;
-  const allTodayDone = hasTodayItems && todayCompletedCount === strictlyTodayDueItems.length;
-
-  return (
-   <section className="mb-4 sm:mb-5">
-    <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
-     hasAnyDailyHubItems
-      ? darkMode
-       ? 'bg-slate-900/82 border-amber-400/40 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
-       : 'bg-white/90 border-amber-400/70 shadow-[0_6px_20px_rgba(15,23,42,0.06)]'
-      : bgCard
-    }`}>
-     <button
-      data-no-glass="ghost"
-      type="button"
-      onClick={() => {
-       if (hasAnyDailyHubItems) setIsTodayBoxCollapsed(prev => !prev);
-      }}
-      aria-expanded={hasAnyDailyHubItems ? !isTodayBoxCollapsed : undefined}
-      className={`w-full px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 text-left transition ${
-       hasAnyDailyHubItems ? 'cursor-pointer' : 'cursor-default'
-      }`}
-     >
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-       <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-        hasAnyDailyHubItems
-         ? (!hasTodayItems || allTodayDone) && !hasAwaitingItems
-          ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
-          : 'bg-amber-400/20 text-amber-500 border border-amber-400/40'
-         : darkMode
-          ? 'bg-slate-800/80 text-slate-400 border border-white/10'
-          : 'bg-slate-100 text-slate-500 border border-slate-200'
-       }`}>
-        <Calendar className="w-4 h-4" />
-       </div>
-
-       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-         <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${textStrong}`}>
-          Napi teendők & eredmények
-         </h2>
-         <span className={`text-[11px] font-semibold hidden sm:inline ${textMuted}`}>
-          • {todayDisplayHu}
-         </span>
-
-         {hasTodayItems && (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
-           allTodayDone
-            ? darkMode
-             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
-             : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-            : darkMode
-             ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
-             : 'bg-amber-100 text-amber-900 border border-amber-300'
-          }`}>
-           {allTodayDone
-            ? `Mai kész (${todayCompletedCount}/${strictlyTodayDueItems.length})`
-            : `${strictlyTodayDueItems.length - todayCompletedCount} mai teendő`}
-          </span>
-         )}
-
-         {hasAwaitingItems && (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
-           darkMode
-            ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
-            : 'bg-orange-100 text-orange-900 border border-orange-300'
-          }`}>
-           {awaitingGradingItems.length} eredményre vár
-          </span>
-         )}
-
-         {!hasAnyDailyHubItems && (
-          <span className={`text-[11px] font-medium ${textMuted}`}>
-           • Nincs mai teendő
-          </span>
-         )}
-        </div>
-       </div>
-      </div>
-
-      {hasAnyDailyHubItems && (
-       <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0">
-        <span className="hidden sm:inline">{isTodayBoxCollapsed ? 'Részletek' : 'Bezárás'}</span>
-        <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isTodayBoxCollapsed ? 'rotate-180' : ''}`} />
+ {/* MA ESEDÉKES TEENDŐK ABLAK */}
+ <section className="mb-4 sm:mb-5">
+  <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
+   strictlyTodayDueItems.length > 0
+    ? darkMode
+     ? 'bg-slate-900/55 border-amber-400/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
+     : 'bg-white/62 border-amber-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+    : bgCard
+  }`}>
+   <button
+    data-no-glass="ghost"
+    type="button"
+    onClick={() => {
+     if (strictlyTodayDueItems.length > 0) setIsTodayBoxCollapsed(prev => !prev);
+    }}
+    aria-expanded={strictlyTodayDueItems.length > 0 ? !isTodayBoxCollapsed : undefined}
+    className={`w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition ${
+     strictlyTodayDueItems.length > 0 ? 'cursor-pointer' : 'cursor-default'
+    }`}
+   >
+    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      strictlyTodayDueItems.length > 0
+       ? todayCompletedCount === strictlyTodayDueItems.length
+        ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
+        : 'bg-amber-400/20 text-amber-500 border border-amber-400/40'
+       : darkMode
+        ? 'bg-slate-800/80 text-slate-400 border border-white/10'
+        : 'bg-slate-100 text-slate-500 border border-slate-200'
+     }`}>
+      <Calendar className="w-4 h-4" />
+     </div>
+     <div className="min-w-0">
+      <div className="flex items-center gap-2 flex-wrap">
+       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${textStrong}`}>
+        Ma esedékes
+       </h2>
+       <span className={`text-[11px] font-semibold ${textMuted}`}>
+        {todayDisplayHu}
        </span>
+       {strictlyTodayDueItems.length > 0 && (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
+         todayCompletedCount === strictlyTodayDueItems.length
+          ? darkMode
+           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+           : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+          : darkMode
+           ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+           : 'bg-amber-100 text-amber-900 border border-amber-300'
+        }`}>
+         {todayCompletedCount === strictlyTodayDueItems.length
+          ? `Minden rögzítve (${todayCompletedCount}/${strictlyTodayDueItems.length})`
+          : `${todayCompletedCount} / ${strictlyTodayDueItems.length} rögzítve`}
+        </span>
+       )}
+      </div>
+      {strictlyTodayDueItems.length === 0 && (
+       <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
+        Mára nincs dátummal megadott előadás, gyakorlat, ZH vagy egyéb tétel.
+       </p>
       )}
-     </button>
+     </div>
+    </div>
 
-     <AnimatedPresence show={Boolean(hasAnyDailyHubItems && !isTodayBoxCollapsed)} variant="collapse" duration={220}>
-      {hasAnyDailyHubItems && !isTodayBoxCollapsed && (
-       <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2.5 border-t space-y-3.5 ${
-        darkMode ? 'border-white/10' : 'border-slate-200/80'
-       }`}>
-        {hasTodayItems && (
-         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-           <span className={`text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${textMuted}`}>
-            Ma esedékes ({todayCompletedCount}/{strictlyTodayDueItems.length} rögzítve)
-           </span>
-          </div>
-{strictlyTodayDueItems.map((item) => {
+    {strictlyTodayDueItems.length > 0 && (
+     <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500 shrink-0">
+      <span className="hidden sm:inline">{isTodayBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
+      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isTodayBoxCollapsed ? 'rotate-180' : ''}`} />
+     </span>
+    )}
+   </button>
+
+   <AnimatedPresence show={Boolean(strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed)} variant="collapse" duration={220}>
+    {strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed && (
+     <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
+      darkMode ? 'border-white/10' : 'border-slate-200/80'
+     }`}>
+      {strictlyTodayDueItems.map((item) => {
        const isSavingThis = savingTodayItemKey === item.key;
        const calendarMetaKey =
         item.kind === 'countdown' ? 'countdown'
@@ -21064,17 +21045,80 @@ export default function App() {
         </div>
        );
       })}
+     </div>
+    )}
+   </AnimatedPresence>
+  </div>
+ </section>
 
-         </div>
-        )}
+ {/* EREDMÉNYRE VÁR ABLAK (korábbi napok pontozatlan tételei) */}
+ <section className="mb-4 sm:mb-5">
+  <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
+   awaitingGradingItems.length > 0
+    ? darkMode
+     ? 'bg-slate-900/55 border-orange-500/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
+     : 'bg-white/62 border-orange-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+    : `${bgCard} opacity-75`
+  }`}>
+   <button
+    data-no-glass="ghost"
+    type="button"
+    onClick={() => {
+     if (awaitingGradingItems.length > 0) setIsAwaitingBoxCollapsed(prev => !prev);
+    }}
+    aria-expanded={awaitingGradingItems.length > 0 ? !isAwaitingBoxCollapsed : undefined}
+    className={`w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5 text-left transition ${
+     awaitingGradingItems.length > 0 ? 'cursor-pointer' : 'cursor-default'
+    }`}
+   >
+    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+      awaitingGradingItems.length > 0
+       ? 'bg-orange-500/20 text-orange-500 border border-orange-500/35'
+       : darkMode
+        ? 'bg-slate-800/80 text-slate-400 border border-white/10'
+        : 'bg-slate-100 text-slate-500 border border-slate-200'
+     }`}>
+      <Clock className="w-4 h-4" />
+     </div>
+     <div className="min-w-0">
+      <div className="flex items-center gap-2 flex-wrap">
+       <h2 className={`text-xs sm:text-sm font-extrabold tracking-tight ${
+        awaitingGradingItems.length > 0 ? textStrong : textMuted
+       }`}>
+        Eredményre vár
+       </h2>
+       {awaitingGradingItems.length > 0 && (
+        <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold ${
+         darkMode
+          ? 'bg-orange-500/20 text-orange-300 border border-orange-500/35'
+          : 'bg-orange-100 text-orange-900 border border-orange-300'
+        }`}>
+         {awaitingGradingItems.length} tétel
+        </span>
+       )}
+      </div>
+      <p className={`text-[11px] sm:text-xs mt-0.5 ${textMuted}`}>
+       {awaitingGradingItems.length > 0
+        ? 'Korábbi napokra ütemezett számonkérések, amelyeknek még nincs beírva az eredménye'
+        : 'Jelenleg nincs eredményre váró ZH, vizsga vagy egyéb tétel.'}
+      </p>
+     </div>
+    </div>
 
-        {hasAwaitingItems && (
-         <div className={`space-y-2 ${hasTodayItems ? (darkMode ? 'pt-3 border-t border-white/10' : 'pt-3 border-t border-slate-200/80') : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-           <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-orange-500">
-            Eredményre vár ({awaitingGradingItems.length} tétel)
-           </span>
-          </div>
+    {awaitingGradingItems.length > 0 && (
+     <span className="inline-flex items-center gap-1 text-xs font-bold text-orange-500 shrink-0">
+      <span className="hidden sm:inline">{isAwaitingBoxCollapsed ? 'Megnyitás' : 'Összecsukás'}</span>
+      <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${!isAwaitingBoxCollapsed ? 'rotate-180' : ''}`} />
+     </span>
+    )}
+   </button>
+
+   <AnimatedPresence show={Boolean(awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed)} variant="collapse" duration={220}>
+    {awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed && (
+     <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
+      darkMode ? 'border-white/10' : 'border-slate-200/80'
+     }`}>
       {awaitingGradingItems.map((item) => {
        const isSavingThis = savingTodayItemKey === item.key;
        const calendarMetaKey =
@@ -21187,15 +21231,11 @@ export default function App() {
         </div>
        );
       })}
-         </div>
-        )}
-       </div>
-      )}
-     </AnimatedPresence>
-    </div>
-   </section>
-  );
- })()}
+     </div>
+    )}
+   </AnimatedPresence>
+  </div>
+ </section>
 
  <div className="mb-5">
  <button

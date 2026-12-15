@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.28',
+    date: '2026. 12. 15.',
+    time: '23:29',
+    changes: [
+      'Deploy/build hibák javítása a faliújság szerkesztőben és a piszkozat kártyán (dupla onClick, hiányzó lezáró > karakterek és felesleges záró zárójel)'
+    ]
+  },
+  {
     version: 'v3.19.27',
     date: '2026. 12. 15.',
     time: '23:25',
@@ -30133,7 +30141,6 @@ export default function App() {
  <button
  type="button"
  onClick={() => {
-  onClick={() => {
   if (isAddingNotice) {
    requestNoticeCloseOrAction('cancel_editor');
   } else {
@@ -30325,15 +30332,15 @@ export default function App() {
   Mentett piszkozat
   </span>
   {noticeDraftData.savedAt && (
-  <span className={`text-[11px] font-semibold ${textMuted}`}
+  <span className={`text-[11px] font-semibold ${textMuted}`}>
   Mentve: {noticeDraftData.savedAt}
   </span>
   )}
   </div>
-  <p className={`text-xs sm:text-sm font-extrabold truncate mt-1 ${textStrong}`}
+  <p className={`text-xs sm:text-sm font-extrabold truncate mt-1 ${textStrong}`}>
   {noticeDraftData.title.trim() || 'Cím nélküli piszkozat'}
   </p>
-  <p className={`text-xs line-clamp-2 mt-0.5 ${textMuted}`}
+  <p className={`text-xs line-clamp-2 mt-0.5 ${textMuted}`}>
   {noticeDraftData.message}
   </p>
   </div>

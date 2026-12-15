@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.29',
+    date: '2026. 12. 16.',
+    time: '00:42',
+    changes: [
+      'Hibajavítások'
+    ]
+  },
+  {
     version: 'v3.19.28',
     date: '2026. 12. 15.',
     time: '23:29',

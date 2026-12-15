@@ -19891,7 +19891,6 @@ export default function App() {
  ? Math.min(100, Math.round((degreeCreditSummary.electiveCompleted / degreeElectiveCredits) * 100))
  : 100;
 
- const showUpdateBanner = false;
 
  return (
  <div className={`bge-fluid-app ${reduceAnimations ? 'bge-reduce-motion' : ''} relative z-0 min-h-screen pb-32 sm:pb-28 transition-colors duration-300 ${bgPage}`}>
@@ -20372,49 +20371,6 @@ export default function App() {
  onChange={handleTimetableExcelFileSelected}
  className="hidden"
  />
-
- <AnimatedPresence show={Boolean(showUpdateBanner)} variant="toast" duration={220}>
- {showUpdateBanner && (
- <div className={`fixed top-3 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-lg z-[70] rounded-2xl border-2 border-amber-400 backdrop-blur-2xl shadow-2xl px-4 py-3 flex items-center justify-between gap-3 ${
- darkMode ? 'bg-slate-900/72 text-white' : 'bg-white/75 text-slate-900'
- }`}>
- <div className="flex items-start sm:items-center gap-2.5 min-w-0">
- <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
- <RefreshCw className={`w-4 h-4 ${isReloadingApp ? 'animate-spin' : ''}`} />
- </div>
- <div className="min-w-0">
- <p className={`text-xs sm:text-sm font-extrabold leading-tight ${darkMode ? 'text-amber-400' : 'text-amber-600'}`}>
- Új verzió érhető el!
- </p>
- <p className={`text-[11px] sm:text-xs leading-snug mt-0.5 ${darkMode ? 'text-slate-200' : 'text-slate-600'}`}>
- Frissítsd az oldalt a legújabb funkciók és javítások betöltéséhez.
- </p>
- </div>
- </div>
-
- <div className="flex items-center gap-1.5 shrink-0">
- <button
- type="button"
- disabled={isReloadingApp}
- onClick={handleReloadForUpdate}
- className="px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
- >
- {isReloadingApp ? 'Frissítés...' : 'Oldal frissítése'}
- </button>
- <button
-  data-no-glass="true"
- type="button"
- onClick={() => setUpdateBannerDismissedAt(Date.now())}
- title="Emlékeztessen később"
- className={`p-1.5 cursor-pointer ${modalCloseBtn}`}
- >
- <X className="w-4 h-4" />
- </button>
- </div>
- </div>
- )}
- </AnimatedPresence>
-
  {/* ALSÓ FROSTED GLASS NAVIGÁCIÓS KAPSZULA + KÜLÖNÁLLÓ KÖR alakú MENÜ GOMB */}
  {!isAnyModalOpen && (
  <nav

@@ -952,6 +952,30 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.14',
+    date: '2026. 12. 15.',
+    time: '20:25',
+    changes: [
+      'Faliújság olvasottság pontosítása visszamenőleges adatok nélkül: a bejegyzések kizárólag a ténylegesen rögzített olvasókat (readByUids) mutatják, és a kézi/visszamenőleges becslési korrekció eltávolításra került'
+    ]
+  },
+  {
+    version: 'v3.19.13',
+    date: '2026. 12. 15.',
+    time: '20:23',
+    changes: [
+      'Visszamenőleges olvasottsági létszám beállítása Adminnak a faliújságon: minden bejegyzésnél szerkeszthető a megtekintők száma (pl. korábbi olvasások hozzáadása), amely a tényleges olvasókkal együtt kerül kiszámításra'
+    ]
+  },
+  {
+    version: 'v3.19.12',
+    date: '2026. 12. 15.',
+    time: '20:20',
+    changes: [
+      'Új „Rendszeres felhasználók” mutató az App statisztika menüben: kiszámolja azoknak a hallgatóknak a számát, akik az elmúlt 7 napban (heti legalább 1-szer) megnyitották az alkalmazást'
+    ]
+  },
+  {
     version: 'v3.19.11',
     date: '2026. 12. 15.',
     time: '20:16',
@@ -5676,7 +5700,7 @@ export default function App() {
  const [isNotifPromptDismissedSession, setIsNotifPromptDismissedSession] = useState(false);
 
  const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
- const [appUsersStats, setAppUsersStats] = useState({ totalUsers: 0, activeUsers: 0, majorCounts: {}, unknownMajorCount: 0 });
+ const [appUsersStats, setAppUsersStats] = useState({ totalUsers: 0, regularUsers: 0, activeUsers: 0, majorCounts: {}, unknownMajorCount: 0 });
  const [statsLoading, setStatsLoading] = useState(true);
  const [isStatsMajorsExpanded, setIsStatsMajorsExpanded] = useState(false);
 
@@ -6649,8 +6673,21 @@ export default function App() {
  const userPresenceRef = doc(db, 'appUsers', user.uid);
  const HEARTBEAT_INTERVAL_MS = 45 * 1000;
 
- const updatePresence = (isOnline = true) => {
+ const OPEN_DEDUP_MS = 6 * 60 * 60 * 1000;
+ const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+ const openTimestampsRef = useRef([]);
+ const lastRecordedOpenMsRef = useRef(0);
+
+ const updatePresence = (isOnline = true, isAppOpen = false) => {
  const nowMs = Date.now();
+ if (isAppOpen && nowMs - lastRecordedOpenMsRef.current >= OPEN_DEDUP_MS) {
+  lastRecordedOpenMsRef.current = nowMs;
+  const cutoffMs = nowMs - RETENTION_MS;
+  openTimestampsRef.current = [
+   ...openTimestampsRef.current.filter(ts => typeof ts === 'number' && ts >= cutoffMs),
+   nowMs
+  ];
+ }
  const cachedMajorId = (() => {
  try {
  return localStorage.getItem(`bge_user_major_${user.uid}`) || '';
@@ -6669,6 +6706,7 @@ export default function App() {
  ...(effectiveMajorObj ? { majorId: effectiveMajorObj.id, majorLabel: effectiveMajorObj.label } : {}),
  online: isOnline,
  lastSeenMs: nowMs,
+ ...(isAppOpen ? { lastOpenMs: lastRecordedOpenMsRef.current, openTimestampsMs: arrayUnion(lastRecordedOpenMsRef.current) } : {}),
  lastSeen: serverTimestamp()
  },
  { merge: true }
@@ -6677,17 +6715,16 @@ export default function App() {
  });
  };
 
- updatePresence(true);
+ updatePresence(true, true);
 
  const heartbeatTimer = setInterval(() => {
  if (document.visibilityState === 'visible') {
- updatePresence(true);
- }
+ updatePresence(true, false);
  }, HEARTBEAT_INTERVAL_MS);
 
  const handleVisibility = () => {
  if (document.visibilityState === 'visible') {
- updatePresence(true);
+ updatePresence(true, true);
  }
  };
 
@@ -6722,6 +6759,7 @@ export default function App() {
  setStatsLoading(true);
  }
  const ACTIVE_WINDOW_MS = 3 * 60 * 1000;
+ const WEEKLY_REGULAR_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
  let cancelled = false;
 
  const legacyPrefsMajorMap = new Map();
@@ -6730,7 +6768,9 @@ export default function App() {
  const recomputeStats = (snapshot) => {
  if (!snapshot || cancelled) return;
  const now = Date.now();
+ const weeklyCutoffMs = now - WEEKLY_REGULAR_WINDOW_MS;
  const uniqueTotalIds = new Set();
+ const uniqueRegularIds = new Set();
  const uniqueActiveIds = new Set();
  const userMajorMap = new Map(legacyPrefsMajorMap);
  const docsToBackfill = [];
@@ -6758,12 +6798,24 @@ export default function App() {
  ? data.lastSeen.toMillis()
  : 0;
 
+ const lastOpenMs = typeof data.lastOpenMs === 'number' ? data.lastOpenMs : 0;
+ const opensArr = Array.isArray(data.openTimestampsMs) ? data.openTimestampsMs : [];
+ const hasWeeklyOpen =
+  lastOpenMs >= weeklyCutoffMs ||
+  opensArr.some(ts => typeof ts === 'number' && ts >= weeklyCutoffMs) ||
+  lastSeenMs >= weeklyCutoffMs;
+
+ if (hasWeeklyOpen) {
+ uniqueRegularIds.add(uidKey);
+ }
+
  if (data.online !== false && lastSeenMs > 0 && now - lastSeenMs <= ACTIVE_WINDOW_MS) {
  uniqueActiveIds.add(uidKey);
  }
  });
 
  uniqueTotalIds.add(user.uid);
+ uniqueRegularIds.add(user.uid);
  uniqueActiveIds.add(user.uid);
  if (userMajorId && BGE_MAJORS.some(m => m.id === userMajorId)) {
  userMajorMap.set(user.uid, userMajorId);
@@ -6802,6 +6854,7 @@ export default function App() {
 
  const nextStatsPayload = {
  totalUsers: uniqueTotalIds.size,
+ regularUsers: uniqueRegularIds.size,
  activeUsers: uniqueActiveIds.size,
  majorCounts,
  unknownMajorCount
@@ -6874,6 +6927,7 @@ export default function App() {
  console.error('App statisztika lekérdezési hiba:', err);
  setAppUsersStats(prev => ({
  totalUsers: Math.max(1, prev.totalUsers),
+ regularUsers: Math.max(1, prev.regularUsers || 0),
  activeUsers: Math.max(1, prev.activeUsers),
  majorCounts: prev.majorCounts || {},
  unknownMajorCount: prev.unknownMajorCount || 0
@@ -23370,7 +23424,27 @@ export default function App() {
  </AnimatedPresence>
  </div>
 
- {/* 2. JELENLEG AKTÍV (ÉLŐ MUNKAMENET) */}
+ {/* 2. RENDSZERES FELHASZNÁLÓK (HETI LEGALÁBB 1-SZER MEGNYITJA) */}
+ <div className={`p-4 rounded-2xl border-2 space-y-1.5 ${
+ darkMode
+ ? 'bg-amber-950/25 border-amber-500/45'
+ : 'bg-amber-50/80 border-amber-300'
+ }`}>
+ <div className="flex items-center justify-between">
+ <span className="text-[11px] font-bold uppercase tracking-wide text-amber-500">
+ Rendszeres felhasználók
+ </span>
+ <RefreshCw className="w-4 h-4 text-amber-500" />
+ </div>
+ <div className="flex items-baseline justify-between gap-2">
+ <p className={`text-2xl sm:text-3xl font-extrabold ${textStrong}`}>
+ {statsLoading ? '...' : `${appUsersStats.regularUsers} fő`}
+ </p>
+ <p className={`text-[11px] ${textMuted}`}>Heti legalább 1-szer megnyitja (elmúlt 7 nap)</p>
+ </div>
+ </div>
+
+ {/* 3. JELENLEG AKTÍV (ÉLŐ MUNKAMENET) */}
  <div className={`p-4 rounded-2xl border-2 space-y-1.5 ${
  darkMode
  ? 'bg-emerald-950/25 border-emerald-500/45'
@@ -23394,7 +23468,7 @@ export default function App() {
  </div>
 
  <div className={`p-3 rounded-xl border text-xs leading-relaxed ${bgSubCard} ${textMuted}`}>
- A regisztráltak száma minden egyedi belépett Google-fiókot számol, az élő aktív számláló pedig az elmúlt 3 percben aktív munkameneteket mutatja.
+ A regisztráltak minden egyedi belépett Google-fiókot számolnak, a rendszeres felhasználók azok, akik az elmúlt 7 napban (heti legalább 1-szer) megnyitották az appot, az élő aktív számláló pedig az elmúlt 3 percben aktív munkameneteket mutatja.
  </div>
 
  <div className="flex justify-end pt-1">
@@ -29769,29 +29843,29 @@ export default function App() {
  {notice.message}
  </p>
 
- {isAdmin && (() => {
- const readersList = Array.isArray(notice.readByUids)
- ? Array.from(new Set(notice.readByUids.filter(Boolean)))
- : [];
- const readCount = readersList.length;
- return (
- <div className={`pt-2 mt-1 border-t flex items-center justify-between gap-2 text-[11px] font-bold ${
- darkMode ? 'border-slate-700/70 text-slate-400' : 'border-slate-200/80 text-slate-500'
- }`}>
- <span className="inline-flex items-center gap-1.5">
- <Eye className="w-3.5 h-3.5 text-amber-500 shrink-0" />
- <span>Elolvasta:</span>
- </span>
- <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
- darkMode
- ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
- : 'bg-amber-100 text-amber-900 border border-amber-300'
- }`}>
- {readCount} fő
- </span>
- </div>
- );
- })()}
+  {isAdmin && (() => {
+  const readersList = Array.isArray(notice.readByUids)
+  ? Array.from(new Set(notice.readByUids.filter(Boolean)))
+  : [];
+  const readCount = readersList.length;
+  return (
+  <div className={`pt-2 mt-1 border-t flex items-center justify-between gap-2 text-[11px] font-bold ${
+  darkMode ? 'border-slate-700/70 text-slate-400' : 'border-slate-200/80 text-slate-500'
+  }`}>
+  <span className="inline-flex items-center gap-1.5">
+  <Eye className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+  <span>Elolvasta:</span>
+  </span>
+  <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+  darkMode
+  ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+  : 'bg-amber-100 text-amber-900 border border-amber-300'
+  }`}>
+  {readCount} fő
+  </span>
+  </div>
+  );
+  })()}
  </div>
  ))}
  </div>

@@ -950,6 +950,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.7',
+    date: '2026. 12. 15.',
+    time: '17:46',
+    changes: [
+      'Külön befejezési időpont mező (ÓÓ:PP) a gyakorlatok és előadások soraiban: a kezdési időpont mellett közvetlenül megjelenik a befejezési időpont mezője is, ahová a Neptun órarend import beírja a B oszlop végzését',
+      'Azonnali „Órarend import” gomb: ha akár egyetlen dátum, kezdés vagy befejezés időpont is hiányzik a félév tárgyainál, azonnal megjelenik a féléves dashboardon az Órarend import gomb'
+    ]
+  },
+  {
     version: 'v3.19.6',
     date: '2026. 12. 15.',
     time: '17:40',
@@ -12583,18 +12592,32 @@ export default function App() {
    if (!subj || subj.courseKind === 'exam' || subj.disablePointCalc) return false;
    const pracTotal = Math.max(Number(subj.totalClasses) || 0, toArraySafe(subj.attendanceSessions).length);
    const pracSessions = createDefaultSessions(pracTotal, toArraySafe(subj.attendanceSessions));
-   const missingPractice = pracTotal > 0 && pracSessions.some(s => !s?.date || !String(s.date).trim());
+   const missingPractice = pracTotal > 0 && pracSessions.some(
+    s => !s?.date || !String(s.date).trim() || !s?.time || !String(s.time).trim() || !s?.endTime || !String(s.endTime).trim()
+   );
 
    const hasLec = subj.hasLectures !== false;
    const lecTotal = hasLec ? Math.max(Number(subj.totalLectures) || 0, pracTotal, toArraySafe(subj.lectureAttendanceSessions).length) : 0;
    const lecSessions = hasLec ? createDefaultSessions(lecTotal, toArraySafe(subj.lectureAttendanceSessions)) : [];
-   const missingLecture = hasLec && lecTotal > 0 && lecSessions.some(s => !s?.date || !String(s.date).trim());
+   const missingLecture = hasLec && lecTotal > 0 && lecSessions.some(
+    s => !s?.date || !String(s.date).trim() || !s?.time || !String(s.time).trim() || !s?.endTime || !String(s.endTime).trim()
+   );
 
    return missingPractice || missingLecture;
   });
  }, [semesterSubjects]);
 
- const hasMissingAttendanceDates = subjectsMissingAttendanceDates.length > 0;
+ const hasAttendableTimetableSubjects = useMemo(() => {
+  return (semesterSubjects || []).some((subj) => {
+   if (!subj || subj.courseKind === 'exam' || subj.disablePointCalc) return false;
+   const pracTotal = Math.max(Number(subj.totalClasses) || 0, toArraySafe(subj.attendanceSessions).length);
+   const hasLec = subj.hasLectures !== false;
+   const lecTotal = hasLec ? Math.max(Number(subj.totalLectures) || 0, pracTotal, toArraySafe(subj.lectureAttendanceSessions).length) : 0;
+   return pracTotal > 0 || lecTotal > 0;
+  });
+ }, [semesterSubjects]);
+
+ const hasMissingAttendanceDates = subjectsMissingAttendanceDates.length > 0 || hasAttendableTimetableSubjects;
 
  const handleOpenTimetableImportModal = () => {
   setTimetableImportStep('upload');
@@ -18241,6 +18264,13 @@ export default function App() {
  darkMode={darkMode}
  inputStyle={inputStyle}
  />
+  <span className={`text-xs font-bold select-none ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>–</span>
+  <AttendanceTimeInput
+  value={sess.endTime || ''}
+  onCommit={(nextEndTime) => handleUpdateSession(idx, { endTime: nextEndTime })}
+  darkMode={darkMode}
+  inputStyle={inputStyle}
+  />
   {(() => {
    const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
    if (!rangeText) return null;
@@ -18429,6 +18459,13 @@ export default function App() {
  darkMode={darkMode}
  inputStyle={inputStyle}
  />
+  <span className={`text-xs font-bold select-none ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>–</span>
+  <AttendanceTimeInput
+  value={sess.endTime || ''}
+  onCommit={(nextEndTime) => handleUpdateLectureSession(idx, { endTime: nextEndTime })}
+  darkMode={darkMode}
+  inputStyle={inputStyle}
+  />
   {(() => {
    const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
    if (!rangeText) return null;

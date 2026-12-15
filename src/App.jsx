@@ -7814,117 +7814,7 @@ export default function App() {
  }
  };
 
- useEffect(() => {
- const checkForNewVersionOnActivity = async () => {
- if (isNewVersionAvailable || isCheckingVersionRef.current) return;
- const now = Date.now();
- if (now - lastVersionCheckAtRef.current < UPDATE_CHECK_THROTTLE_MS) return;
-
- lastVersionCheckAtRef.current = now;
- isCheckingVersionRef.current = true;
-
- try {
- const res = await fetch(`${window.location.origin}/?_v=${now}`, {
- cache: 'no-store',
- headers: { 'Cache-Control': 'no-cache' }
- });
- const isDevServer = Boolean(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV);
- if (!isDevServer && res.ok) {
- const html = await res.text();
- const normalizeAssetName = (rawSrc) => {
- const clean = String(rawSrc || '').split('?')[0].split('#')[0].trim();
- const parts = clean.split('/');
- return parts[parts.length - 1] || clean;
- };
- const htmlAssetNames = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi))
- .map(m => m[1])
- .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
- .map(normalizeAssetName)
- .filter(Boolean);
- const domAssetNames = Array.from(document.querySelectorAll('script[src]'))
- .map(s => s.getAttribute('src'))
- .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
- .map(normalizeAssetName)
- .filter(Boolean);
- const initialAssetNames = (initialScriptSrcsRef.current || [])
- .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
- .map(normalizeAssetName)
- .filter(Boolean);
- const baselineAssets = domAssetNames.length > 0 ? domAssetNames : initialAssetNames;
- if (baselineAssets.length > 0 && htmlAssetNames.length > 0) {
- const hasNewBundle = htmlAssetNames.some(assetName => !baselineAssets.includes(assetName));
- if (hasNewBundle) {
- setIsNewVersionAvailable(true);
- return;
- }
- }
- }
-
- const snap = await getDocs(collection(db, 'appReleases'));
- const list = snap.docs.map(d => ({ id: d.id, ...d.data(), isFirestore: true }));
- list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
- if (list.length > 0) {
- setFirestoreReleases(list);
- writeLocalCache(RELEASES_CACHE_KEY, list);
- // Only trigger update popup when index.html actually points to a newly built bundle (hasNewBundle above)
- if (list[0]?.version) {
- initialKnownVersionRef.current = list[0].version;
- }
- }
- } catch {
- // ignore
- } finally {
- isCheckingVersionRef.current = false;
- }
- };
-
- const handleVisibilityChange = () => {
- if (document.visibilityState === 'visible') {
- checkForNewVersionOnActivity();
- }
- };
-
- // Clean up one-shot reload query param if present after fresh load
- try {
- const curUrl = new URL(window.location.href);
- if (curUrl.searchParams.has('_bge_reload')) {
- curUrl.searchParams.delete('_bge_reload');
- window.history.replaceState(window.history.state, '', curUrl.toString());
- }
- } catch {
- // ignore
- }
-
- let controllerSwChanged = false;
- const handleSwControllerChange = () => {
- if (controllerSwChanged) return;
- controllerSwChanged = true;
- lastVersionCheckAtRef.current = 0;
- checkForNewVersionOnActivity();
- };
- if ('serviceWorker' in navigator && navigator.serviceWorker) {
- navigator.serviceWorker.addEventListener('controllerchange', handleSwControllerChange);
- }
-
- window.addEventListener('pointerdown', checkForNewVersionOnActivity, { passive: true });
- window.addEventListener('touchstart', checkForNewVersionOnActivity, { passive: true });
- window.addEventListener('keydown', checkForNewVersionOnActivity, { passive: true });
- window.addEventListener('scroll', checkForNewVersionOnActivity, { passive: true });
- window.addEventListener('focus', checkForNewVersionOnActivity, { passive: true });
- document.addEventListener('visibilitychange', handleVisibilityChange);
-
- return () => {
- if ('serviceWorker' in navigator && navigator.serviceWorker) {
- navigator.serviceWorker.removeEventListener('controllerchange', handleSwControllerChange);
- }
- window.removeEventListener('pointerdown', checkForNewVersionOnActivity);
- window.removeEventListener('touchstart', checkForNewVersionOnActivity);
- window.removeEventListener('keydown', checkForNewVersionOnActivity);
- window.removeEventListener('scroll', checkForNewVersionOnActivity);
- window.removeEventListener('focus', checkForNewVersionOnActivity);
- document.removeEventListener('visibilitychange', handleVisibilityChange);
- };
- }, [isNewVersionAvailable]);
+// Automatic update banner disabled: release history remains available in the changelog modal.
 
  useEffect(() => {
  if (!user) {
@@ -20001,8 +19891,7 @@ export default function App() {
  ? Math.min(100, Math.round((degreeCreditSummary.electiveCompleted / degreeElectiveCredits) * 100))
  : 100;
 
- const showUpdateBanner =
- isNewVersionAvailable && Date.now() - updateBannerDismissedAt > 60 * 1000;
+ const showUpdateBanner = false;
 
  return (
  <div className={`bge-fluid-app ${reduceAnimations ? 'bge-reduce-motion' : ''} relative z-0 min-h-screen pb-32 sm:pb-28 transition-colors duration-300 ${bgPage}`}>

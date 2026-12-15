@@ -22228,8 +22228,6 @@ export default function App() {
  </div>
  </div>
  </div>
- </>
- )}
 
  <section key={`cards-${simpleView ? 'simple' : 'detail'}-${sortMode}`} className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${simpleView ? 'gap-2.5 sm:gap-3' : 'gap-3.5 sm:gap-4'}`}>
  {semesterSubjects.map(subj => (

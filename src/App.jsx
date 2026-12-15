@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import {
  collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch,
- serverTimestamp
+ serverTimestamp, arrayUnion
 } from 'firebase/firestore';
 import {
  LogOut, Plus, FlaskConical, Check, X, Trash2, Settings,
@@ -14,7 +14,7 @@ import {
  Menu, Palette, ChevronDown, SlidersHorizontal, RefreshCw, Lightbulb, CheckCircle2,
  LayoutList, ArrowUpDown, GripVertical, ArrowUp, ArrowDown, Calculator,
  BarChart3, Users, FastForward, FileSpreadsheet, HelpCircle, Upload,
- Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays, Info
+ Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays, Info, Eye
 } from 'lucide-react';
 import { getMessaging, getToken, onMessage, isSupported as isMessagingSupported } from 'firebase/messaging';
 import { auth, googleProvider, db } from './firebase';
@@ -890,6 +890,15 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.19.4',
+    date: '2026. 12. 15.',
+    time: '17:12',
+    changes: [
+      'Mobilbarát NEXUS gomb elhelyezés: telefonos nézetben a NEXUS órarendtervező gomb lekerült a visszaszámlálók fölé egy teljes szélességű, kényelmesen koppintóható kártyaként, míg asztali nézetben továbbra is a felső fejlécben a Visszajelzés mellett található',
+      'Faliújság olvasottsági számláló (csak Adminnak): minden közzétett faliújság-bejegyzés alján láthatóvá vált, hogy hány egyedi felhasználó olvasta el az üzenetet'
+    ]
+  },
   {
     version: 'v3.19.3',
     date: '2026. 12. 15.',
@@ -7091,6 +7100,20 @@ export default function App() {
  seenNoticeIds
  ]);
 
+ const recordNoticeReadInFirestore = (noticeIds) => {
+ if (!user || !user.uid || !Array.isArray(noticeIds) || noticeIds.length === 0) return;
+ noticeIds.forEach((nId) => {
+ if (!nId) return;
+ const targetNotice = (noticeboardItems || []).find(item => item.id === nId);
+ if (targetNotice && Array.isArray(targetNotice.readByUids) && targetNotice.readByUids.includes(user.uid)) {
+ return;
+ }
+ updateDoc(doc(db, 'appNoticeboard', nId), {
+ readByUids: arrayUnion(user.uid)
+ }).catch(() => {});
+ });
+ };
+
  const handleMarkNoticeAsRead = (noticeId) => {
  if (noticeId) {
  setSeenNoticeIds(prev => {
@@ -7103,6 +7126,7 @@ export default function App() {
  }
  return next;
  });
+ recordNoticeReadInFirestore([noticeId]);
  }
  setActiveNoticePopup(null);
  };
@@ -14438,6 +14462,38 @@ export default function App() {
  : 'bg-white/90 border-slate-300/85 text-slate-900 placeholder-slate-400 focus:border-amber-400 text-base sm:text-sm';
 
 
+ const renderMobileNexusBanner = (extraMarginClass = 'mb-3') => {
+  if (!isNexusButtonVisible) return null;
+  return (
+   <div className={`sm:hidden ${extraMarginClass}`}>
+    <a
+     href={NEXUS_UNI_URL}
+     target="_blank"
+     rel="noopener noreferrer"
+     title="Tervezd meg az órarended a NEXUS felületén"
+     aria-label="Tervezd meg az órarended a NEXUS felületén"
+     className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center justify-between gap-2.5 transition cursor-pointer ${
+      isOledMode
+       ? 'bg-black hover:bg-violet-950/50 text-violet-200 border-violet-500/45 shadow-[0_6px_20px_rgba(139,92,246,0.16)]'
+       : darkMode
+        ? 'bg-slate-900/80 hover:bg-violet-950/60 text-violet-200 border-violet-400/35 shadow-[0_6px_20px_rgba(15,23,42,0.3)]'
+        : 'bg-white/85 hover:bg-violet-50/95 text-slate-900 border-violet-300/85 shadow-[0_4px_16px_rgba(139,92,246,0.1)]'
+     }`}
+    >
+     <span className="truncate">Tervezd meg az órarended:</span>
+     <span className="inline-flex items-center gap-1.5 shrink-0">
+      <img
+       src={NEXUS_LOGO_DATA_URI}
+       alt="NEXUS"
+       className="h-5 w-auto object-contain shrink-0"
+      />
+      <ExternalLink className={`w-3.5 h-3.5 shrink-0 ${darkMode ? 'text-violet-300' : 'text-violet-600'}`} />
+     </span>
+    </a>
+   </div>
+  );
+ };
+
  const renderCountdownBanner = (extraMarginClass = 'mb-4 sm:mb-5') => {
   const isAllowedCountdownView =
    !isAnyModalOpen &&
@@ -14445,19 +14501,25 @@ export default function App() {
     activeView === 'calendar' ||
     (activeView === 'semester' &&
      (isCurrentSemester(selectedSemester) || selectedSemester === currentTargetSemester)));
-  if (!isAllowedCountdownView || !hasVisibleCountdowns || visibleCountdowns.length === 0) return null;
+  const showCountdowns = Boolean(isAllowedCountdownView && hasVisibleCountdowns && visibleCountdowns.length > 0);
+  if (!showCountdowns && !isNexusButtonVisible) return null;
 
   return (
-   <CountdownBanner
-    visibleCountdowns={visibleCountdowns}
-    darkMode={darkMode}
-    isOledMode={isOledMode}
-    isAdmin={isAdmin}
-    acknowledgingCountdownId={acknowledgingCountdownId}
-    onAcknowledge={handleAcknowledgeCountdown}
-    onOpenNotes={setInfoTooltipModal}
-    extraMarginClass={extraMarginClass}
-   />
+   <>
+    {renderMobileNexusBanner(showCountdowns ? 'mb-3' : extraMarginClass)}
+    {showCountdowns && (
+     <CountdownBanner
+      visibleCountdowns={visibleCountdowns}
+      darkMode={darkMode}
+      isOledMode={isOledMode}
+      isAdmin={isAdmin}
+      acknowledgingCountdownId={acknowledgingCountdownId}
+      onAcknowledge={handleAcknowledgeCountdown}
+      onOpenNotes={setInfoTooltipModal}
+      extraMarginClass={extraMarginClass}
+     />
+    )}
+   </>
   );
  };
 
@@ -15862,6 +15924,7 @@ export default function App() {
  }
  return merged;
  });
+ recordNoticeReadInFirestore(allIds);
  }
  }}
  title="Faliújság — Közérdekű információk"
@@ -15886,10 +15949,10 @@ export default function App() {
  : 'h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-700 border border-white/80 shadow-2xs text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0';
 
  const nexusLinkClass = isDarkHeader
- ? 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-slate-800/65 hover:bg-violet-950/70 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
+ ? 'hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-slate-800/65 hover:bg-violet-950/70 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-xs font-bold items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
  : darkMode
- ? 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-slate-900/60 hover:bg-violet-950/65 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
- : 'h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-white/65 hover:bg-violet-50/90 text-slate-800 border border-violet-300/80 hover:border-violet-400 shadow-2xs text-[10px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0';
+ ? 'hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-slate-900/60 hover:bg-violet-950/65 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-xs font-bold items-center justify-center gap-1.5 transition cursor-pointer shrink-0'
+ : 'hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white/65 hover:bg-violet-50/90 text-slate-800 border border-violet-300/80 hover:border-violet-400 shadow-2xs text-xs font-bold items-center justify-center gap-1.5 transition cursor-pointer shrink-0';
 
  return (
  <>
@@ -15902,13 +15965,13 @@ export default function App() {
  aria-label="Tervezd meg az órarended a NEXUS felületén"
  className={nexusLinkClass}
  >
- <span className="leading-[1.1] max-w-[76px] sm:max-w-none sm:whitespace-nowrap">
+ <span className="leading-[1.1] whitespace-nowrap">
  Tervezd meg az órarended:
  </span>
  <img
  src={NEXUS_LOGO_DATA_URI}
  alt="NEXUS"
- className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
+ className="h-4 w-auto object-contain shrink-0"
  />
  </a>
  )}
@@ -20992,7 +21055,9 @@ export default function App() {
  </header>
 
  <main className="max-w-7xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-5 sm:pt-6 relative z-0 overflow-x-clip">
- {(isCurrentSemester(selectedSemester) || selectedSemester === currentTargetSemester) && renderCountdownBanner()}
+ {(isCurrentSemester(selectedSemester) || selectedSemester === currentTargetSemester)
+  ? renderCountdownBanner()
+  : renderMobileNexusBanner('mb-4 sm:mb-5')}
  {isAdmin && semesterSubjects.length > 0 && (
  <div className={`mb-5 px-3.5 sm:px-4 py-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
  darkMode
@@ -29522,6 +29587,30 @@ export default function App() {
  <p className={`text-xs leading-relaxed whitespace-pre-line ${darkMode ? 'text-slate-200' : 'text-slate-700'}`}>
  {notice.message}
  </p>
+
+ {isAdmin && (() => {
+ const readersList = Array.isArray(notice.readByUids)
+ ? Array.from(new Set(notice.readByUids.filter(Boolean)))
+ : [];
+ const readCount = readersList.length;
+ return (
+ <div className={`pt-2 mt-1 border-t flex items-center justify-between gap-2 text-[11px] font-bold ${
+ darkMode ? 'border-slate-700/70 text-slate-400' : 'border-slate-200/80 text-slate-500'
+ }`}>
+ <span className="inline-flex items-center gap-1.5">
+ <Eye className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+ <span>Elolvasta:</span>
+ </span>
+ <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+ darkMode
+ ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+ : 'bg-amber-100 text-amber-900 border border-amber-300'
+ }`}>
+ {readCount} fő
+ </span>
+ </div>
+ );
+ })()}
  </div>
  ))}
  </div>

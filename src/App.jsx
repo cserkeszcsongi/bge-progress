@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.24',
+    date: '2026. 12. 15.',
+    time: '22:46',
+    changes: [
+      'Javítva a „Ma esedékes” és az „Eredményre vár” kártyák elrendezése: a kártyák csak akkor kerülnek egymás mellé egy sorba (lg:grid-cols-2), ha valamelyikben tényleges teendő van, üres állapotban pedig kompakt sávként maradnak'
+    ]
+  },
+  {
     version: 'v3.19.23',
     date: '2026. 12. 15.',
     time: '22:42',
@@ -21505,8 +21513,10 @@ export default function App() {
  </div>
  )}
 
- {semesterSubjects.length > 0 && (
- <div className="mb-4 sm:mb-5 grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">
+ {semesterSubjects.length > 0 && (() => {
+ const hasAnyTodayOrAwaiting = strictlyTodayDueItems.length > 0 || awaitingGradingItems.length > 0;
+ return (
+ <div className={`mb-4 sm:mb-5 ${hasAnyTodayOrAwaiting ? 'grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start' : 'space-y-3'}`}>
  {/* MA ESEDÉKES TEENDŐK ABLAK */}
  <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
@@ -21941,6 +21951,8 @@ export default function App() {
   </div>
  </section>
  </div>
+ );
+ })()}
 
  {(() => {
   const eligibleZhSubjects = (semesterSubjects || []).filter((subj) => {

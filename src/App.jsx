@@ -30376,7 +30376,6 @@ export default function App() {
   </div>
   </div>
   )}
- )}
 
  {visibleNoticeboardItems.length === 0 ? (
  <div className={`p-6 rounded-2xl border text-center space-y-2 ${bgSubCard}`}>

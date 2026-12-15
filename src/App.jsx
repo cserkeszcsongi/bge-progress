@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.15',
+    date: '2026. 12. 15.',
+    time: '20:28',
+    changes: [
+      'Faliújság olvasottság korrekciója a poszt közzétételi ideje és a felhasználók utolsó aktivitása alapján: a felugró ablakban megjelenő közleményeknél a poszt közzététele után aktív (és az adott célközönségbe tartozó) felhasználókat is olvasottként számolja'
+    ]
+  },
+  {
     version: 'v3.19.14',
     date: '2026. 12. 15.',
     time: '20:25',
@@ -6259,6 +6267,7 @@ export default function App() {
  const [isChangelogOpen, setIsChangelogOpen] = useState(false);
 
  const [noticeboardItems, setNoticeboardItems] = useState(() => readLocalCache(NOTICEBOARD_CACHE_KEY, NOTICEBOARD_CACHE_TTL_MS) || []);
+ const [adminUsersActivity, setAdminUsersActivity] = useState([]);
  const [isNoticeboardOpen, setIsNoticeboardOpen] = useState(false);
  const [activeNoticePopup, setActiveNoticePopup] = useState(null);
  const [seenNoticeIds, setSeenNoticeIds] = useState(() => {
@@ -7040,6 +7049,37 @@ export default function App() {
   unsubNotices();
  };
  }, [user, userMajorId, isAdmin]);
+
+ useEffect(() => {
+ if (!user || !isAdmin) {
+  setAdminUsersActivity([]);
+  return;
+ }
+ const unsubUsers = onSnapshot(
+  collection(db, 'appUsers'),
+  (snap) => {
+   const list = [];
+   snap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    const uid = String(d.uid || docSnap.id).trim();
+    if (!uid) return;
+    const seenMs = typeof d.lastSeenMs === 'number'
+     ? d.lastSeenMs
+     : d.lastSeen?.toMillis
+      ? d.lastSeen.toMillis()
+      : 0;
+    const openMs = typeof d.lastOpenMs === 'number' ? d.lastOpenMs : 0;
+    const activityMs = Math.max(seenMs, openMs);
+    const majorId = typeof d.majorId === 'string' ? d.majorId : '';
+    const isGazd = majorId === 'gazdasaginformatikus' || BGE_MAJORS.some(m => m.id === majorId && m.isGazdinfo);
+    list.push({ uid, activityMs, isGazd });
+   });
+   setAdminUsersActivity(list);
+  },
+  () => {}
+ );
+ return () => unsubUsers();
+ }, [user, isAdmin]);
 
  const dispatchSystemNotification = async ({ tag, title, body, url = '/' }) => {
   if (!notifEnabled) return false;
@@ -29844,10 +29884,29 @@ export default function App() {
  </p>
 
   {isAdmin && (() => {
-  const readersList = Array.isArray(notice.readByUids)
-  ? Array.from(new Set(notice.readByUids.filter(Boolean)))
-  : [];
-  const readCount = readersList.length;
+  const readersSet = new Set(
+  Array.isArray(notice.readByUids) ? notice.readByUids.filter(Boolean) : []
+  );
+  const rawCreatedMs = typeof notice.createdAtMs === 'number'
+  ? notice.createdAtMs
+  : (Date.parse(notice.createdAt || '') || 0);
+  let noticePublishedMs = rawCreatedMs;
+  if (!noticePublishedMs && notice.date) {
+  const isoD = normalizeDateToIso(notice.date);
+  if (isoD) {
+   const parsedEndOfDay = Date.parse(`${isoD}T23:59:59`);
+   if (!isNaN(parsedEndOfDay)) noticePublishedMs = parsedEndOfDay;
+  }
+  }
+  const isGazdOnly = (notice.targetAudience || 'all') === 'gazdinfo';
+  (adminUsersActivity || []).forEach((u) => {
+  if (!u || !u.uid) return;
+  if (isGazdOnly && !u.isGazd) return;
+  if (noticePublishedMs > 0 && u.activityMs >= noticePublishedMs) {
+   readersSet.add(u.uid);
+  }
+  });
+  const readCount = readersSet.size;
   return (
   <div className={`pt-2 mt-1 border-t flex items-center justify-between gap-2 text-[11px] font-bold ${
   darkMode ? 'border-slate-700/70 text-slate-400' : 'border-slate-200/80 text-slate-500'

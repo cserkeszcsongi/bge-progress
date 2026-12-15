@@ -6685,6 +6685,7 @@ export default function App() {
  const HEARTBEAT_INTERVAL_MS = 45 * 1000;
 
  const OPEN_DEDUP_MS = 6 * 60 * 60 * 1000;
+ const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
  const updatePresence = (isOnline = true, isAppOpen = false) => {
  const nowMs = Date.now();

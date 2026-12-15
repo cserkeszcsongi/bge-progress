@@ -39,6 +39,8 @@ const INSTAGRAM_URL = 'https://www.instagram.com/cserkeszcsongi/';
 const FACEBOOK_URL = 'https://www.facebook.com/cserkeszcsongi';
 const REVOLUT_TAG = '@cserkeszcsongi';
 const REVOLUT_URL = 'https://revolut.me/cserkeszcsongi';
+const NEXUS_UNI_URL = 'https://nexus-uni.pages.dev/';
+const NEXUS_LOGO_DATA_URI = 'data:image/png;base64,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';
 
 const TEMPLATES_CACHE_KEY = 'bge_templates_cache_v1';
 const TEMPLATES_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -888,6 +890,14 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.19.1',
+    date: '2026. 12. 15.',
+    time: '16:26',
+    changes: [
+      'Új NEXUS órarendtervező gyorsgomb a felső fejlécben a Visszajelzés mellett („Tervezd meg az órarended:” + NEXUS logó), amely közvetlenül a https://nexus-uni.pages.dev/ oldalra irányít'
+    ]
+  },
   {
     version: 'v3.19.0',
     date: '2026. 12. 15.',
@@ -15801,7 +15811,32 @@ export default function App() {
  ? 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900/55 hover:bg-slate-800/75 text-amber-400 border border-white/15 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
  : 'px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg bg-white/58 hover:bg-amber-50/85 text-amber-700 border border-white/80 shadow-2xs text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0';
 
+ const nexusLinkClass = isDarkHeader
+ ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800/65 hover:bg-violet-950/70 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
+ : darkMode
+ ? 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-900/60 hover:bg-violet-950/65 text-violet-200 border border-violet-400/30 hover:border-violet-400/60 text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0'
+ : 'px-2 sm:px-2.5 py-1.5 rounded-lg bg-white/65 hover:bg-violet-50/90 text-slate-800 border border-violet-300/80 hover:border-violet-400 shadow-2xs text-[10px] sm:text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0';
+
  return (
+ <>
+ <a
+ href={NEXUS_UNI_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ title="Tervezd meg az órarended a NEXUS felületén"
+ aria-label="Tervezd meg az órarended a NEXUS felületén"
+ className={nexusLinkClass}
+ >
+ <span className="leading-tight max-w-[78px] sm:max-w-none sm:whitespace-nowrap">
+ Tervezd meg az órarended:
+ </span>
+ <img
+ src={NEXUS_LOGO_DATA_URI}
+ alt="NEXUS"
+ className="h-4 sm:h-5 w-auto object-contain shrink-0"
+ />
+ </a>
+
  <button
  type="button"
  onClick={() => {
@@ -15815,6 +15850,7 @@ export default function App() {
  <MessageSquare className="w-3.5 h-3.5 text-amber-500 shrink-0" />
  <span className="hidden sm:inline">Visszajelzés</span>
  </button>
+ </>
  );
  };
 

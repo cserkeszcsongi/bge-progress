@@ -956,7 +956,7 @@ const APP_RELEASES = [
     date: '2026. 12. 15.',
     time: '23:29',
     changes: [
-      'Deploy/build hibák javítása a faliújság szerkesztőben és a piszkozat kártyán (dupla onClick, hiányzó lezáró > karakterek és felesleges záró zárójel)'
+      'Build hiba javítása a mentett piszkozat kártyán (hiányzó lezáró > a külső konténer div címkén a 30328. sorban)'
     ]
   },
   {
@@ -30325,7 +30325,7 @@ export default function App() {
   {isAdmin && noticeDraftData && !isAddingNotice && (
   <div className={`p-3.5 rounded-2xl border border-dashed flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
    darkMode ? 'bg-amber-950/25 border-amber-400/45' : 'bg-amber-50/90 border-amber-400/80'
-  }`}
+  }`}>
   <div className="min-w-0">
   <div className="flex items-center gap-2 flex-wrap">
   <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-400 text-slate-950">

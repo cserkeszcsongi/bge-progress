@@ -889,6 +889,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.18.1',
+    date: '2026. 12. 15.',
+    time: '15:38',
+    changes: [
+      'Hibajavítások: az egységes „Napi teendők & eredmények” sávban mostantól hiánytalanul megjelennek az „Eredményre vár” szekció tételei is a helyben történő pontbeírással, valamint javítottuk a „JOKER ZH VÁRAKOZIK” kártyán megjelenő dátum és időpont olvashatóságát világos módban'
+    ]
+  },
+  {
     version: 'v3.18.0',
     date: '2026. 12. 15.',
     time: '15:26',
@@ -16923,7 +16931,11 @@ export default function App() {
  {st.pendingJokerZhTitle} eredményre vár
  </span>
  {(pendingJokerInfo?.date || pendingJokerInfo?.time) && (
- <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-600/25 text-violet-300 border border-violet-500/40">
+ <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+  darkMode
+   ? 'bg-violet-600/25 text-violet-300 border-violet-500/40'
+   : 'bg-violet-100 text-violet-900 border-violet-400/60'
+ }`}>
  <Clock className="w-3 h-3 shrink-0" />
  {pendingJokerInfo.date || ''}{pendingJokerInfo.date && pendingJokerInfo.time ? ' • ' : ''}{pendingJokerInfo.time || ''}
  </span>
@@ -21063,7 +21075,118 @@ export default function App() {
             Eredményre vár ({awaitingGradingItems.length} tétel)
            </span>
           </div>
+      {awaitingGradingItems.map((item) => {
+       const isSavingThis = savingTodayItemKey === item.key;
+       const calendarMetaKey =
+        item.kind === 'joker_zh' ? 'joker'
+        : (item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga') ? 'exam'
+        : (item.kind === 'assessment' && item.category === 'ZH') ? 'zh'
+        : (item.kind === 'assessment' && item.category === 'Pluszpont') ? 'bonus'
+        : 'other';
+       const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
+       const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
+       const draftKey = item.key;
+       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
+       const inputVal = hasDraft
+        ? todayScoreDrafts[draftKey]
+        : (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
+       const isDirty = hasDraft && inputVal !== (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
 
+       return (
+        <div
+         key={item.key}
+         className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
+          darkMode
+           ? 'bg-orange-950/20 border-orange-500/35'
+           : 'bg-orange-50/60 border-orange-200'
+         }`}
+        >
+         <button
+          data-no-glass="ghost"
+          type="button"
+          onClick={() => {
+           if (item.kind === 'joker_zh') {
+            handleOpenJokerModal();
+           } else {
+            openSubjectPage(item.subjectId, 'points');
+           }
+          }}
+          title={item.kind === 'joker_zh' ? 'Joker ZH ablak megnyitása' : 'Tantárgy részleteinek megnyitása'}
+          className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
+         >
+          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 max-w-[110px] truncate ${toneClasses}`}>
+           {item.badgeLabel}
+          </span>
+          <div className="min-w-0">
+           <div className="flex items-center gap-1.5 flex-wrap">
+            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-orange-500 transition ${textStrong}`}>
+             {item.subjectName}
+            </p>
+           </div>
+           <p className={`text-[11px] truncate flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+            <span>{item.title}{item.max !== null ? ` • max ${formatHu(item.max)} p` : ''}</span>
+            {item.dateIso && (
+             <span className={`inline-flex items-center gap-0.5 font-bold ${
+              darkMode ? 'text-orange-300' : 'text-orange-700'
+             }`}>
+              • <Calendar className="w-3 h-3 shrink-0" /> {item.dateIso.replace(/-/g, '.')}.
+             </span>
+            )}
+            {item.time && (
+             <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
+              • <Clock className="w-3 h-3 shrink-0" /> {item.time}
+             </span>
+            )}
+           </p>
+          </div>
+         </button>
+
+         <form
+          onSubmit={(e) => {
+           e.preventDefault();
+           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
+          }}
+          className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
+         >
+          <div className="relative flex items-center flex-1 sm:flex-initial">
+           <input
+            type="number"
+            step="any"
+            placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
+            value={inputVal}
+            onChange={(e) =>
+             setTodayScoreDrafts(prev => ({
+              ...prev,
+              [draftKey]: e.target.value
+             }))
+            }
+            className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
+           />
+           {item.max !== null && (
+            <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
+             / {formatHu(item.max)} p
+            </span>
+           )}
+          </div>
+          <button
+           type="submit"
+           disabled={isSavingThis}
+           title="Pontszám mentése"
+           className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0 disabled:opacity-60 ${
+            isDirty
+             ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
+             : darkMode
+              ? 'bg-slate-800 hover:bg-slate-700 text-orange-300 border border-white/15'
+              : 'bg-slate-900 hover:bg-slate-800 text-white'
+           }`}
+          >
+           <Check className="w-3.5 h-3.5" />
+           <span>{isSavingThis ? '...' : 'Mentés'}</span>
+          </button>
+         </form>
+        </div>
+       );
+      })}
          </div>
         )}
        </div>

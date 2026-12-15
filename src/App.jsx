@@ -891,6 +891,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.3',
+    date: '2026. 12. 15.',
+    time: '16:37',
+    changes: [
+      'Új Admin kapcsoló a Menü és beállítások oldalon: a „NEXUS órarendtervező gomb (Admin)” kapcsolóval valós időben ki- és bekapcsolható a felső fejlécben megjelenő NEXUS gomb minden felhasználó számára'
+    ]
+  },
+  {
     version: 'v3.19.2',
     date: '2026. 12. 15.',
     time: '16:33',
@@ -5668,6 +5676,17 @@ export default function App() {
  const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
  const [maintenanceLoaded, setMaintenanceLoaded] = useState(false);
  const [isTogglingMaintenance, setIsTogglingMaintenance] = useState(false);
+
+ const [isNexusButtonVisible, setIsNexusButtonVisible] = useState(() => {
+  try {
+   const saved = localStorage.getItem('bge_nexus_button_visible_v1');
+   if (saved === 'false') return false;
+  } catch {
+   // ignore
+  }
+  return true;
+ });
+ const [isTogglingNexusButton, setIsTogglingNexusButton] = useState(false);
  const [wasInMaintenanceScreen, setWasInMaintenanceScreen] = useState(false);
  const [showMaintenanceFinishedRefresh, setShowMaintenanceFinishedRefresh] = useState(false);
 
@@ -5687,6 +5706,53 @@ export default function App() {
  );
  return () => unsubMaint();
  }, []);
+
+ useEffect(() => {
+ const nexusDocRef = doc(db, 'appConfig', 'nexusButton');
+ const unsubNexus = onSnapshot(
+ nexusDocRef,
+ (snap) => {
+ const visible = snap.exists() ? snap.data()?.enabled !== false : true;
+ setIsNexusButtonVisible(visible);
+ try {
+ localStorage.setItem('bge_nexus_button_visible_v1', visible ? 'true' : 'false');
+ } catch {
+ // ignore
+ }
+ },
+ (err) => {
+ console.warn('NEXUS gomb állapot lekérdezési hiba:', err?.code || err?.message);
+ }
+ );
+ return () => unsubNexus();
+ }, []);
+
+ const handleToggleNexusButton = async () => {
+ if (!isAdmin || isTogglingNexusButton) return;
+ const nextVisible = !isNexusButtonVisible;
+ setIsTogglingNexusButton(true);
+ try {
+ await setDoc(
+ doc(db, 'appConfig', 'nexusButton'),
+ {
+ enabled: nextVisible,
+ updatedAt: serverTimestamp(),
+ updatedAtMs: Date.now(),
+ updatedBy: user?.email || CREATOR_EMAIL
+ },
+ { merge: true }
+ );
+ showToast(
+ nextVisible
+ ? 'NEXUS órarendtervező gomb BEKAPCSOLVA minden felhasználó számára.'
+ : 'NEXUS órarendtervező gomb ELREJTVE minden felhasználó elől.'
+ );
+ } catch (err) {
+ alert('Hiba a NEXUS gomb állapotának váltásakor: ' + err.message);
+ } finally {
+ setIsTogglingNexusButton(false);
+ }
+ };
 
  const [adminSemesterConfig, setAdminSemesterConfig] = useState(null);
 
@@ -15827,6 +15893,7 @@ export default function App() {
 
  return (
  <>
+ {isNexusButtonVisible && (
  <a
  href={NEXUS_UNI_URL}
  target="_blank"
@@ -15844,6 +15911,7 @@ export default function App() {
  className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
  />
  </a>
+ )}
 
  <button
  type="button"
@@ -19090,6 +19158,55 @@ export default function App() {
  className={`inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${
  isMaintenanceMode
  ? 'translate-x-4.5 bg-amber-400'
+ : 'translate-x-1 bg-white'
+ }`}
+ />
+ </span>
+ </button>
+ )}
+ {isAdmin && (
+ <button
+ type="button"
+ role="switch"
+ aria-checked={isNexusButtonVisible}
+ disabled={isTogglingNexusButton}
+ onClick={handleToggleNexusButton}
+ className={`sm:col-span-2 w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+ isNexusButtonVisible
+ ? darkMode
+ ? 'bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border-violet-400/50 shadow-sm'
+ : 'bg-violet-50 hover:bg-violet-100/80 text-violet-900 border-violet-400/70 shadow-sm'
+ : darkMode
+ ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
+ : 'bg-white/65 hover:bg-slate-100/80 text-slate-800 border-slate-200/90'
+ }`}
+ >
+ <span className="flex items-center gap-2.5 min-w-0">
+ <CalendarDays className="w-4 h-4 shrink-0 text-violet-400" />
+ <span className="min-w-0">
+ <span className="block truncate">NEXUS órarendtervező gomb (Admin)</span>
+ <span className={`block text-[11px] font-semibold mt-0.5 ${
+ isNexusButtonVisible
+ ? darkMode ? 'text-violet-300/85' : 'text-violet-700'
+ : textMuted
+ }`}>
+ {isNexusButtonVisible
+ ? 'Bekapcsolva — minden felhasználónál látható a fejlécben'
+ : 'Kikapcsolva — elrejtve minden felhasználó elől'}
+ </span>
+ </span>
+ </span>
+ <span
+ className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${
+ isNexusButtonVisible
+ ? 'bg-violet-500'
+ : darkMode ? 'bg-slate-700' : 'bg-slate-300'
+ }`}
+ >
+ <span
+ className={`inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${
+ isNexusButtonVisible
+ ? 'translate-x-4.5 bg-white'
  : 'translate-x-1 bg-white'
  }`}
  />

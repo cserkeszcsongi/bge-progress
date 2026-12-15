@@ -155,14 +155,14 @@ function buildIcsCalendarContent({ events, calendarName = 'BGE Progress', durati
   if (!ev || !ev.dateIso) return;
   const uidSafe = String(ev.id || `${ev.dateIso}_${Math.random().toString(36).slice(2, 8)}`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const normTime = ev.time ? normalizeTimeHHMM(ev.time, '') : '';
-  const summaryRaw = ev.typeKey === 'countdown'
-   ? `[${ev.typeLabel}] ${ev.subjectName}`
-   : `[${ev.typeLabel}] ${ev.subjectName} — ${ev.title}`;
+  const normEndTime = ev.endTime ? normalizeTimeHHMM(ev.endTime, '') : '';
+  const summaryRaw = buildCalendarExportTitle(ev);
 
   const descParts = [
    `Típus: ${ev.typeLabel}`,
    ev.subjectName ? `Tantárgy: ${ev.subjectName}` : '',
    ev.title ? `Megnevezés: ${ev.title}` : '',
+   (normTime && normEndTime) ? `Időpont: ${formatSessionDateTimeRangeHu(ev.dateIso, normTime, normEndTime)}` : '',
    ev.scoreText ? `Állapot / Pont: ${ev.scoreText}` : '',
    ev.semesterLabel ? `Félév: ${ev.semesterLabel}` : '',
    'Forrás: BGE Progress (bge-progress.web.app)'
@@ -174,7 +174,17 @@ function buildIcsCalendarContent({ events, calendarName = 'BGE Progress', durati
 
   if (normTime) {
    const startStr = buildIcsDateTimeLocal(ev.dateIso, normTime, 0);
-   const endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+   let endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+   if (normEndTime) {
+    const startMins = parseTimeHHMMToMinutes(normTime);
+    const endMins = parseTimeHHMMToMinutes(normEndTime);
+    if (startMins !== null && endMins !== null) {
+     const diffMins = endMins >= startMins ? (endMins - startMins) : ((endMins + 1440) - startMins);
+     if (diffMins > 0) {
+      endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, diffMins);
+     }
+    }
+   }
    lines.push(`DTSTART;TZID=Europe/Budapest:${startStr}`);
    lines.push(`DTEND;TZID=Europe/Budapest:${endStr}`);
   } else {
@@ -212,14 +222,23 @@ function buildIcsCalendarContent({ events, calendarName = 'BGE Progress', durati
 function buildGoogleCalendarSingleEventUrl(ev, durationMinutes = 90) {
  if (!ev || !ev.dateIso) return 'https://calendar.google.com/calendar/render';
  const normTime = ev.time ? normalizeTimeHHMM(ev.time, '') : '';
- const title = ev.typeKey === 'countdown'
-  ? `[${ev.typeLabel}] ${ev.subjectName}`
-  : `[${ev.typeLabel}] ${ev.subjectName} — ${ev.title}`;
+ const normEndTime = ev.endTime ? normalizeTimeHHMM(ev.endTime, '') : '';
+ const title = buildCalendarExportTitle(ev);
 
  let datesParam = '';
  if (normTime) {
   const startStr = buildIcsDateTimeLocal(ev.dateIso, normTime, 0);
-  const endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+  let endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, Math.max(15, Number(durationMinutes) || 90));
+  if (normEndTime) {
+   const startMins = parseTimeHHMMToMinutes(normTime);
+   const endMins = parseTimeHHMMToMinutes(normEndTime);
+   if (startMins !== null && endMins !== null) {
+    const diffMins = endMins >= startMins ? (endMins - startMins) : ((endMins + 1440) - startMins);
+    if (diffMins > 0) {
+     endStr = buildIcsDateTimeLocal(ev.dateIso, normTime, diffMins);
+    }
+   }
+  }
   datesParam = `${startStr}/${endStr}`;
  } else {
   const startDate = formatIsoToIcsDate(ev.dateIso);
@@ -270,6 +289,46 @@ function formatMinutesToHHMM(totalMins) {
  const hh = Math.floor(clamped / 60);
  const mm = clamped % 60;
  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function formatSessionDateTimeRangeHu(dateRaw, startTimeRaw, endTimeRaw = '', fallbackDurationMins = 90) {
+ const dateIso = normalizeDateToIso(dateRaw);
+ const startNorm = startTimeRaw ? normalizeTimeHHMM(startTimeRaw, '') : '';
+ if (!dateIso || !startNorm) return '';
+ const dateDot = `${dateIso.replace(/-/g, '.')}.`;
+ const explicitEndNorm = endTimeRaw ? normalizeTimeHHMM(endTimeRaw, '') : '';
+ let endNorm = explicitEndNorm;
+ if (!endNorm) {
+  const startMins = parseTimeHHMMToMinutes(startNorm);
+  if (startMins !== null) {
+   endNorm = formatMinutesToHHMM(startMins + Math.max(15, Number(fallbackDurationMins) || 90));
+  }
+ }
+ return endNorm ? `${dateDot} ${startNorm} - ${endNorm}` : `${dateDot} ${startNorm}`;
+}
+
+function buildCalendarExportTitle(ev) {
+ if (!ev) return '';
+ const subjName = String(ev.subjectName || '').trim();
+ const rawTitle = String(ev.title || '').trim();
+ if (ev.typeKey === 'countdown') {
+  return `[${ev.typeLabel}] ${subjName}`;
+ }
+ if (ev.typeKey === 'lecture') {
+  return `E | ${subjName}`;
+ }
+ if (ev.typeKey === 'practice') {
+  return `GY | ${subjName}`;
+ }
+ if (ev.typeKey === 'exam') {
+  return `VIZSGA | ${subjName}`;
+ }
+ if (ev.typeKey === 'zh') {
+  const zhNumMatch = rawTitle.match(/^(\d+)\.\s*zh/i);
+  const zhLabel = zhNumMatch ? `${zhNumMatch[1]}. ZH` : (rawTitle || 'ZH');
+  return `${zhLabel} | ${subjName}`;
+ }
+ return rawTitle ? `${rawTitle} | ${subjName}` : subjName;
 }
 
 function playNotificationChime() {
@@ -890,6 +949,15 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.19.6',
+    date: '2026. 12. 15.',
+    time: '17:40',
+    changes: [
+      'Órarend import befejezési időponttal (Neptun B oszlop): a Neptun naptár export B („Befejezés”) oszlopából mostantól a végzés időpontja is beolvasásra és megjelenítésre kerül (ÉÉÉÉ.HH.NN. óó:pp - óó:pp formátumban)',
+      'Frissített külső naptár szinkronizálás (.ics és Google Naptár): a beimportált kezdés és végzés időponttal exportálja az órákat, és egységes elnevezéssel jeleníti meg őket — E | [tárgy neve], GY | [tárgy neve], [sorszám]. ZH | [tárgy neve] és VIZSGA | [tárgy neve]'
+    ]
+  },
   {
     version: 'v3.19.5',
     date: '2026. 12. 15.',
@@ -2323,6 +2391,7 @@ async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = ''
 
   let headerRowIdx = -1;
   let colStart = -1;
+  let colEnd = -1;
   let colName = -1;
   let colType = -1;
   let colEventKind = -1;
@@ -2339,6 +2408,10 @@ async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = ''
    if (foundStart !== -1 && foundName !== -1) {
     headerRowIdx = r;
     colStart = foundStart;
+    const foundEnd = normCells.findIndex(c =>
+     c === 'befejezes' || c === 'befejezes idopontja' || c.includes('befejezes') || c === 'vege' || c.includes('vege') || c === 'end' || c === 'end date'
+    );
+    colEnd = foundEnd !== -1 ? foundEnd : (foundStart === 0 && row.length > 1 ? 1 : -1);
     colName = foundName;
     colType = normCells.findIndex(c =>
      c.includes('kurzus tipus') || c.includes('kurzustipus') || c === 'tipus' || c === 'type'
@@ -2355,6 +2428,7 @@ async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = ''
   for (let r = headerRowIdx + 1; r < rows.length; r++) {
    const row = Array.isArray(rows[r]) ? rows[r] : [];
    const rawStart = row[colStart];
+   const rawEnd = colEnd !== -1 ? row[colEnd] : '';
    const rawName = String(row[colName] || '').trim();
    const rawType = colType !== -1 ? String(row[colType] || '').trim() : '';
    const rawEventKind = colEventKind !== -1 ? normalizeCourseNameForTimetable(row[colEventKind]) : '';
@@ -2377,6 +2451,9 @@ async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = ''
     continue;
    }
 
+   const parsedEnd = parseNeptunTimetableStart(rawEnd);
+   const endTimeStr = parsedEnd?.time || '';
+
    const cleanedDisplayName = rawName.replace(/\s*\([A-Z0-9_\-\/]{4,}\)\s*$/i, '').trim() || rawName;
    const normName = normalizeCourseNameForTimetable(cleanedDisplayName);
    if (!normName) continue;
@@ -2394,17 +2471,17 @@ async function parseNeptunTimetableWorkbook(arrayBuffer, targetSemesterCode = ''
 
    const entry = courseMap.get(normName);
    const list = kind === 'lecture' ? entry.lecture : entry.practice;
-   if (!list.some(it => it.date === parsedStart.date && it.time === parsedStart.time)) {
+   if (!list.some(it => it.date === parsedStart.date && it.time === parsedStart.time && (it.endTime || '') === endTimeStr)) {
     list.push({
      date: parsedStart.date,
      time: parsedStart.time,
+     endTime: endTimeStr,
      sortKey: parsedStart.sortKey
     });
     totalEvents += 1;
    }
   }
  });
-
  const courses = Array.from(courseMap.values()).map(c => ({
   ...c,
   practice: [...c.practice].sort((a, b) => a.sortKey.localeCompare(b.sortKey)),
@@ -12633,6 +12710,7 @@ export default function App() {
        index: idx + 1,
        date: imp.date,
        time: imp.time || '',
+       endTime: imp.endTime || '',
        status: preservedStatus
       };
      }
@@ -12641,6 +12719,7 @@ export default function App() {
       index: idx + 1,
       date: ex?.date || '',
       time: ex?.time || '',
+      endTime: ex?.endTime || '',
       status: ex?.status ?? null
      };
     });
@@ -15113,6 +15192,7 @@ export default function App() {
        id: `cal_prac_${subj.id}_${idx}`,
        dateIso: sIso,
        time: sess.time || '',
+       endTime: sess.endTime || '',
        typeKey: 'practice',
        typeLabel: 'Gyakorlat',
        subjectId: subj.id,
@@ -15131,6 +15211,7 @@ export default function App() {
         id: `cal_lec_${subj.id}_${idx}`,
         dateIso: sIso,
         time: sess.time || '',
+        endTime: sess.endTime || '',
         typeKey: 'lecture',
         typeLabel: 'Előadás',
         subjectId: subj.id,
@@ -18160,6 +18241,15 @@ export default function App() {
  darkMode={darkMode}
  inputStyle={inputStyle}
  />
+  {(() => {
+   const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
+   if (!rangeText) return null;
+   return (
+    <span className={`hidden md:inline-flex items-center px-2 py-1 rounded-md text-[11px] font-mono font-semibold whitespace-nowrap ${darkMode ? 'bg-slate-800/80 text-amber-300' : 'bg-amber-50 text-amber-800 border border-amber-200/80'}`}>
+     {rangeText}
+    </span>
+   );
+  })()}
  </div>
 
  <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -18339,6 +18429,15 @@ export default function App() {
  darkMode={darkMode}
  inputStyle={inputStyle}
  />
+  {(() => {
+   const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
+   if (!rangeText) return null;
+   return (
+    <span className={`hidden md:inline-flex items-center px-2 py-1 rounded-md text-[11px] font-mono font-semibold whitespace-nowrap ${darkMode ? 'bg-slate-800/80 text-sky-300' : 'bg-sky-50 text-sky-800 border border-sky-200/80'}`}>
+     {rangeText}
+    </span>
+   );
+  })()}
  </div>
 
  <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -30199,7 +30298,9 @@ export default function App() {
    <div className="flex items-center gap-1.5 flex-wrap">
    <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
    <span className={`text-[10px] font-mono font-bold ${textMuted}`}>
-   {ev.dateIso}{ev.time ? ` • ${ev.time}` : ' • Egész nap'}
+   {ev.time && ev.endTime
+    ? formatSessionDateTimeRangeHu(ev.dateIso, ev.time, ev.endTime)
+    : `${ev.dateIso}${ev.time ? ` • ${ev.time}` : ' • Egész nap'}`}
    </span>
    <span className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold border ${
     darkMode ? meta.pillDark : meta.pillLight
@@ -30208,7 +30309,7 @@ export default function App() {
    </span>
    </div>
    <p className={`text-xs font-bold truncate mt-0.5 ${textStrong}`}>
-   {ev.subjectName} — {ev.title}
+   {buildCalendarExportTitle(ev)}
    </p>
    </div>
    <a

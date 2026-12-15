@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.23',
+    date: '2026. 12. 15.',
+    time: '22:42',
+    changes: [
+      'Nagyobb képernyőkön a visszaszámláló csempék 2–3 oszlopos rácsba rendeződnek (md:grid-cols-2 lg:grid-cols-3), a „Ma esedékes” és az „Eredményre vár” csempék pedig egy sorba kerülnek (lg:grid-cols-2) a kevesebb görgetés érdekében'
+    ]
+  },
+  {
     version: 'v3.19.22',
     date: '2026. 12. 15.',
     time: '22:27',
@@ -4915,7 +4923,7 @@ const CountdownBanner = memo(function CountdownBanner({
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
 
  return (
-  <section className={`${extraMarginClass} space-y-2.5`}>
+  <section className={`${extraMarginClass} grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 items-stretch`}>
    {visibleCountdowns.map((cfg) => {
     const cId = cfg.id;
     const isDurationMode = cfg.mode === 'duration';
@@ -4969,11 +4977,11 @@ const CountdownBanner = memo(function CountdownBanner({
     return (
      <div
       key={cId}
-      className={`relative rounded-2xl border overflow-hidden transition-colors ${
+      className={`relative rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between min-w-0 ${
        isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/85' : 'bg-white/90'
       } ${borderTone}`}
      >
-      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0">
        <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
         <div
          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
@@ -21498,9 +21506,9 @@ export default function App() {
  )}
 
  {semesterSubjects.length > 0 && (
- <>
+ <div className="mb-4 sm:mb-5 grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-start">
  {/* MA ESEDÉKES TEENDŐK ABLAK */}
- <section className="mb-4 sm:mb-5">
+ <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    strictlyTodayDueItems.length > 0
     ? darkMode
@@ -21788,7 +21796,7 @@ export default function App() {
  </section>
 
  {/* EREDMÉNYRE VÁR ABLAK (korábbi napok pontozatlan tételei) */}
- <section className="mb-4 sm:mb-5">
+ <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    awaitingGradingItems.length > 0
     ? darkMode
@@ -21932,6 +21940,7 @@ export default function App() {
    </AnimatedPresence>
   </div>
  </section>
+ </div>
 
  {(() => {
   const eligibleZhSubjects = (semesterSubjects || []).filter((subj) => {

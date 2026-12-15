@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.25',
+    date: '2026. 12. 15.',
+    time: '22:48',
+    changes: [
+      '3 számláló a verziókövető ablak tetején: app frissítések ebben a hónapban, ezen a héten és ma'
+    ]
+  },
+  {
     version: 'v3.19.24',
     date: '2026. 12. 15.',
     time: '22:46',
@@ -26270,7 +26278,96 @@ export default function App() {
  </div>
  </div>
 
- <div key={`joker-step-${jokerModalStep}`} className="bge-step-enter p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 sm:space-y-5 flex-1 min-h-0">
+ <div className="bge-step-enter p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 sm:space-y-5 flex-1 min-h-0">
+ {(() => {
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+  const dayOfWeek = now.getDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const weekStart = new Date(curYear, curMonth - 1, curDay + diffToMonday);
+  weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  weekEnd.setHours(23, 59, 59, 999);
+
+  const parseRelDate = (rawDate) => {
+   const m = String(rawDate || '').trim().match(/^(\d{4})[.\-\/\s]+(\d{1,2})[.\-\/\s]+(\d{1,2})\.?$/);
+   if (!m) return null;
+   const y = parseInt(m[1], 10);
+   const mo = parseInt(m[2], 10);
+   const d = parseInt(m[3], 10);
+   if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+   const dt = new Date(y, mo - 1, d, 12, 0, 0, 0);
+   return { y, mo, d, dt };
+  };
+
+  let monthCount = 0;
+  let weekCount = 0;
+  let todayCount = 0;
+
+  (allReleases || []).forEach((rel) => {
+   const parsed = parseRelDate(rel?.date);
+   if (!parsed) return;
+   if (parsed.y === curYear && parsed.mo === curMonth) {
+    monthCount += 1;
+   }
+   if (parsed.dt >= weekStart && parsed.dt <= weekEnd) {
+    weekCount += 1;
+   }
+   if (parsed.y === curYear && parsed.mo === curMonth && parsed.d === curDay) {
+    todayCount += 1;
+   }
+  });
+
+  return (
+   <div className="grid grid-cols-3 gap-2 sm:gap-3">
+    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+    }`}>
+     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+      Ebben a hónapban
+     </p>
+     <p className={`text-xl sm:text-2xl font-black mt-1 tabular-nums ${textStrong}`}>
+      {monthCount}
+     </p>
+     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+      app frissítés
+     </p>
+    </div>
+
+    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+    }`}>
+     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+      Ezen a héten
+     </p>
+     <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-amber-500">
+      {weekCount}
+     </p>
+     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+      app frissítés
+     </p>
+    </div>
+
+    <div className={`rounded-2xl border p-3 sm:p-3.5 text-center ${
+     darkMode ? 'bg-slate-900/70 border-white/10' : 'bg-white/80 border-slate-200/90'
+    }`}>
+     <p className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wide ${textMuted}`}>
+      Ma
+     </p>
+     <p className="text-xl sm:text-2xl font-black mt-1 tabular-nums text-emerald-500">
+      {todayCount}
+     </p>
+     <p className={`text-[10px] mt-0.5 ${textMuted}`}>
+      app frissítés
+     </p>
+    </div>
+   </div>
+  );
+ })()}
+
  {isAdmin && isAddingRelease && (
  <form
  onSubmit={handleSaveNewRelease}

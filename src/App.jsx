@@ -5734,6 +5734,8 @@ export default function App() {
  const [draggedItemIdx, setDraggedItemIdx] = useState(null);
  const [dragOverItemIdx, setDragOverItemIdx] = useState(null);
  const syncedTemplateKeysRef = useRef(new Set());
+ const openTimestampsRef = useRef([]);
+ const lastRecordedOpenMsRef = useRef(0);
 
  const [reclassificationThreshold, setReclassificationThreshold] = useState(() => {
  const saved = parseFloat(localStorage.getItem('bge_reclassification_threshold'));
@@ -6683,9 +6685,6 @@ export default function App() {
  const HEARTBEAT_INTERVAL_MS = 45 * 1000;
 
  const OPEN_DEDUP_MS = 6 * 60 * 60 * 1000;
- const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
- const openTimestampsRef = useRef([]);
- const lastRecordedOpenMsRef = useRef(0);
 
  const updatePresence = (isOnline = true, isAppOpen = false) => {
  const nowMs = Date.now();

@@ -954,9 +954,9 @@ const APP_RELEASES = [
   {
     version: 'v3.19.25',
     date: '2026. 12. 15.',
-    time: '22:48',
+    time: '22:52',
     changes: [
-      '3 számláló a verziókövető ablak tetején: app frissítések ebben a hónapban, ezen a héten és ma'
+      '3 számláló a verziókövető ablak tetején (ebben a hónapban, ezen a héten, ma) és a dátumfeldolgozás tisztítása a build hibák elkerülésére'
     ]
   },
   {
@@ -26292,31 +26292,26 @@ export default function App() {
   weekEnd.setDate(weekStart.getDate() + 6);
   weekEnd.setHours(23, 59, 59, 999);
 
-  const parseRelDate = (rawDate) => {
-   const m = String(rawDate || '').trim().match(/^(\d{4})[.\-\/\s]+(\d{1,2})[.\-\/\s]+(\d{1,2})\.?$/);
-   if (!m) return null;
-   const y = parseInt(m[1], 10);
-   const mo = parseInt(m[2], 10);
-   const d = parseInt(m[3], 10);
-   if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-   const dt = new Date(y, mo - 1, d, 12, 0, 0, 0);
-   return { y, mo, d, dt };
-  };
-
   let monthCount = 0;
   let weekCount = 0;
   let todayCount = 0;
 
   (allReleases || []).forEach((rel) => {
-   const parsed = parseRelDate(rel?.date);
-   if (!parsed) return;
-   if (parsed.y === curYear && parsed.mo === curMonth) {
+   const parts = String(rel?.date || '').trim().split(/[^0-9]+/).filter(Boolean);
+   if (parts.length < 3) return;
+   const y = parseInt(parts[0], 10);
+   const mo = parseInt(parts[1], 10);
+   const d = parseInt(parts[2], 10);
+   if (!y || mo < 1 || mo > 12 || d < 1 || d > 31) return;
+   const dt = new Date(y, mo - 1, d, 12, 0, 0, 0);
+
+   if (y === curYear && mo === curMonth) {
     monthCount += 1;
    }
-   if (parsed.dt >= weekStart && parsed.dt <= weekEnd) {
+   if (dt >= weekStart && dt <= weekEnd) {
     weekCount += 1;
    }
-   if (parsed.y === curYear && parsed.mo === curMonth && parsed.d === curDay) {
+   if (y === curYear && mo === curMonth && d === curDay) {
     todayCount += 1;
    }
   });

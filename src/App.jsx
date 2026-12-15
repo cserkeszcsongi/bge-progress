@@ -3063,7 +3063,7 @@ function TutorialSlidePreview({ slideId, darkMode }) {
  <div key={i} className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${subBg}`}>
  <div className="min-w-0">
  <div className="flex items-center gap-2 flex-wrap">
- <p className={`text-xs font-bold truncate ${strong}`}>{item.name}</p>
+ <p className={`text-xs font-bold whitespace-normal break-words ${strong}`}>{item.name}</p>
  <span className="text-[11px] font-semibold text-amber-500">{item.cred}</span>
  </div>
  <p className={`text-[10px] mt-0.5 ${muted}`}>{item.info}</p>
@@ -3200,11 +3200,11 @@ function TutorialSlidePreview({ slideId, darkMode }) {
  <div className="grid grid-cols-2 gap-2">
  <div className={`p-2.5 rounded-xl border ${subBg}`}>
  <span className="text-[10px] font-bold text-amber-500 uppercase block">Hallgatói profil</span>
- <strong className={`text-xs font-extrabold block truncate ${strong}`}>Becenév & Szak</strong>
+ <strong className={`text-xs font-extrabold block whitespace-normal break-words ${strong}`}>Becenév & Szak</strong>
  </div>
  <div className={`p-2.5 rounded-xl border ${subBg}`}>
  <span className="text-[10px] font-bold text-emerald-500 uppercase block">Beállítások</span>
- <strong className={`text-xs font-extrabold block truncate ${strong}`}>Téma • Nézet • App mód</strong>
+ <strong className={`text-xs font-extrabold block whitespace-normal break-words ${strong}`}>Téma • Nézet • App mód</strong>
  </div>
  </div>
  <div className={`rounded-full border p-1 grid grid-cols-3 gap-1 text-center text-[10px] sm:text-[11px] font-extrabold ${
@@ -5343,7 +5343,7 @@ const SubjectCardItem = memo(function SubjectCardItem({
        </div>
       )}
       <h3 className={`font-bold text-base leading-snug break-words ${textStrong}`}>{subj.name}</h3>
-      <p className={`text-[11px] font-medium mt-0.5 truncate ${textMuted}`}>{metaLine}</p>
+      <p className={`text-[11px] font-medium mt-0.5 whitespace-normal break-words ${textMuted}`}>{metaLine}</p>
      </div>
 
      {showLargeBadge ? (
@@ -5415,7 +5415,7 @@ const SubjectCardItem = memo(function SubjectCardItem({
        <span />
       )}
       {!st.isFailed && (
-       <span className={`text-[11px] font-medium truncate ${
+       <span className={`text-[11px] font-medium whitespace-normal break-words ${
         needsMoreZhPointsAfterTotalMet
          ? (darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold')
          : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
@@ -15068,7 +15068,7 @@ export default function App() {
         : 'bg-white/85 hover:bg-violet-50/95 text-slate-900 border-violet-300/85 shadow-[0_4px_16px_rgba(139,92,246,0.1)]'
      }`}
     >
-     <span className="truncate">Tervezd meg az órarended:</span>
+     <span className="whitespace-normal break-words ">Tervezd meg az órarended:</span>
      <span className="inline-flex items-center gap-1.5 shrink-0">
       <img
        src={NEXUS_LOGO_DATA_URI}
@@ -15878,12 +15878,12 @@ export default function App() {
         className="h-9 sm:h-11 w-auto object-contain shrink-0"
        />
        <div className="min-w-0">
-        <h1 className={`font-bold text-sm sm:text-lg leading-tight transition truncate ${
+        <h1 className={`font-bold text-sm sm:text-lg leading-tight transition whitespace-normal break-words ${
          darkMode ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-600'
         }`}>
          Heti naptár
         </h1>
-        <p className={`text-[11px] sm:text-xs font-semibold truncate max-w-[200px] sm:max-w-xs ${
+        <p className={`text-[11px] sm:text-xs font-semibold whitespace-normal break-words sm:max-w-xs ${
          darkMode ? 'text-slate-300' : 'text-slate-600'
         }`}>
          {formatSemesterLabel(selectedSemester || currentTargetSemester)}
@@ -16198,7 +16198,7 @@ export default function App() {
               />
 
               <div className="flex items-center justify-between gap-1.5 mb-1">
-               <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border truncate ${
+               <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border whitespace-normal break-words ${
                 darkMode ? meta.pillDark : meta.pillLight
                }`}>
                 {ev.typeLabel}
@@ -16214,11 +16214,11 @@ export default function App() {
                )}
               </div>
 
-              <p className={`text-xs font-extrabold leading-snug line-clamp-2 group-hover:text-amber-500 transition ${textStrong}`}>
+              <p className={`text-xs font-extrabold leading-snug whitespace-normal break-words group-hover:text-amber-500 transition ${textStrong}`}>
                {ev.subjectName}
               </p>
 
-              <p className={`text-[11px] font-semibold mt-0.5 truncate ${
+              <p className={`text-[11px] font-semibold mt-0.5 whitespace-normal break-words ${
                darkMode ? 'text-slate-300' : 'text-slate-700'
               }`}>
                {ev.title}
@@ -16227,7 +16227,7 @@ export default function App() {
               {(ev.scoreText || ev.isCompleted) && (
                <div className="mt-1.5 flex items-center justify-between gap-1">
                 {ev.scoreText ? (
-                 <span className={`text-[10px] font-bold truncate ${
+                 <span className={`text-[10px] font-bold whitespace-normal break-words ${
                   ev.attendanceStatus === 'absent'
                    ? 'text-rose-500'
                    : ev.isCompleted
@@ -16882,7 +16882,7 @@ export default function App() {
        {subtitle}
       </p>
       {sampleText && (
-       <p className={`text-[10px] font-mono truncate pt-0.5 ${darkMode ? 'text-amber-300/90' : 'text-slate-700'}`}>
+       <p className={`text-[10px] font-mono whitespace-normal break-words pt-0.5 ${darkMode ? 'text-amber-300/90' : 'text-slate-700'}`}>
         {sampleText}
        </p>
       )}
@@ -17179,10 +17179,10 @@ export default function App() {
  <span>Vissza</span>
  </button>
  <div className="min-w-0">
- <h1 className={`font-bold text-sm sm:text-lg leading-tight truncate ${textStrong}`}>
+ <h1 className={`font-bold text-sm sm:text-lg leading-tight whitespace-normal break-words ${textStrong}`}>
  {activeSubject.name}
  </h1>
- <p className={`text-[11px] sm:text-xs font-semibold truncate ${
+ <p className={`text-[11px] sm:text-xs font-semibold whitespace-normal break-words ${
  darkMode ? 'text-slate-300' : 'text-slate-600'
  }`}>
  {formatSemesterLabel(activeSubject.semester)} • {activeSubject.credits} kredit
@@ -19074,12 +19074,12 @@ export default function App() {
  className="h-9 sm:h-11 w-auto object-contain shrink-0"
  />
  <div className="min-w-0">
- <h1 className={`font-bold text-sm sm:text-lg leading-tight transition truncate ${
+ <h1 className={`font-bold text-sm sm:text-lg leading-tight transition whitespace-normal break-words ${
  darkMode ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-600'
  }`}>
  Menü és beállítások
  </h1>
- <p className={`text-[11px] sm:text-xs font-semibold truncate max-w-[200px] sm:max-w-xs ${
+ <p className={`text-[11px] sm:text-xs font-semibold whitespace-normal break-words sm:max-w-xs ${
  darkMode ? 'text-slate-300' : 'text-slate-600'
  }`}>
  Profil, megjelenés és eszközök
@@ -19144,7 +19144,7 @@ export default function App() {
  </div>
  <div className="min-w-0 flex-1">
  <div className="flex items-center gap-2 flex-wrap">
- <p className={`text-base sm:text-lg font-extrabold truncate ${textStrong}`}>
+ <p className={`text-base sm:text-lg font-extrabold whitespace-normal break-words ${textStrong}`}>
  {userNickname || user.displayName || 'Hallgató'}
  </p>
  {userNickname && (
@@ -19154,14 +19154,14 @@ export default function App() {
  )}
  </div>
  {user.displayName && (
- <p className={`text-xs sm:text-sm truncate mt-0.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+ <p className={`text-xs sm:text-sm whitespace-normal break-words mt-0.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
  <span className={textMuted}>Teljes név:</span>{' '}
  <strong className="font-semibold">{user.displayName}</strong>
  </p>
  )}
- <p className={`text-xs truncate mt-1 flex items-center gap-1.5 ${textMuted}`} title={user.email || ''}>
+ <p className={`text-xs whitespace-normal break-words mt-1 flex items-center gap-1.5 ${textMuted}`} title={user.email || ''}>
  <Mail className="w-3.5 h-3.5 shrink-0 text-amber-500/80" />
- <span className="truncate">{user.email}</span>
+ <span className="whitespace-normal break-words ">{user.email}</span>
  </p>
  </div>
  </div>
@@ -19173,7 +19173,7 @@ export default function App() {
  <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>
  Becenév
  </span>
- <span className={`text-sm font-bold truncate block mt-0.5 ${userNickname ? textStrong : textMuted}`}>
+ <span className={`text-sm font-bold whitespace-normal break-words block mt-0.5 ${userNickname ? textStrong : textMuted}`}>
  {userNickname || 'Nincs megadva'}
  </span>
  </div>
@@ -19267,7 +19267,7 @@ export default function App() {
  <span className={`block text-[10px] font-bold uppercase tracking-wider ${textMuted}`}>
  Aktuális szakod
  </span>
- <span className="block truncate font-extrabold">
+ <span className="block whitespace-normal break-words font-extrabold">
  {userMajorObj ? userMajorObj.label : 'Szak kiválasztása'}
  </span>
  </span>
@@ -19470,7 +19470,7 @@ export default function App() {
  >
  <span className="flex items-center gap-2.5 min-w-0">
  <SlidersHorizontal className="w-4 h-4 text-amber-500 shrink-0" />
- <span className="truncate">Átsorolási küszöb</span>
+ <span className="whitespace-normal break-words ">Átsorolási küszöb</span>
  </span>
  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400/20 text-amber-500 border border-amber-400/30 shrink-0">
  {thresholdFormatted}
@@ -19488,7 +19488,7 @@ export default function App() {
  >
  <span className="flex items-center gap-2.5 min-w-0">
  <GraduationCap className="w-4 h-4 text-emerald-500 shrink-0" />
- <span className="truncate">Képzési kreditek</span>
+ <span className="whitespace-normal break-words ">Képzési kreditek</span>
  </span>
  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
  {degreeTotalCredits} kr.
@@ -19604,7 +19604,7 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <Clock className="w-4 h-4 text-amber-500 shrink-0" />
  <span className="min-w-0">
- <span className="block truncate">Időpont nélküli tételek</span>
+ <span className="block whitespace-normal break-words ">Időpont nélküli tételek</span>
  <span className={`block text-[10px] font-medium ${textMuted}`}>Pluszpontok, határidők</span>
  </span>
  </span>
@@ -19625,7 +19625,7 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <Bell className="w-4 h-4 text-sky-500 shrink-0" />
  <span className="min-w-0">
- <span className="block truncate">Időpontos órák előtt</span>
+ <span className="block whitespace-normal break-words ">Időpontos órák előtt</span>
  <span className={`block text-[10px] font-medium ${textMuted}`}>Előadás, gyakorlat</span>
  </span>
  </span>
@@ -19647,7 +19647,7 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <GraduationCap className="w-4 h-4 text-violet-500 shrink-0" />
  <span className="min-w-0">
- <span className="block font-bold truncate">Reggeli ZH / Vizsga / Joker ZH értesítő</span>
+ <span className="block font-bold whitespace-normal break-words ">Reggeli ZH / Vizsga / Joker ZH értesítő</span>
  <span className={`block text-[10px] font-medium ${darkMode ? 'text-violet-300/80' : 'text-violet-700/80'}`}>
  Automatikus reggeli figyelmeztetés, ha aznapra van ütemezve
  </span>
@@ -19774,7 +19774,7 @@ export default function App() {
  >
  <span className="flex items-center gap-2.5 min-w-0">
  <History className="w-4 h-4 text-amber-500 shrink-0" />
- <span className="truncate">Verziótörténet</span>
+ <span className="whitespace-normal break-words ">Verziótörténet</span>
  </span>
  <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400/20 text-amber-500 border border-amber-400/30 shrink-0">
  {latestRelease.version}
@@ -19873,7 +19873,7 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <CalendarDays className="w-4 h-4 shrink-0 text-violet-400" />
  <span className="min-w-0">
- <span className="block truncate">NEXUS órarendtervező gomb (Admin)</span>
+ <span className="block whitespace-normal break-words ">NEXUS órarendtervező gomb (Admin)</span>
  <span className={`block text-[11px] font-semibold mt-0.5 ${
  isNexusButtonVisible
  ? darkMode ? 'text-violet-300/85' : 'text-violet-700'
@@ -19919,9 +19919,9 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <Clock className="w-4 h-4 shrink-0 text-amber-500" />
  <span className="min-w-0">
- <span className="block truncate">Visszaszámlálók (Admin • max {MAX_ACTIVE_COUNTDOWNS})</span>
+ <span className="block whitespace-normal break-words ">Visszaszámlálók (Admin • max {MAX_ACTIVE_COUNTDOWNS})</span>
  {hasActiveCountdowns && (
- <span className={`block text-[11px] font-semibold truncate ${textMuted}`}>
+ <span className={`block text-[11px] font-semibold whitespace-normal break-words ${textMuted}`}>
  {activeCountdowns.map(c => c.title).join(' • ')}
  </span>
  )}
@@ -20794,7 +20794,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">App letöltése parancsikonként</h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>Főképernyőre helyezés mobilon</p>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>Főképernyőre helyezés mobilon</p>
  </div>
  </div>
  <button
@@ -20911,11 +20911,11 @@ export default function App() {
  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
  <div className="min-w-0 flex items-center gap-1.5">
  {userNickname && (
- <span className={`text-xs sm:text-sm font-extrabold truncate max-w-[110px] sm:max-w-[160px] ${textStrong}`}>
+ <span className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words sm:max-w-[160px] ${textStrong}`}>
  {userNickname}
  </span>
  )}
- <span className={`text-[11px] sm:text-xs truncate max-w-[155px] sm:max-w-xs ${textMuted}`}>
+ <span className={`text-[11px] sm:text-xs whitespace-normal break-words sm:max-w-xs ${textMuted}`}>
  {userNickname ? `(${user.email})` : user.email}
  </span>
  </div>
@@ -20960,7 +20960,7 @@ export default function App() {
  {dynamicGreeting.emoji}
  </span>
  <div className="min-w-0">
- <p className={`text-sm sm:text-base font-extrabold tracking-tight truncate ${textStrong}`}>
+ <p className={`text-sm sm:text-base font-extrabold tracking-tight whitespace-normal break-words ${textStrong}`}>
  {dynamicGreeting.headline}
  </p>
  <p className={`text-[11px] sm:text-xs leading-snug mt-0.5 ${textMuted}`}>
@@ -21095,10 +21095,10 @@ export default function App() {
  >
  <div className="flex items-start justify-between gap-1 mb-2">
  <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
  darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
  }`}>
- <span className="truncate">Kötelező</span>
+ <span className="whitespace-normal break-words ">Kötelező</span>
  <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
  </p>
  <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
@@ -21123,7 +21123,7 @@ export default function App() {
  style={{ width: `${mandatoryCreditPct}%` }}
  />
  </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
+ <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryCredits - degreeCreditSummary.mandatoryCompleted)}</strong> kr.
  </p>
  </div>
@@ -21140,10 +21140,10 @@ export default function App() {
  >
  <div className="flex items-start justify-between gap-1 mb-2">
  <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
  darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
  }`}>
- <span className="truncate">Köt. választott</span>
+ <span className="whitespace-normal break-words ">Köt. választott</span>
  <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
  </p>
  <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
@@ -21168,7 +21168,7 @@ export default function App() {
  style={{ width: `${mandatoryElectiveCreditPct}%` }}
  />
  </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
+ <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryElectiveCredits - degreeCreditSummary.mandatoryElectiveCompleted)}</strong> kr.
  </p>
  </div>
@@ -21185,10 +21185,10 @@ export default function App() {
  >
  <div className="flex items-start justify-between gap-1 mb-2">
  <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase truncate flex items-center gap-1 ${
+ <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
  darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
  }`}>
- <span className="truncate">Szab. választott</span>
+ <span className="whitespace-normal break-words ">Szab. választott</span>
  <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
  </p>
  <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
@@ -21213,7 +21213,7 @@ export default function App() {
  style={{ width: `${electiveCreditPct}%` }}
  />
  </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 truncate ${textMuted}`}>
+ <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
  Hátralévő: <strong className={textStrong}>{Math.max(0, degreeElectiveCredits - degreeCreditSummary.electiveCompleted)}</strong> kr.
  </p>
  </div>
@@ -21399,7 +21399,7 @@ export default function App() {
  >
  <div className="min-w-0">
  <div className="flex items-center gap-1.5 flex-wrap">
- <p className={`text-xs font-bold truncate ${textStrong}`}>
+ <p className={`text-xs font-bold whitespace-normal break-words ${textStrong}`}>
  {formatSemesterLabel(item.semName)}
  </p>
  {item.isCurrent && (
@@ -21656,12 +21656,12 @@ export default function App() {
  className="h-9 sm:h-11 w-auto object-contain shrink-0"
  />
  <div className="min-w-0">
- <h1 className={`font-bold text-sm sm:text-lg leading-tight transition truncate ${
+ <h1 className={`font-bold text-sm sm:text-lg leading-tight transition whitespace-normal break-words ${
  darkMode ? 'text-white group-hover:text-amber-400' : 'text-slate-900 group-hover:text-amber-600'
  }`}>
  BGE Progress
  </h1>
- <p className={`text-[11px] sm:text-xs font-semibold truncate max-w-[180px] sm:max-w-xs ${
+ <p className={`text-[11px] sm:text-xs font-semibold whitespace-normal break-words sm:max-w-xs ${
  darkMode ? 'text-slate-300' : 'text-slate-600'
  }`}>
  {formatSemesterLabel(selectedSemester)}
@@ -21828,10 +21828,10 @@ export default function App() {
             {item.badgeLabel}
            </span>
            <div className="min-w-0">
-            <p className={`text-xs sm:text-sm font-bold truncate ${textStrong}`}>
+            <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words ${textStrong}`}>
              {item.subjectName}
             </p>
-            <p className={`text-[11px] truncate flex items-center gap-1.5 ${textMuted}`}>
+            <p className={`text-[11px] whitespace-normal break-words flex items-center gap-1.5 ${textMuted}`}>
              <span>{item.title}</span>
              {item.time ? (
               <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
@@ -21877,10 +21877,10 @@ export default function App() {
             {item.badgeLabel}
            </span>
            <div className="min-w-0">
-            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-amber-500 transition ${textStrong}`}>
+            <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words group-hover:text-amber-500 transition ${textStrong}`}>
              {item.subjectName}
             </p>
-            <p className={`text-[11px] truncate flex items-center gap-1.5 ${textMuted}`}>
+            <p className={`text-[11px] whitespace-normal break-words flex items-center gap-1.5 ${textMuted}`}>
              <span>{item.title}</span>
              {item.time && (
               <span className="inline-flex items-center gap-0.5 font-bold text-amber-500">
@@ -21958,12 +21958,12 @@ export default function App() {
           title={item.kind === 'joker_zh' ? 'Joker ZH ablak megnyitása' : 'Tantárgy részleteinek megnyitása'}
           className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
          >
-          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 max-w-[110px] truncate ${toneClasses}`}>
+          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 whitespace-normal break-words ${toneClasses}`}>
            {item.badgeLabel}
           </span>
           <div className="min-w-0">
            <div className="flex items-center gap-1.5 flex-wrap">
-            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-amber-500 transition ${textStrong}`}>
+            <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words group-hover:text-amber-500 transition ${textStrong}`}>
              {item.subjectName}
             </p>
             {item.isAwaitingGrading && (
@@ -21976,7 +21976,7 @@ export default function App() {
              </span>
             )}
            </div>
-           <p className={`text-[11px] truncate flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+           <p className={`text-[11px] whitespace-normal break-words flex items-center gap-1.5 flex-wrap ${textMuted}`}>
             <span>{item.title}{item.max !== null ? ` • max ${formatHu(item.max)} p` : ''}</span>
             {item.isAwaitingGrading && item.dateIso && (
              <span className={`inline-flex items-center gap-0.5 font-bold ${
@@ -22113,16 +22113,16 @@ export default function App() {
           title={item.kind === 'joker_zh' ? 'Joker ZH ablak megnyitása' : 'Tantárgy részleteinek megnyitása'}
           className="flex items-center gap-2 min-w-0 text-left cursor-pointer group bg-transparent"
          >
-          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 max-w-[110px] truncate ${toneClasses}`}>
+          <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border shrink-0 whitespace-normal break-words ${toneClasses}`}>
            {item.badgeLabel}
           </span>
           <div className="min-w-0">
            <div className="flex items-center gap-1.5 flex-wrap">
-            <p className={`text-xs sm:text-sm font-bold truncate group-hover:text-orange-500 transition ${textStrong}`}>
+            <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words group-hover:text-orange-500 transition ${textStrong}`}>
              {item.subjectName}
             </p>
            </div>
-           <p className={`text-[11px] truncate flex items-center gap-1.5 flex-wrap ${textMuted}`}>
+           <p className={`text-[11px] whitespace-normal break-words flex items-center gap-1.5 flex-wrap ${textMuted}`}>
             <span>{item.title}{item.max !== null ? ` • max ${formatHu(item.max)} p` : ''}</span>
             {item.dateIso && (
              <span className={`inline-flex items-center gap-0.5 font-bold ${
@@ -22303,10 +22303,10 @@ export default function App() {
        <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6" />
       </span>
       <span className="min-w-0">
-       <span className="block text-sm sm:text-base font-extrabold tracking-tight truncate">
+       <span className="block text-sm sm:text-base font-extrabold tracking-tight whitespace-normal break-words ">
         Félév statisztikái
        </span>
-       <span className={`block text-[11px] sm:text-xs font-medium truncate ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
+       <span className={`block text-[11px] sm:text-xs font-medium whitespace-normal break-words ${darkMode ? 'text-slate-400' : 'text-slate-600'}`}>
         Jelenlétek, ZH / vizsga eredmények és jegyeloszlás
        </span>
       </span>
@@ -22560,14 +22560,14 @@ export default function App() {
  <span className="flex items-center justify-between gap-2 w-full">
  <span className="flex items-center gap-2 min-w-0">
  <JokerIcon className="w-4 h-4 shrink-0" />
- <span className="truncate">JOKER ZH</span>
+ <span className="whitespace-normal break-words ">JOKER ZH</span>
  </span>
  {selectedJokerForCapsule && (
  <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0" />
  )}
  </span>
  {selectedJokerForCapsule && (
- <span className="w-full pt-1.5 border-t border-white/25 text-[10px] sm:text-[11px] font-semibold text-white/95 leading-snug text-left truncate block">
+ <span className="w-full pt-1.5 border-t border-white/25 text-[10px] sm:text-[11px] font-semibold text-white/95 leading-snug text-left whitespace-normal break-words block">
  {selectedJokerForCapsule.subject.name} — {selectedJokerForCapsule.assessment.title}
  {pendingJokerInfo ? ' (várakozik)' : ''}
  </span>
@@ -22708,10 +22708,10 @@ export default function App() {
  <FastForward className="w-5 h-5" />
  </div>
  <div className="min-w-0">
- <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">
  Múltbéli félévek gyors feltöltése
  </h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderEmerald}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderEmerald}`}>
  {wizardStepIndex === 0
  ? `Aktuális időszak: ${currentSemesterMeta.code} (${currentSemesterMeta.seasonLabel})`
  : `${wizardStepIndex} / ${totalPastSteps}. múltbéli félév • ${activePastSem?.fullLabel}`}
@@ -23226,10 +23226,10 @@ export default function App() {
  <FileSpreadsheet className="w-5 h-5" />
  </div>
  <div className="min-w-0">
- <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">
  Neptun Excel fájl feltöltése
  </h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  Célfélév: {targetSemLabel}
  </p>
  </div>
@@ -23367,14 +23367,14 @@ export default function App() {
       </div>
       <div className="min-w-0">
        <div className="flex items-center gap-2 flex-wrap">
-        <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+        <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">
          {isReviewStep ? 'Tárgyak párosítása és megerősítés' : 'Neptun órarend importálása (Excel)'}
         </h2>
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-500 border border-amber-400/40 shrink-0">
          {isReviewStep ? '2 / 2. lépés' : '1 / 2. lépés'}
         </span>
        </div>
-       <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+       <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
         Aktuális félév: {formatSemesterLabel(selectedSemester)}
         {isReviewStep && timetableImportPreview?.fileName ? ` • ${timetableImportPreview.fileName}` : ''}
        </p>
@@ -23512,7 +23512,7 @@ export default function App() {
              }`}
             >
              <div className="flex items-center justify-between gap-2">
-              <span className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+              <span className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words ${textStrong}`}>
                {uSubj.subjectName}
               </span>
               {chosenExcelCourse ? (
@@ -23594,7 +23594,7 @@ export default function App() {
          <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-           <p className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+           <p className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words ${textStrong}`}>
             Automatikusan felismert tárgyak ({autoMatchedList.length} db)
            </p>
           </div>
@@ -23607,9 +23607,9 @@ export default function App() {
             className={`p-2.5 rounded-xl border flex flex-col gap-1 text-xs ${bgSubCard}`}
            >
             <div className="flex items-center justify-between gap-2">
-             <p className={`font-bold truncate ${textStrong}`}>{m.subjectName}</p>
+             <p className={`font-bold whitespace-normal break-words ${textStrong}`}>{m.subjectName}</p>
              {m.excelCourseName && normalizeCourseNameForTimetable(m.excelCourseName) !== normalizeCourseNameForTimetable(m.subjectName) && (
-              <span className={`text-[10px] truncate max-w-[160px] ${textMuted}`}>
+              <span className={`text-[10px] whitespace-normal break-words ${textMuted}`}>
                Excel: {m.excelCourseName}
               </span>
              )}
@@ -23720,7 +23720,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">App statisztika</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>BGE Progress élő használati adatok</p>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>BGE Progress élő használati adatok</p>
  </div>
  </div>
  <button
@@ -23760,9 +23760,9 @@ export default function App() {
  : 'bg-white hover:bg-sky-50 text-sky-700 border border-slate-200 shadow-2xs'
  }`}
  >
- <span className="flex items-center gap-1.5 truncate">
+ <span className="flex items-center gap-1.5 whitespace-normal break-words ">
  <GraduationCap className="w-4 h-4 shrink-0" />
- <span className="truncate">Szakok szerinti bontás</span>
+ <span className="whitespace-normal break-words ">Szakok szerinti bontás</span>
  </span>
  <ChevronDown className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isStatsMajorsExpanded ? 'rotate-180' : ''}`} />
  </button>
@@ -23946,7 +23946,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Félév statisztikái</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  {formatSemesterLabel(selectedSemester)} • Jelenlétek, ZH-k és jegyeloszlás
  </p>
  </div>
@@ -24034,7 +24034,7 @@ export default function App() {
  {semesterExtraStats.bestZh ? (
  <div className="mt-1.5 flex items-end justify-between gap-2">
  <div className="min-w-0">
- <p className={`text-sm font-extrabold truncate ${textStrong}`}>{semesterExtraStats.bestZh.subjectName}</p>
+ <p className={`text-sm font-extrabold whitespace-normal break-words ${textStrong}`}>{semesterExtraStats.bestZh.subjectName}</p>
  <p className={`text-xs ${textMuted}`}>{semesterExtraStats.bestZh.zhTitle}</p>
  </div>
  <div className="text-right shrink-0">
@@ -24068,7 +24068,7 @@ export default function App() {
  {semesterExtraStats.worstZh ? (
  <div className="mt-1.5 flex items-end justify-between gap-2">
  <div className="min-w-0">
- <p className={`text-sm font-extrabold truncate ${textStrong}`}>{semesterExtraStats.worstZh.subjectName}</p>
+ <p className={`text-sm font-extrabold whitespace-normal break-words ${textStrong}`}>{semesterExtraStats.worstZh.subjectName}</p>
  <p className={`text-xs ${textMuted}`}>{semesterExtraStats.worstZh.zhTitle}</p>
  </div>
  <div className="text-right shrink-0">
@@ -24543,8 +24543,8 @@ export default function App() {
  darkMode ? 'bg-slate-900/70 border-slate-800 hover:border-amber-400/50' : 'bg-white border-slate-200 hover:border-amber-400'
  }`}
  >
- <span className={`font-bold truncate flex items-center gap-1.5 ${textStrong}`}>
- <span className="truncate">{it.name}</span>
+ <span className={`font-bold whitespace-normal break-words flex items-center gap-1.5 ${textStrong}`}>
+ <span className="whitespace-normal break-words ">{it.name}</span>
  {it.hasReachedMegajanlottAttendance ? (
  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" title="Megajánlott jelenléti minimum teljesült" />
  ) : it.hasReachedAlairasAttendance ? (
@@ -24608,7 +24608,7 @@ export default function App() {
  darkMode ? 'bg-slate-900/70 border-slate-800 hover:border-sky-400/50' : 'bg-white border-slate-200 hover:border-sky-400'
  }`}
  >
- <span className={`font-bold truncate ${textStrong}`}>{it.name}</span>
+ <span className={`font-bold whitespace-normal break-words ${textStrong}`}>{it.name}</span>
  <span className="shrink-0 font-bold text-[11px] flex items-center gap-1.5">
  <span className="text-sky-500">{it.lecturePresent}/{it.lectureTotal}</span>
  <span className={textMuted}>• -{it.lectureAbsent}</span>
@@ -24733,7 +24733,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Átlagszámoló (1–5 jegyek)</h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderCyan}`}>{formatSemesterLabel(selectedSemester)}</p>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderCyan}`}>{formatSemesterLabel(selectedSemester)}</p>
  </div>
  </div>
  <button
@@ -25017,7 +25017,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Egyéni sorrend beállítása</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>{formatSemesterLabel(selectedSemester)}</p>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>{formatSemesterLabel(selectedSemester)}</p>
  </div>
  </div>
  <button
@@ -25083,7 +25083,7 @@ export default function App() {
  {idx + 1}
  </span>
  <div className="min-w-0">
- <p className={`text-xs sm:text-sm font-bold truncate ${textStrong}`}>
+ <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words ${textStrong}`}>
  {subj.name}
  </p>
  <p className={`text-[10px] ${textMuted}`}>
@@ -25171,7 +25171,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Egyéni sorrend beállítása</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  {itemCustomSortModal.collectorTitle} • {itemCustomSortModal.subjectName}
  </p>
  </div>
@@ -25246,7 +25246,7 @@ export default function App() {
  {idx + 1}
  </span>
  <div className="min-w-0">
- <p className={`text-xs sm:text-sm font-bold truncate ${textStrong}`}>
+ <p className={`text-xs sm:text-sm font-bold whitespace-normal break-words ${textStrong}`}>
  {item.title}
  </p>
  <p className={`text-[10px] ${textMuted}`}>
@@ -25341,7 +25341,7 @@ export default function App() {
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">
  Személyes adatok védelme (GDPR)
  </h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderEmerald}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderEmerald}`}>
  {mustAcceptGdpr
  ? 'A folytatáshoz egyszeri elfogadás szükséges'
  : `Adatkezelési tájékoztató • ${GDPR_POLICY_VERSION} (2026. 11. 20.)`}
@@ -25529,7 +25529,7 @@ export default function App() {
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">
  {mustSelectMajor ? 'Milyen szakra jársz a BGE-n?' : 'Szak módosítása'}
  </h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  {mustSelectMajor
  ? 'A folytatáshoz válaszd ki a szakodat (később a Menüben módosítható)'
  : 'Profilodhoz rendelt BGE alapszak frissítése'}
@@ -25783,7 +25783,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Képzési kreditek beállítása</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  Kötelező + kötelezően választott + szabadon választott kreditek
  </p>
  </div>
@@ -25917,7 +25917,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Átsorolási küszöb beállítása</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  Állami ösztöndíjas státusz megtartásához szükséges súlyozott átlag
  </p>
  </div>
@@ -26027,8 +26027,8 @@ export default function App() {
  className="h-8 sm:h-9 w-auto object-contain shrink-0"
  />
  <div className="min-w-0">
- <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">Üdvözöllek a BGE Progress-ben!</h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">Üdvözöllek a BGE Progress-ben!</h2>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  Cserkész Csongor • BGE PSZK — Gazdaságinformatika
  </p>
  </div>
@@ -26138,7 +26138,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Visszajelzés küldése</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  Címzett: <strong className={modalHeaderAmber}>{CREATOR_EMAIL}</strong>
  </p>
  </div>
@@ -26441,8 +26441,8 @@ export default function App() {
  <History className="w-4 h-4" />
  </div>
  <div className="min-w-0">
- <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">Verziókövetés & Újdonságok</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">Verziókövetés & Újdonságok</h2>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  BGE Progress • Jelenlegi verzió: <strong className={modalHeaderAmber}>{latestRelease?.version}</strong>
  </p>
  </div>
@@ -26771,7 +26771,7 @@ export default function App() {
  <h2 className="font-extrabold text-base leading-tight">
  {jokerModalStep === 'score' ? 'JOKER ZH — Pontszám rögzítése' : 'JOKER ZH'}
  </h2>
- <p className="text-[11px] text-violet-100 truncate">
+ <p className="text-[11px] text-violet-100 whitespace-normal break-words ">
  {jokerModalStep === 'score' && selectedJokerSubject && selectedJokerZh
  ? `${selectedJokerSubject.name} • ${selectedJokerZh.title}`
  : formatSemesterLabel(selectedSemester)}
@@ -27776,7 +27776,7 @@ export default function App() {
  <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
  <Info className="w-4.5 h-4.5" />
  </div>
- <h3 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+ <h3 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">
  {infoTooltipModal.title}
  </h3>
  </div>
@@ -28025,7 +28025,7 @@ export default function App() {
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="min-w-0">
  <h2 className="font-bold text-sm sm:text-base">Félév módosítása</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>Jelenlegi: {formatSemesterLabel(editingSemesterOldName)}</p>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>Jelenlegi: {formatSemesterLabel(editingSemesterOldName)}</p>
  </div>
  <button
   data-no-glass="true"
@@ -28152,7 +28152,7 @@ export default function App() {
  >
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="min-w-0">
- <h2 className="font-bold text-sm sm:text-base truncate">
+ <h2 className="font-bold text-sm sm:text-base whitespace-normal break-words ">
  {editingSubject.id
  ? isSim
  ? 'Szimulált jegy beállítása'
@@ -28164,17 +28164,17 @@ export default function App() {
  : 'Tárgyfelvétel'}
  </h2>
  {!editingSubject.id && subjectModalMode === 'template' && activeMajorObject && (
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  Szak: {activeMajorObject.label}
  </p>
  )}
  {!editingSubject.id && subjectModalMode === 'wizard' && editingSubject.name.trim() && (
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  {editingSubject.name.trim()}{editingSubject.credits !== '' ? ` • ${editingSubject.credits} kredit` : ''}
  </p>
  )}
  {editingSubject.id && editingSubject.name.trim() && (
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  {editingSubject.name.trim()}{editingSubject.credits !== '' ? ` • ${editingSubject.credits} kredit` : ''}
  </p>
  )}
@@ -28371,7 +28371,7 @@ export default function App() {
  >
  <ArrowLeft className="w-4 h-4" />
  </button>
- <span className={`text-xs font-semibold truncate ${textMuted}`}>
+ <span className={`text-xs font-semibold whitespace-normal break-words ${textMuted}`}>
  Szak: <strong className={textStrong}>{activeMajorObject?.label || 'Egyedi'}</strong>
  </span>
  </div>
@@ -28414,7 +28414,7 @@ export default function App() {
  <button
  type="button"
  onClick={() => setTemplateSemesterScope('current')}
- className={`py-2 px-2 rounded-lg transition cursor-pointer truncate ${
+ className={`py-2 px-2 rounded-lg transition cursor-pointer whitespace-normal break-words ${
  templateSemesterScope === 'current'
  ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
  : textMuted
@@ -28425,7 +28425,7 @@ export default function App() {
  <button
  type="button"
  onClick={() => setTemplateSemesterScope('all')}
- className={`py-2 px-2 rounded-lg transition cursor-pointer truncate ${
+ className={`py-2 px-2 rounded-lg transition cursor-pointer whitespace-normal break-words ${
  templateSemesterScope === 'all'
  ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
  : textMuted
@@ -28660,7 +28660,7 @@ export default function App() {
  ? 'bg-slate-800'
  : 'bg-slate-200'
  }`} />
- <span className={`text-[10px] font-bold truncate text-center ${
+ <span className={`text-[10px] font-bold whitespace-normal break-words text-center ${
  isActive
  ? 'text-amber-500'
  : isDone
@@ -30170,7 +30170,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Faliújság</h2>
- <p className={`text-[11px] font-semibold truncate ${modalHeaderAmber}`}>
+ <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderAmber}`}>
  Közérdekű információk és közlemények
  </p>
  </div>
@@ -30379,10 +30379,10 @@ export default function App() {
   </span>
   )}
   </div>
-  <p className={`text-xs sm:text-sm font-extrabold truncate mt-1 ${textStrong}`}>
+  <p className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words mt-1 ${textStrong}`}>
   {noticeDraftData.title.trim() || 'Cím nélküli piszkozat'}
   </p>
-  <p className={`text-xs line-clamp-2 mt-0.5 ${textMuted}`}>
+  <p className={`text-xs whitespace-normal break-words mt-0.5 ${textMuted}`}>
   {noticeDraftData.message}
   </p>
   </div>
@@ -30649,7 +30649,7 @@ export default function App() {
  </div>
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Értesítési időzítések</h2>
- <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
  Ma esedékes órák, ZH-k és pluszpontok emlékeztetői
  </p>
  </div>
@@ -30833,10 +30833,10 @@ export default function App() {
   <CalendarDays className="w-4 h-4" />
   </div>
   <div className="min-w-0">
-  <h2 className="font-extrabold text-sm sm:text-base leading-tight truncate">
+  <h2 className="font-extrabold text-sm sm:text-base leading-tight whitespace-normal break-words ">
   Külső naptár szinkronizálás
   </h2>
-  <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+  <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
   Apple / iOS Naptár & Google Naptár • {formatSemesterLabel(selectedSemester || currentTargetSemester)}
   </p>
   </div>
@@ -30879,8 +30879,8 @@ export default function App() {
   <Smartphone className="w-4 h-4" />
   </div>
   <div className="min-w-0">
-  <span className="block text-xs sm:text-sm font-extrabold truncate">Apple / iOS Naptár</span>
-  <span className={`block text-[10px] truncate ${textMuted}`}>iPhone, iPad, Mac (.ics)</span>
+  <span className="block text-xs sm:text-sm font-extrabold whitespace-normal break-words ">Apple / iOS Naptár</span>
+  <span className={`block text-[10px] whitespace-normal break-words ${textMuted}`}>iPhone, iPad, Mac (.ics)</span>
   </div>
   </button>
 
@@ -30905,8 +30905,8 @@ export default function App() {
   <Calendar className="w-4 h-4" />
   </div>
   <div className="min-w-0">
-  <span className="block text-xs sm:text-sm font-extrabold truncate">Google Naptár</span>
-  <span className={`block text-[10px] truncate ${textMuted}`}>Android, Web, iOS</span>
+  <span className="block text-xs sm:text-sm font-extrabold whitespace-normal break-words ">Google Naptár</span>
+  <span className={`block text-[10px] whitespace-normal break-words ${textMuted}`}>Android, Web, iOS</span>
   </div>
   </button>
   </div>
@@ -30967,7 +30967,7 @@ export default function App() {
    <div className="min-w-0">
    <span className="flex items-center gap-1.5">
    <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
-   <span className={`text-xs font-extrabold truncate ${textStrong}`}>{meta.label}</span>
+   <span className={`text-xs font-extrabold whitespace-normal break-words ${textStrong}`}>{meta.label}</span>
    </span>
    <span className={`text-[10px] font-semibold block ${textMuted}`}>
    {typeCount} db
@@ -31193,7 +31193,7 @@ export default function App() {
    {ev.typeLabel}
    </span>
    </div>
-   <p className={`text-xs font-bold truncate mt-0.5 ${textStrong}`}>
+   <p className={`text-xs font-bold whitespace-normal break-words mt-0.5 ${textStrong}`}>
    {buildCalendarExportTitle(ev)}
    </p>
    </div>
@@ -31255,7 +31255,7 @@ export default function App() {
  {activeCountdowns.length} / {MAX_ACTIVE_COUNTDOWNS} aktív
  </span>
  </div>
- <h2 className="font-extrabold text-base sm:text-lg leading-tight truncate">
+ <h2 className="font-extrabold text-base sm:text-lg leading-tight whitespace-normal break-words ">
  {countdownModalView === 'form'
   ? (editingCountdownId ? 'Visszaszámláló szerkesztése' : 'Új visszaszámláló létrehozása')
   : 'Visszaszámlálók kezelése'}
@@ -31327,7 +31327,7 @@ export default function App() {
  >
  <div className="flex items-start justify-between gap-2">
  <div className="min-w-0 flex-1">
- <p className={`text-xs sm:text-sm font-extrabold truncate ${textStrong}`}>
+ <p className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words ${textStrong}`}>
  {cfg.title}
  </p>
  <p className={`text-[11px] mt-0.5 ${textMuted}`}>
@@ -31677,7 +31677,7 @@ export default function App() {
        : 'bg-white/70 text-slate-500 border-slate-200 hover:bg-slate-100'
     }`}
    >
-    <span className="truncate">{opt.label}</span>
+    <span className="whitespace-normal break-words ">{opt.label}</span>
     <span className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${
      isOn
       ? 'bg-amber-400 text-slate-950'

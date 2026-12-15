@@ -20037,7 +20037,18 @@ export default function App() {
  100% { transform: translate3d(-50%, 0, 0); }
  }
  .bge-stats-pattern-track {
- animation: bgeStatsPatternDrift 30s linear infinite;
+ display: flex;
+ width: max-content;
+ flex-shrink: 0;
+ animation: bgeStatsPatternDrift 24s linear infinite;
+ will-change: transform;
+ }
+ @keyframes bgeStatsIconLoop {
+ 0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+ 50% { transform: translate3d(0, -2px, 0) scale(1.06); }
+ }
+ .bge-stats-icon-loop {
+ animation: bgeStatsIconLoop 2.8s ease-in-out infinite;
  will-change: transform;
  }
 
@@ -21828,13 +21839,13 @@ export default function App() {
  className="absolute -inset-x-20 -inset-y-16 flex items-center"
  style={{ transform: 'rotate(-8deg)' }}
  >
- <div className="bge-stats-pattern-track flex w-max shrink-0">
+ <div className="bge-stats-pattern-track">
  {[0, 1].map((dupIdx) => (
  <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
  {[0, 1, 2, 3, 4].map((rowIdx) => (
  <div
  key={rowIdx}
- className={`flex items-center ${rowIdx % 2 === 1 ? 'translate-x-[20px]' : ''}`}
+ className="flex items-center"
  >
  {Array.from({ length: 24 }, (_, cellIdx) => {
  const kind = (cellIdx + rowIdx * 2) % 4;
@@ -21896,7 +21907,7 @@ export default function App() {
  </div>
 
  <span className="relative z-10 inline-flex items-center gap-3 min-w-0 text-left">
- <span className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-xs transition-transform duration-300 group-hover:scale-105 ${
+ <span className={`bge-stats-icon-loop w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center shrink-0 shadow-xs ${
  darkMode
  ? 'bg-amber-400/15 border-amber-400/35 text-amber-400'
  : 'bg-amber-100 border-amber-300 text-amber-600'

@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.18',
+    date: '2026. 12. 15.',
+    time: '21:55',
+    changes: [
+      'Visszaállítva a ZH pontok minimum mező sima számértékre (megajanlottMinZH)'
+    ]
+  },
+  {
     version: 'v3.19.17',
     date: '2026. 12. 15.',
     time: '21:47',
@@ -10000,15 +10008,7 @@ export default function App() {
  : (subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== ''
  ? Number(subj.megajanlottMin)
  : 60);
- const rawMinZhVal = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
- const hasExplicitZhMinPct = subj.megajanlottMinZHPct !== undefined && subj.megajanlottMinZHPct !== null && subj.megajanlottMinZHPct !== '';
- const rawZhMinPct = hasExplicitZhMinPct ? Number(subj.megajanlottMinZHPct) : rawMinZhVal;
- const zhBasisForPct = zhMax > 0 ? zhMax : ((subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== '') ? (Number(subj.megajanlottMin) || 0) : 0);
- const megajanlottMinZH = (isExamCourse || isIntensiveCourse)
-  ? 0
-  : (zhBasisForPct > 0
-   ? +((zhBasisForPct * Math.min(100, Math.max(0, rawZhMinPct))) / 100).toFixed(2)
-   : (hasExplicitZhMinPct ? 0 : rawMinZhVal));
+ const megajanlottMinZH = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
 
  const megajanlottPontOk = megajanlottMin > 0 && regularOsszElert >= megajanlottMin;
  const megajanlottZHOk = zhElert >= megajanlottMinZH;
@@ -11503,19 +11503,7 @@ export default function App() {
  : (editingSubject.megajanlottMin === '' || editingSubject.megajanlottMin === undefined
  ? 60
  : Number(editingSubject.megajanlottMin)),
- megajanlottMinZHPct: (isExam || isIntensive)
-  ? 0
-  : Math.min(100, Math.max(0, Number(editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH) || 0)),
- megajanlottMinZH: (isExam || isIntensive)
-  ? 0
-  : (() => {
-   const pctVal = Math.min(100, Math.max(0, Number(editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH) || 0));
-   const zhMaxSum = finalAssessments
-    .filter(a => a.category === 'ZH')
-    .reduce((acc, a) => acc + ((a.max !== null && a.max !== undefined && a.max !== '') ? (Number(a.max) || 0) : 0), 0);
-   const basis = zhMaxSum > 0 ? zhMaxSum : (Number(editingSubject.megajanlottMin) || 0);
-   return basis > 0 ? +((basis * pctVal) / 100).toFixed(2) : pctVal;
-  })(),
+ megajanlottMinZH: (isExam || isIntensive) ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
  totalClasses,
  minAttendanceAlairas: noAttendance
  ? 0
@@ -28860,23 +28848,17 @@ export default function App() {
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- ZH összpontszám %
+ ZH pontok minimum
  </label>
- <div className="relative">
  <input
  type="number"
  step="1"
  min="0"
- max="100"
- value={editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH ?? 50}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZHPct: e.target.value, megajanlottMinZH: e.target.value })}
- className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
+ value={editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
- %
- </span>
- </div>
- <p className={`text-[10px] mt-1 ${textMuted}`}>0%, ha nincs külön ZH minimum</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
  </div>
 
  {editingSubject.hasPractice !== false && (
@@ -29629,23 +29611,17 @@ export default function App() {
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- ZH összpontszám %
+ ZH pontok minimum
  </label>
- <div className="relative">
  <input
  type="number"
  step="1"
  min="0"
- max="100"
- value={editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH ?? 50}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZHPct: e.target.value, megajanlottMinZH: e.target.value })}
- className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
+ value={editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
- %
- </span>
- </div>
- <p className={`text-[10px] mt-1 ${textMuted}`}>0%, ha nincs külön ZH minimum</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
  </div>
 
  {editingSubject.hasPractice !== false && (

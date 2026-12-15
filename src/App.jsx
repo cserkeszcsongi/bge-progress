@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.22',
+    date: '2026. 12. 15.',
+    time: '22:27',
+    changes: [
+      'A Félév statisztikái gomb háttérmintája teljesen törésmentes, folytonos loopra állítva: páros cellaszám (24) és 3 másolt blokk (-33.3333%) biztosítja, hogy a mintázat az átmenetnél sose ugorjon vagy törjön meg'
+    ]
+  },
+  {
     version: 'v3.19.21',
     date: '2026. 12. 15.',
     time: '22:21',
@@ -20153,7 +20161,7 @@ export default function App() {
 
  @keyframes bgeStatsPatternDrift {
  0% { transform: translate3d(0, 0, 0); }
- 100% { transform: translate3d(-50%, 0, 0); }
+ 100% { transform: translate3d(-33.333333%, 0, 0); }
  }
  .bge-stats-pattern-track {
  display: flex;
@@ -21992,7 +22000,7 @@ export default function App() {
        style={{ transform: 'rotate(-8deg)' }}
       >
        <div className="bge-stats-pattern-track">
-        {[0, 1].map((dupIdx) => (
+        {[0, 1, 2].map((dupIdx) => (
          <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
           {[0, 1, 2, 3, 4].map((rowIdx) => (
            <div

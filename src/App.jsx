@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.9',
+    date: '2026. 12. 15.',
+    time: '18:04',
+    changes: [
+      'Végzés időpontjának tényleges beírása az ÓÓ:PP mezőbe: amikor megvan a kezdés időpontja (pl. 08:20) és a végzés még üres, a befejezési időpont mező (sess.endTime) már megjelenítésnél is automatikusan megkapja a számított végzési időpontot (09:50), és a jobb oldali összegző sávot is letisztítottuk, hogy ne ismételje ugyanazt a dátumot és időt'
+    ]
+  },
+  {
     version: 'v3.19.8',
     date: '2026. 12. 15.',
     time: '17:58',
@@ -18294,20 +18302,11 @@ export default function App() {
  />
   <span className={`text-xs font-bold select-none ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>–</span>
   <AttendanceTimeInput
-  value={sess.endTime || ''}
+  value={sess.endTime || (sess.time ? deriveDefaultSessionEndTime(sess.time) : '')}
   onCommit={(nextEndTime) => handleUpdateSession(idx, { endTime: nextEndTime })}
   darkMode={darkMode}
   inputStyle={inputStyle}
   />
-  {(() => {
-   const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
-   if (!rangeText) return null;
-   return (
-    <span className={`hidden md:inline-flex items-center px-2 py-1 rounded-md text-[11px] font-mono font-semibold whitespace-nowrap ${darkMode ? 'bg-slate-800/80 text-amber-300' : 'bg-amber-50 text-amber-800 border border-amber-200/80'}`}>
-     {rangeText}
-    </span>
-   );
-  })()}
  </div>
 
  <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -18489,20 +18488,11 @@ export default function App() {
  />
   <span className={`text-xs font-bold select-none ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>–</span>
   <AttendanceTimeInput
-  value={sess.endTime || ''}
+  value={sess.endTime || (sess.time ? deriveDefaultSessionEndTime(sess.time) : '')}
   onCommit={(nextEndTime) => handleUpdateLectureSession(idx, { endTime: nextEndTime })}
   darkMode={darkMode}
   inputStyle={inputStyle}
   />
-  {(() => {
-   const rangeText = formatSessionDateTimeRangeHu(sess.date, sess.time, sess.endTime);
-   if (!rangeText) return null;
-   return (
-    <span className={`hidden md:inline-flex items-center px-2 py-1 rounded-md text-[11px] font-mono font-semibold whitespace-nowrap ${darkMode ? 'bg-slate-800/80 text-sky-300' : 'bg-sky-50 text-sky-800 border border-sky-200/80'}`}>
-     {rangeText}
-    </span>
-   );
-  })()}
  </div>
 
  <div className="flex items-center gap-2 w-full sm:w-auto">

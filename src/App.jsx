@@ -952,6 +952,22 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.17',
+    date: '2026. 12. 15.',
+    time: '21:47',
+    changes: [
+      'Új tárgy létrehozásakor 3 kredit esetén automatikusan 2 ZH, 6 kredit esetén pedig automatikusan 3 ZH kerül felvételre'
+    ]
+  },
+  {
+    version: 'v3.19.16',
+    date: '2026. 12. 15.',
+    time: '21:44',
+    changes: [
+      'Tárgyfelvételnél és tárgyszerkesztésnél a „ZH pontok minimum” mező átnevezve „ZH összpontszám %”-ra, és százalékos (%) érték alapján számolja a ZH-minimumot a ZH összpontszám-keretből'
+    ]
+  },
+  {
     version: 'v3.19.15',
     date: '2026. 12. 15.',
     time: '20:28',
@@ -9984,7 +10000,15 @@ export default function App() {
  : (subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== ''
  ? Number(subj.megajanlottMin)
  : 60);
- const megajanlottMinZH = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
+ const rawMinZhVal = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
+ const hasExplicitZhMinPct = subj.megajanlottMinZHPct !== undefined && subj.megajanlottMinZHPct !== null && subj.megajanlottMinZHPct !== '';
+ const rawZhMinPct = hasExplicitZhMinPct ? Number(subj.megajanlottMinZHPct) : rawMinZhVal;
+ const zhBasisForPct = zhMax > 0 ? zhMax : ((subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== '') ? (Number(subj.megajanlottMin) || 0) : 0);
+ const megajanlottMinZH = (isExamCourse || isIntensiveCourse)
+  ? 0
+  : (zhBasisForPct > 0
+   ? +((zhBasisForPct * Math.min(100, Math.max(0, rawZhMinPct))) / 100).toFixed(2)
+   : (hasExplicitZhMinPct ? 0 : rawMinZhVal));
 
  const megajanlottPontOk = megajanlottMin > 0 && regularOsszElert >= megajanlottMin;
  const megajanlottZHOk = zhElert >= megajanlottMinZH;
@@ -10989,14 +11013,46 @@ export default function App() {
  setIsSubjectModalOpen(true);
  };
 
+ const buildAutoZhAssessmentsForCredits = (zhCount, existingAssessments = []) => {
+ const count = Math.max(0, Number(zhCount) || 0);
+ if (count <= 0) return [];
+ const existingZhs = (existingAssessments || []).filter(a => a && a.category === 'ZH');
+ const nonZhs = (existingAssessments || []).filter(a => a && a.category !== 'ZH');
+ const now = Date.now();
+ const nextZhs = Array.from({ length: count }, (_, idx) => {
+  const ex = existingZhs[idx];
+  return {
+   id: ex?.id || `auto_zh_${now}_${idx + 1}_${Math.random().toString(36).slice(2, 6)}`,
+   category: 'ZH',
+   title: `${idx + 1}. ZH`,
+   date: ex?.date || '',
+   time: ex?.time || '',
+   max: ex?.max ?? null,
+   achieved: ex?.achieved ?? null,
+   bonusPoints: ex?.bonusPoints ?? null,
+   isAutoCreditZh: true
+  };
+ });
+ return [...nextZhs, ...nonZhs];
+ };
+
  const handleSubjectCreditsChange = (rawCredits) => {
  setEditingSubject(prev => {
  if (!prev) return prev;
- if (prev.id || prev.hasPractice === false) {
- return { ...prev, credits: rawCredits };
- }
  const trimmed = String(rawCredits).trim();
  const num = Number(trimmed);
+ const autoZhCount = trimmed !== '' && num === 3 ? 2 : trimmed !== '' && num === 6 ? 3 : 0;
+ const existingList = Array.isArray(prev.assessments) ? prev.assessments : [];
+ const hasManualItems = existingList.some(a => a && !a.isAutoCreditZh);
+ const nextAssessments = !prev.id
+  ? (autoZhCount > 0
+   ? buildAutoZhAssessmentsForCredits(autoZhCount, existingList)
+   : (hasManualItems ? existingList : []))
+  : existingList;
+
+ if (prev.id || prev.hasPractice === false) {
+ return { ...prev, credits: rawCredits, assessments: nextAssessments };
+ }
  const hasLec = prev.hasLectures !== false;
  if (trimmed !== '' && num === 3) {
  return {
@@ -11007,7 +11063,8 @@ export default function App() {
  minAttendanceAlairas: 3,
  minAttendanceMegajanlottPct: 67,
  minAttendanceMegajanlott: 4,
- totalLectures: hasLec ? 6 : 0
+ totalLectures: hasLec ? 6 : 0,
+ assessments: nextAssessments
  };
  }
  if (trimmed !== '' && num === 6) {
@@ -11019,7 +11076,8 @@ export default function App() {
  minAttendanceAlairas: 6,
  minAttendanceMegajanlottPct: 75,
  minAttendanceMegajanlott: 9,
- totalLectures: hasLec ? 12 : 0
+ totalLectures: hasLec ? 12 : 0,
+ assessments: nextAssessments
  };
  }
  return {
@@ -11030,7 +11088,8 @@ export default function App() {
  minAttendanceAlairas: '',
  minAttendanceMegajanlottPct: '',
  minAttendanceMegajanlott: '',
- totalLectures: ''
+ totalLectures: '',
+ assessments: nextAssessments
  };
  });
  };
@@ -11371,6 +11430,14 @@ export default function App() {
 
  let finalBuckets = editingSubject.customBuckets || [];
  let finalAssessments = editingSubject.assessments || [];
+ if (!editingSubject.id && !isExam && !isIntensive && !disablePointCalc) {
+  const credNum = Number(String(editingSubject.credits ?? '').trim());
+  const autoZhCount = credNum === 3 ? 2 : credNum === 6 ? 3 : 0;
+  if (autoZhCount > 0 && finalAssessments.filter(a => a && a.category === 'ZH').length === 0) {
+   finalAssessments = buildAutoZhAssessmentsForCredits(autoZhCount, finalAssessments);
+  }
+ }
+ finalAssessments = finalAssessments.map(({ isAutoCreditZh, ...rest }) => rest);
 
  if (isExam) {
  finalBuckets = [];
@@ -11436,7 +11503,19 @@ export default function App() {
  : (editingSubject.megajanlottMin === '' || editingSubject.megajanlottMin === undefined
  ? 60
  : Number(editingSubject.megajanlottMin)),
- megajanlottMinZH: (isExam || isIntensive) ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
+ megajanlottMinZHPct: (isExam || isIntensive)
+  ? 0
+  : Math.min(100, Math.max(0, Number(editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH) || 0)),
+ megajanlottMinZH: (isExam || isIntensive)
+  ? 0
+  : (() => {
+   const pctVal = Math.min(100, Math.max(0, Number(editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH) || 0));
+   const zhMaxSum = finalAssessments
+    .filter(a => a.category === 'ZH')
+    .reduce((acc, a) => acc + ((a.max !== null && a.max !== undefined && a.max !== '') ? (Number(a.max) || 0) : 0), 0);
+   const basis = zhMaxSum > 0 ? zhMaxSum : (Number(editingSubject.megajanlottMin) || 0);
+   return basis > 0 ? +((basis * pctVal) / 100).toFixed(2) : pctVal;
+  })(),
  totalClasses,
  minAttendanceAlairas: noAttendance
  ? 0
@@ -28232,7 +28311,7 @@ export default function App() {
  ))}
  </div>
  <p className={`text-[10px] mt-1.5 ${textMuted}`}>
- 3 kr → automatikusan 6 gyak. (3 / 4) • 6 kr → 12 gyak. (6 / 9) előtöltés
+ 3 kr → 6 gyak. (3 / 4) + 2 ZH • 6 kr → 12 gyak. (6 / 9) + 3 ZH előtöltés
  </p>
  </div>
 
@@ -28781,17 +28860,23 @@ export default function App() {
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- ZH pontok minimum
+ ZH összpontszám %
  </label>
+ <div className="relative">
  <input
  type="number"
  step="1"
  min="0"
- value={editingSubject.megajanlottMinZH ?? 50}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
- className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ max="100"
+ value={editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZHPct: e.target.value, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
+ <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
+ %
+ </span>
+ </div>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0%, ha nincs külön ZH minimum</p>
  </div>
 
  {editingSubject.hasPractice !== false && (
@@ -29544,17 +29629,23 @@ export default function App() {
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
  <label className={`block text-xs font-bold mb-1.5 ${textStrong}`}>
- ZH pontok minimum
+ ZH összpontszám %
  </label>
+ <div className="relative">
  <input
  type="number"
  step="1"
  min="0"
- value={editingSubject.megajanlottMinZH ?? 50}
- onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
- className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
+ max="100"
+ value={editingSubject.megajanlottMinZHPct ?? editingSubject.megajanlottMinZH ?? 50}
+ onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZHPct: e.target.value, megajanlottMinZH: e.target.value })}
+ className={`w-full border rounded-lg pl-3 pr-7 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>0, ha nincs külön ZH minimum</p>
+ <span className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold ${textMuted}`}>
+ %
+ </span>
+ </div>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>0%, ha nincs külön ZH minimum</p>
  </div>
 
  {editingSubject.hasPractice !== false && (

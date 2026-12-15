@@ -31719,7 +31719,7 @@ export default function App() {
  ? 'Faliújság • Gazdaságinformatikus közlemény'
  : 'Faliújság • Közérdekű információ'}
  </span>
- <h2 className="font-extrabold text-base sm:text-lg leading-tight truncate">
+ <h2 className="font-extrabold text-base sm:text-lg leading-snug whitespace-normal break-words">
  {activeNoticePopup.title || 'Közérdekű információ'}
  </h2>
  </div>

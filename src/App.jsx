@@ -891,6 +891,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.5',
+    date: '2026. 12. 15.',
+    time: '17:24',
+    changes: [
+      'Pontosabb faliújság olvasottsági számlálás: az olvasás rögzítése már nem akadt el akkor, ha az adott pillanatban a helyi noticeboardItems tömb még nem frissült be, így minden felhasználó elolvasása (akár az új v3.19.4-es verziót futtatja, akár még a régebbit) megbízhatóan bekerül a readByUids listába'
+    ]
+  },
+  {
     version: 'v3.19.4',
     date: '2026. 12. 15.',
     time: '17:12',
@@ -7102,15 +7110,17 @@ export default function App() {
 
  const recordNoticeReadInFirestore = (noticeIds) => {
  if (!user || !user.uid || !Array.isArray(noticeIds) || noticeIds.length === 0) return;
- noticeIds.forEach((nId) => {
- if (!nId) return;
- const targetNotice = (noticeboardItems || []).find(item => item.id === nId);
- if (targetNotice && Array.isArray(targetNotice.readByUids) && targetNotice.readByUids.includes(user.uid)) {
- return;
- }
- updateDoc(doc(db, 'appNoticeboard', nId), {
- readByUids: arrayUnion(user.uid)
- }).catch(() => {});
+ const uniqueIds = Array.from(new Set(noticeIds.filter(Boolean)));
+ uniqueIds.forEach((nId) => {
+  setNoticeboardItems(prev => prev.map(item => {
+   if (item.id !== nId) return item;
+   const existing = Array.isArray(item.readByUids) ? item.readByUids : [];
+   if (existing.includes(user.uid)) return item;
+   return { ...item, readByUids: [...existing, user.uid] };
+  }));
+  updateDoc(doc(db, 'appNoticeboard', nId), {
+   readByUids: arrayUnion(user.uid)
+  }).catch(() => {});
  });
  };
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import {
@@ -888,6 +888,16 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.19.0',
+    date: '2026. 12. 15.',
+    time: '15:56',
+    changes: [
+      '120 Hz-es GPU-optimalizált animációk: eltávolítottuk a dinamikus blur-animációkat az oldalszintű, kártya- és modális átmenetekből, így mobilon is stabil 60/120 fps-sel fut minden mozgás',
+      'Azonnali reakcióidő gépelésnél és koppintásnál: a napi teendők és az eredményre váró tételek pontbeíró mezői önálló helyi komponensbe kerültek (billentyűleütésenként nem rajzolják újra az egész alkalmazást), a jelenlét-jelölések pedig optimista UI frissítést kaptak',
+      'Gyorsabb görgetés és stabilabb kártyamemoizálás: useCallback stabilizálta a tantárgykártyák eseménykezelőit, a touch-action: manipulation megszüntette a mobilos érintési késleltetést, a content-visibility: auto pedig tehermentesíti a képernyőn kívüli kártyák rajzolását'
+    ]
+  },
   {
     version: 'v3.18.2',
     date: '2026. 12. 15.',
@@ -5011,7 +5021,7 @@ const SubjectCardItem = memo(function SubjectCardItem({
   return (
    <div
     onClick={() => onOpenSubject(subj.id, 'points')}
-    className={`min-w-0 rounded-2xl border p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
+    className={`bge-card-cv bge-card-cv-simple min-w-0 rounded-2xl border p-3.5 sm:p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
    >
     <div className="flex items-start justify-between gap-2.5">
      <div className="min-w-0">
@@ -5118,7 +5128,7 @@ const SubjectCardItem = memo(function SubjectCardItem({
  return (
   <div
    onClick={() => onOpenSubject(subj.id, 'points')}
-   className={`min-w-0 rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
+   className={`bge-card-cv min-w-0 rounded-2xl border p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
   >
    <div>
     <div className="flex justify-between items-start gap-3 mb-3">
@@ -5413,6 +5423,72 @@ const SubjectCardItem = memo(function SubjectCardItem({
     </span>
    </div>
   </div>
+ );
+});
+
+const QuickScoreForm = memo(function QuickScoreForm({
+ item,
+ isSavingThis,
+ darkMode,
+ inputStyle,
+ textMuted,
+ variant = 'today',
+ onSave
+}) {
+ const savedStr = item.hasValue && item.achieved !== null ? String(item.achieved) : '';
+ const [draft, setDraft] = useState(null);
+
+ useEffect(() => {
+  setDraft(null);
+ }, [savedStr]);
+
+ const inputVal = draft !== null ? draft : savedStr;
+ const isDirty = draft !== null && String(draft).trim() !== savedStr;
+ const isTodayRecorded = variant === 'today' && item.hasValue && !isDirty;
+
+ return (
+  <form
+   onSubmit={(e) => {
+    e.preventDefault();
+    onSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
+   }}
+   className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
+  >
+   <div className="relative flex items-center flex-1 sm:flex-initial">
+    <input
+     type="number"
+     step="any"
+     placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
+     value={inputVal}
+     onChange={(e) => setDraft(e.target.value)}
+     className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
+    />
+    {item.max !== null && (
+     <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
+      / {formatHu(item.max)} p
+     </span>
+    )}
+   </div>
+   <button
+    type="submit"
+    disabled={isSavingThis}
+    title="Pontszám mentése"
+    className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0 disabled:opacity-60 ${
+     isDirty
+      ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
+      : isTodayRecorded
+       ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-sm'
+       : darkMode
+        ? variant === 'awaiting'
+         ? 'bg-slate-800 hover:bg-slate-700 text-orange-300 border border-white/15'
+         : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/15'
+        : 'bg-slate-900 hover:bg-slate-800 text-white'
+    }`}
+   >
+    <Check className="w-3.5 h-3.5" />
+    <span>{isSavingThis ? '...' : isDirty ? 'Mentés' : isTodayRecorded ? 'Rögzítve' : 'Mentés'}</span>
+   </button>
+  </form>
  );
 });
 
@@ -8489,15 +8565,19 @@ export default function App() {
 
  const semesterScrollPosRef = useRef(0);
  const subjectEntryAnchorRowIdRef = useRef(null);
+ const activeViewRef = useRef(activeView);
+ activeViewRef.current = activeView;
 
- const openSubjectPage = (subjectId, targetTab = 'points', targetSubTab = null, anchorRowId = null) => {
+ const openSubjectPage = useCallback((subjectId, targetTab = 'points', targetSubTab = null, anchorRowId = null) => {
  if (!subjectId) return;
- if (activeView === 'semester') {
+ if (activeViewRef.current === 'semester') {
  semesterScrollPosRef.current = window.scrollY || document.documentElement.scrollTop || 0;
  }
  subjectEntryAnchorRowIdRef.current = anchorRowId || null;
- closeHomePlusMenuAnimated();
- closeCollectorMenuAnimated();
+ setIsHomePlusMenuOpen(false);
+ setIsHomePlusMenuClosing(false);
+ setIsCollectorMenuOpen(false);
+ setIsCollectorClosing(false);
  setOpenItemSortMenuKey(null);
  setOpenItemSortMenuPos(null);
  setDetailTab(targetTab);
@@ -8510,7 +8590,7 @@ export default function App() {
  }
  setViewSlideDir('left');
  setActiveView('subject');
- };
+ }, []);
 
  useEffect(() => {
  if (activeView !== 'subject' || !activeSubjectId) return;
@@ -10397,6 +10477,7 @@ export default function App() {
  };
 
  const jokerOverviewData = useMemo(() => {
+ if (!isJokerModalOpen) return { rows: [], top3Ids: new Set() };
  const rows = [];
  const candidateLowZhs = [];
 
@@ -10484,7 +10565,7 @@ export default function App() {
  );
 
  return { rows, top3Ids };
- }, [semesterSubjects, subjectStatsMap, isSim, simScores]);
+ }, [isJokerModalOpen, semesterSubjects, subjectStatsMap, isSim, simScores]);
 
  const kpis = useMemo(
  () => calcSemesterSummary(selectedSemester),
@@ -12501,6 +12582,24 @@ export default function App() {
 
 
  const semesterAttendanceSummary = useMemo(() => {
+ if (!isSemesterStatsOpen) {
+ return {
+ practiceRows: [],
+ lectureRows: [],
+ totalPracticePresent: 0,
+ totalPracticeAbsent: 0,
+ practiceRemaining: 0,
+ totalPracticeClasses: 0,
+ practicePct: null,
+ practiceAbsentPct: 0,
+ totalLecturePresent: 0,
+ totalLectureAbsent: 0,
+ lectureRemaining: 0,
+ totalLectureClasses: 0,
+ lecturePct: null,
+ lectureAbsentPct: 0
+ };
+ }
  let totalPracticePresent = 0;
  let totalPracticeAbsent = 0;
  let totalPracticeClasses = 0;
@@ -12585,9 +12684,12 @@ export default function App() {
  lecturePct: totalLectureClasses > 0 ? Math.min(100, Math.max(0, Math.round((totalLecturePresent / totalLectureClasses) * 100))) : null,
  lectureAbsentPct: totalLectureClasses > 0 ? Math.min(100, Math.max(0, Math.round((totalLectureAbsent / totalLectureClasses) * 100))) : 0
  };
- }, [semesterSubjects, subjectStatsMap]);
+ }, [isSemesterStatsOpen, semesterSubjects, subjectStatsMap]);
 
  const semesterZhSummary = useMemo(() => {
+ if (!isSemesterStatsOpen) {
+ return { rows: [], totalEarned: 0, totalMax: 0, gradedZhCount: 0, totalZhCount: 0, overallPct: null };
+ }
  let totalEarned = 0;
  let totalMax = 0;
  let gradedZhCount = 0;
@@ -12736,9 +12838,25 @@ export default function App() {
  totalZhCount,
  overallPct
  };
- }, [semesterSubjects, subjectStatsMap, isSim, simScores]);
+ }, [isSemesterStatsOpen, semesterSubjects, subjectStatsMap, isSim, simScores]);
 
  const semesterExtraStats = useMemo(() => {
+  if (!isSemesterStatsOpen) {
+   return {
+    bestZh: null,
+    worstZh: null,
+    gradedCount: 0,
+    gradeDist: {
+     5: { count: 0, credits: 0 },
+     4: { count: 0, credits: 0 },
+     3: { count: 0, credits: 0 },
+     2: { count: 0, credits: 0 },
+     failed: { count: 0, credits: 0 },
+     pending: { count: 0, credits: 0 }
+    },
+    totalSubjects: semesterSubjects.length
+   };
+  }
   const gradedList = [];
   (semesterZhSummary.rows || []).forEach((sRow) => {
    (sRow.items || []).forEach((it) => {
@@ -12801,11 +12919,10 @@ export default function App() {
    gradeDist: dist,
    totalSubjects: semesterSubjects.length
   };
- }, [semesterZhSummary, semesterSubjects, subjectStatsMap]);
+ }, [isSemesterStatsOpen, semesterZhSummary, semesterSubjects, subjectStatsMap]);
 
  const [isTodayBoxCollapsed, setIsTodayBoxCollapsed] = useState(false);
  const [isAwaitingBoxCollapsed, setIsAwaitingBoxCollapsed] = useState(false);
- const [todayScoreDrafts, setTodayScoreDrafts] = useState({});
  const [savingTodayItemKey, setSavingTodayItemKey] = useState(null);
 
  const [todayIso, setTodayIso] = useState(() => getTodayIsoLocal());
@@ -13998,9 +14115,25 @@ export default function App() {
   }
  };
 
- const handleTodayAttendanceToggle = async (subjectId, sessionKind, sessionIdx, targetStatus) => {
-  if (!user) return;
-  const subj = subjects.find(s => s.id === subjectId);
+ const todayActionStateRef = useRef({
+  user,
+  subjects,
+  isSim,
+  selectedSemester,
+  jokerPendingBySem
+ });
+ todayActionStateRef.current = {
+  user,
+  subjects,
+  isSim,
+  selectedSemester,
+  jokerPendingBySem
+ };
+
+ const handleTodayAttendanceToggle = useCallback(async (subjectId, sessionKind, sessionIdx, targetStatus) => {
+  const { user: curUser, subjects: curSubjects } = todayActionStateRef.current;
+  if (!curUser) return;
+  const subj = curSubjects.find(s => s.id === subjectId);
   if (!subj) return;
 
   const isLecture = sessionKind === 'attendance_lecture';
@@ -14017,21 +14150,32 @@ export default function App() {
    idx === sessionIdx ? { ...s, status: nextStatus } : s
   );
 
+  // Optimistic UI update for instant 0ms mobile feedback
+  const previousFieldSnapshot = subj[fieldName];
+  setSubjects(prev => prev.map(s => (s.id === subj.id ? { ...s, [fieldName]: updated } : s)));
   setSavingTodayItemKey(itemKey);
   try {
-   await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
+   await updateDoc(doc(db, 'users', curUser.uid, 'subjects', subj.id), {
     [fieldName]: updated
    });
   } catch (err) {
+   setSubjects(prev => prev.map(s => (s.id === subj.id ? { ...s, [fieldName]: previousFieldSnapshot } : s)));
    alert('Hiba a jelenlét mentésekor: ' + err.message);
   } finally {
    setSavingTodayItemKey(null);
   }
- };
+ }, []);
 
- const handleTodayAssessmentScoreSave = async (subjectId, assessmentId, rawInput, itemKind = null, itemKeyOverride = null) => {
-  if (!user) return;
-  const subj = subjects.find(s => s.id === subjectId);
+ const handleTodayAssessmentScoreSave = useCallback(async (subjectId, assessmentId, rawInput, itemKind = null, itemKeyOverride = null) => {
+  const {
+   user: curUser,
+   subjects: curSubjects,
+   isSim: curIsSim,
+   selectedSemester: curSelectedSem,
+   jokerPendingBySem: curJokerPending
+  } = todayActionStateRef.current;
+  if (!curUser) return;
+  const subj = curSubjects.find(s => s.id === subjectId);
   if (!subj) return;
 
   const trimmed = String(rawInput ?? '').trim();
@@ -14044,17 +14188,11 @@ export default function App() {
   const isAutoExamTarget = String(assessmentId || '').startsWith('auto_exam_');
   const itemKey = itemKeyOverride || (isAutoExamTarget ? `autoexam_${subjectId}` : `assess_${subjectId}_${assessmentId}`);
 
-  if (isSim) {
+  if (curIsSim) {
    setSimScores(prev => ({
     ...prev,
     [assessmentId]: parsedVal === null ? undefined : parsedVal
    }));
-   setTodayScoreDrafts(prev => {
-    const next = { ...prev };
-    delete next[itemKey];
-    delete next[assessmentId];
-    return next;
-   });
    showToast(
     parsedVal === null
      ? 'Szimulált pontszám törölve.'
@@ -14070,12 +14208,7 @@ export default function App() {
     if (parsedVal !== null && parsedVal >= 59.5 && subj.isFailed) {
      updatePayload.isFailed = false;
     }
-    await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), updatePayload);
-    setTodayScoreDrafts(prev => {
-     const next = { ...prev };
-     delete next[assessmentId];
-     return next;
-    });
+    await updateDoc(doc(db, 'users', curUser.uid, 'subjects', subj.id), updatePayload);
     showToast(
      parsedVal === null
       ? 'Vizsgapontszám törölve.'
@@ -14088,11 +14221,11 @@ export default function App() {
    const prevItem = existing.find(a => a.id === assessmentId);
    if (!prevItem) return;
 
-   const subjSem = subj.semester || selectedSemester;
+   const subjSem = subj.semester || curSelectedSem;
    const subjCanonSem = getCanonicalSemesterCode(subjSem);
    const pendingForSubjSem =
-    (subjSem && jokerPendingBySem[subjSem]) ||
-    (subjCanonSem && jokerPendingBySem[subjCanonSem]) ||
+    (subjSem && curJokerPending[subjSem]) ||
+    (subjCanonSem && curJokerPending[subjCanonSem]) ||
     null;
    const isPendingJokerMatch = Boolean(
     prevItem.category === 'ZH' &&
@@ -14129,17 +14262,11 @@ export default function App() {
     updatePayload.isFailed = false;
    }
 
-   await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), updatePayload);
+   await updateDoc(doc(db, 'users', curUser.uid, 'subjects', subj.id), updatePayload);
    if (isCompletingPendingJokerHere) {
     persistJokerPendingForSemester(subjSem, null);
    }
 
-   setTodayScoreDrafts(prev => {
-    const next = { ...prev };
-    delete next[itemKey];
-    delete next[assessmentId];
-    return next;
-   });
    showToast(
     parsedVal === null
      ? `Pontszám törölve (${prevItem.title}).`
@@ -14150,7 +14277,7 @@ export default function App() {
   } finally {
    setSavingTodayItemKey(null);
   }
- };
+ }, []);
 
  const handleReloadForUpdate = async () => {
  if (isReloadingApp) return;
@@ -14301,6 +14428,9 @@ export default function App() {
  }, [activeView, isAnyModalOpen, calendarWeekStartIso]);
 
  const weeklyCalendarData = useMemo(() => {
+  if (activeView !== 'calendar' && !isCalendarSyncModalOpen) {
+   return { days: [], startIso: '', endIso: '', rangeLabel: '', isCurrentWeek: false, totalEvents: 0, countsByType: {} };
+  }
   const baseIso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
   const [by, bm, bd] = baseIso.split('-').map(Number);
   const startDate = new Date(by, bm - 1, bd);
@@ -14589,6 +14719,8 @@ export default function App() {
   jokerPendingBySem,
   subjectStatsMap,
   visibleCountdowns,
+  activeView,
+  isCalendarSyncModalOpen,
   isSim,
   simScores
  ]);
@@ -14718,6 +14850,7 @@ export default function App() {
  };
 
  const allSemesterCalendarEvents = useMemo(() => {
+  if (activeView !== 'calendar' && !isCalendarSyncModalOpen) return [];
   const events = [];
   const targetSubjects = semesterSubjects.length > 0 ? semesterSubjects : subjects;
   const activeSemLabel = formatSemesterLabel(selectedSemester || currentTargetSemester);
@@ -14890,6 +15023,8 @@ export default function App() {
   jokerPendingBySem,
   subjectStatsMap,
   visibleCountdowns,
+  activeView,
+  isCalendarSyncModalOpen,
   isSim,
   simScores
  ]);
@@ -19003,74 +19138,85 @@ export default function App() {
  overflow-x: clip;
  max-width: 100%;
  width: 100%;
+ touch-action: manipulation;
+ -webkit-tap-highlight-color: transparent;
+ }
+ .bge-fluid-app button,
+ .bge-fluid-app a,
+ .bge-fluid-app input,
+ .bge-fluid-app select,
+ .bge-fluid-app textarea,
+ .bge-fluid-app [role="button"] {
+ touch-action: manipulation;
+ -webkit-tap-highlight-color: transparent;
+ }
+ .bge-card-cv {
+ content-visibility: auto;
+ contain-intrinsic-size: auto 230px;
+ }
+ .bge-card-cv.bge-card-cv-simple {
+ contain-intrinsic-size: auto 115px;
  }
  @keyframes bgeFluidEnter {
  from {
  opacity: 0;
- transform: translateY(10px) scale(0.988);
+ transform: translate3d(0, 10px, 0) scale(0.988);
  }
  to {
  opacity: 1;
- transform: translateY(0) scale(1);
+ transform: translate3d(0, 0, 0) scale(1);
  }
  }
  @keyframes bgeCollapseReveal {
  from {
  opacity: 0;
- transform: translateY(-8px) scale(0.985);
+ transform: translate3d(0, -8px, 0) scale(0.985);
  }
  to {
  opacity: 1;
- transform: translateY(0) scale(1);
+ transform: translate3d(0, 0, 0) scale(1);
  }
  }
  @keyframes bgeLiquidGlassOpen {
  0% {
  opacity: 0;
- transform: translateY(16px) scale(0.72);
- filter: blur(10px) saturate(135%);
+ transform: translate3d(0, 16px, 0) scale(0.76);
  }
  62% {
  opacity: 1;
- transform: translateY(-3px) scale(1.025);
- filter: blur(0px) saturate(165%);
+ transform: translate3d(0, -3px, 0) scale(1.02);
  }
  100% {
  opacity: 1;
- transform: translateY(0) scale(1);
- filter: blur(0px) saturate(145%);
+ transform: translate3d(0, 0, 0) scale(1);
  }
  }
  @keyframes bgeLiquidGlassClose {
  0% {
  opacity: 1;
- transform: translateY(0) scale(1);
- filter: blur(0px) saturate(145%);
+ transform: translate3d(0, 0, 0) scale(1);
  }
  100% {
  opacity: 0;
- transform: translateY(12px) scale(0.78);
- filter: blur(8px) saturate(110%);
+ transform: translate3d(0, 12px, 0) scale(0.82);
  }
  }
  @keyframes bgeLiquidItemIn {
  0% {
  opacity: 0;
- transform: translateY(8px) scale(0.94);
+ transform: translate3d(0, 8px, 0) scale(0.95);
  }
  100% {
  opacity: 1;
- transform: translateY(0) scale(1);
+ transform: translate3d(0, 0, 0) scale(1);
  }
  }
  @keyframes bgeBackdropFadeIn {
  from {
  opacity: 0;
- backdrop-filter: blur(0px);
  }
  to {
  opacity: 1;
- backdrop-filter: blur(4px);
  }
  }
  .bge-fluid-app button:not([data-nav-pill="true"]),
@@ -19149,13 +19295,11 @@ export default function App() {
  @keyframes bgeBottomSheetSlideUp {
  0% {
  opacity: 0;
- transform: translate3d(0, 18px, 0) scale(0.96);
- filter: blur(8px);
+ transform: translate3d(0, 18px, 0) scale(0.965);
  }
  100% {
  opacity: 1;
  transform: translate3d(0, 0, 0) scale(1);
- filter: blur(0px);
  }
  }
  @keyframes bgeMobileSlideFromRight {
@@ -19281,50 +19425,50 @@ export default function App() {
  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
  }
 
- /* === NYITÁS, BECSUKÁS ÉS ÁLLAPOTVÁLTÁS ANIMÁCIÓK === */
+ /* === NYITÁS, BECSUKÁS ÉS ÁLLAPOTVÁLTÁS ANIMÁCIÓK (120Hz GPU COMPOSITOR) === */
  @keyframes bgeModalBackdropIn {
- from { opacity: 0; backdrop-filter: blur(0px); }
- to { opacity: 1; backdrop-filter: blur(10px); }
+ from { opacity: 0; }
+ to { opacity: 1; }
  }
  @keyframes bgeModalBackdropOut {
- from { opacity: 1; backdrop-filter: blur(10px); }
- to { opacity: 0; backdrop-filter: blur(0px); }
+ from { opacity: 1; }
+ to { opacity: 0; }
  }
  @keyframes bgeModalCardIn {
- from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.95); filter: blur(6px); }
- to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+ from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.96); }
+ to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
  }
  @keyframes bgeModalCardOut {
- from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
- to { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.94); filter: blur(8px); }
+ from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+ to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.955); }
  }
  @keyframes bgeSheetOut {
- from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
- to { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.95); filter: blur(10px); }
+ from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+ to { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.96); }
  }
  @keyframes bgeDropdownIn {
  0% { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.96); }
- 100% { opacity: 1; transform: none; }
+ 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
  }
  @keyframes bgeDropdownOut {
- 0% { opacity: 1; transform: none; }
+ 0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
  100% { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.96); }
  }
  @keyframes bgeCollapseOut {
- from { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); filter: blur(0px); }
- to { opacity: 0; transform: translate3d(0, -10px, 0) scaleY(0.96); filter: blur(4px); }
+ from { opacity: 1; transform: translate3d(0, 0, 0) scaleY(1); }
+ to { opacity: 0; transform: translate3d(0, -8px, 0) scaleY(0.965); }
  }
  @keyframes bgeToastIn {
- from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.95); filter: blur(6px); }
- to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+ from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.955); }
+ to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
  }
  @keyframes bgeToastOut {
- from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
- to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.95); filter: blur(6px); }
+ from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+ to { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.955); }
  }
  @keyframes bgeStepMorph {
- from { opacity: 0; transform: translate3d(12px, 0, 0) scale(0.985); filter: blur(4px); }
- to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
+ from { opacity: 0; transform: translate3d(12px, 0, 0) scale(0.985); }
+ to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
  }
 
  .bge-presence-modal-enter > .fixed.inset-0 {
@@ -20927,19 +21071,13 @@ export default function App() {
        }
 
        // Assessment row (ZH / Joker ZH / Vizsga / Pluszpont / Egyéb)
-       const draftKey = item.key;
-       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
-       const savedStr = item.hasValue ? String(item.achieved) : '';
-       const inputVal = hasDraft ? todayScoreDrafts[draftKey] : savedStr;
-       const isDirty = hasDraft && String(todayScoreDrafts[draftKey]).trim() !== savedStr;
-
        return (
         <div
          key={item.key}
          className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
           item.isGroupedUnderAttendance ? 'ml-3 sm:ml-5 border-l-2 border-l-emerald-500/70' : ''
          } ${
-          item.hasValue && !isDirty
+          item.hasValue
            ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/75 border-emerald-300'
            : item.isAwaitingGrading
             ? darkMode ? 'bg-orange-500/10 border-orange-500/40' : 'bg-orange-50/80 border-orange-300'
@@ -20997,51 +21135,15 @@ export default function App() {
           </div>
          </button>
 
-         <form
-          onSubmit={(e) => {
-           e.preventDefault();
-           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
-          }}
-          className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
-         >
-          <div className="relative flex items-center flex-1 sm:flex-initial">
-           <input
-            type="number"
-            step="any"
-            placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
-            value={inputVal}
-            onChange={(e) =>
-             setTodayScoreDrafts(prev => ({
-              ...prev,
-              [draftKey]: e.target.value
-             }))
-            }
-            className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
-           />
-           {item.max !== null && (
-            <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
-             / {formatHu(item.max)} p
-            </span>
-           )}
-          </div>
-          <button
-           type="submit"
-           disabled={isSavingThis}
-           title="Pontszám mentése"
-           className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0 disabled:opacity-60 ${
-            isDirty
-             ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
-             : item.hasValue
-              ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-sm'
-              : darkMode
-               ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/15'
-               : 'bg-slate-900 hover:bg-slate-800 text-white'
-           }`}
-          >
-           <Check className="w-3.5 h-3.5" />
-           <span>{isSavingThis ? '...' : isDirty ? 'Mentés' : item.hasValue ? 'Rögzítve' : 'Mentés'}</span>
-          </button>
-         </form>
+         <QuickScoreForm
+          item={item}
+          isSavingThis={isSavingThis}
+          darkMode={darkMode}
+          inputStyle={inputStyle}
+          textMuted={textMuted}
+          variant="today"
+          onSave={handleTodayAssessmentScoreSave}
+         />
         </div>
        );
       })}
@@ -21129,12 +21231,6 @@ export default function App() {
         : 'other';
        const calMeta = CALENDAR_TYPE_META[calendarMetaKey] || CALENDAR_TYPE_META.other;
        const toneClasses = darkMode ? calMeta.pillDark : calMeta.pillLight;
-       const draftKey = item.key;
-       const hasDraft = Object.prototype.hasOwnProperty.call(todayScoreDrafts, draftKey);
-       const inputVal = hasDraft
-        ? todayScoreDrafts[draftKey]
-        : (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
-       const isDirty = hasDraft && inputVal !== (item.hasValue && item.achieved !== null ? String(item.achieved) : '');
 
        return (
         <div
@@ -21185,49 +21281,15 @@ export default function App() {
           </div>
          </button>
 
-         <form
-          onSubmit={(e) => {
-           e.preventDefault();
-           handleTodayAssessmentScoreSave(item.subjectId, item.assessmentId, inputVal, item.kind, item.key);
-          }}
-          className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0"
-         >
-          <div className="relative flex items-center flex-1 sm:flex-initial">
-           <input
-            type="number"
-            step="any"
-            placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
-            value={inputVal}
-            onChange={(e) =>
-             setTodayScoreDrafts(prev => ({
-              ...prev,
-              [draftKey]: e.target.value
-             }))
-            }
-            className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
-           />
-           {item.max !== null && (
-            <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
-             / {formatHu(item.max)} p
-            </span>
-           )}
-          </div>
-          <button
-           type="submit"
-           disabled={isSavingThis}
-           title="Pontszám mentése"
-           className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 transition cursor-pointer shrink-0 disabled:opacity-60 ${
-            isDirty
-             ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm'
-             : darkMode
-              ? 'bg-slate-800 hover:bg-slate-700 text-orange-300 border border-white/15'
-              : 'bg-slate-900 hover:bg-slate-800 text-white'
-           }`}
-          >
-           <Check className="w-3.5 h-3.5" />
-           <span>{isSavingThis ? '...' : 'Mentés'}</span>
-          </button>
-         </form>
+         <QuickScoreForm
+          item={item}
+          isSavingThis={isSavingThis}
+          darkMode={darkMode}
+          inputStyle={inputStyle}
+          textMuted={textMuted}
+          variant="awaiting"
+          onSave={handleTodayAssessmentScoreSave}
+         />
         </div>
        );
       })}

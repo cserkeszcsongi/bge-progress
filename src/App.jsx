@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.10',
+    date: '2026. 12. 15.',
+    time: '18:12',
+    changes: [
+      'Javítva az Órarend import gomb és a hiányos tárgyak számlálója: a számított végzési időpontot már hiánytalan kitöltésként kezeli, és a gomb eltűnik, ha minden tárgy minden alkalma ki van töltve'
+    ]
+  },
+  {
     version: 'v3.19.9',
     date: '2026. 12. 15.',
     time: '18:04',
@@ -12624,37 +12632,30 @@ export default function App() {
  };
 
  const subjectsMissingAttendanceDates = useMemo(() => {
+  const isSessionComplete = (s) => {
+   const hasDate = Boolean(s?.date && String(s.date).trim());
+   const hasStartTime = Boolean(s?.time && String(s.time).trim());
+   const hasExplicitEnd = Boolean(s?.endTime && String(s.endTime).trim());
+   const hasEnd = hasExplicitEnd || (hasStartTime && Boolean(deriveDefaultSessionEndTime(s.time)));
+   return hasDate && hasStartTime && hasEnd;
+  };
+
   return semesterSubjects.filter((subj) => {
    if (!subj || subj.courseKind === 'exam' || subj.disablePointCalc) return false;
    const pracTotal = Math.max(Number(subj.totalClasses) || 0, toArraySafe(subj.attendanceSessions).length);
    const pracSessions = createDefaultSessions(pracTotal, toArraySafe(subj.attendanceSessions));
-   const missingPractice = pracTotal > 0 && pracSessions.some(
-    s => !s?.date || !String(s.date).trim() || !s?.time || !String(s.time).trim() || !s?.endTime || !String(s.endTime).trim()
-   );
+   const missingPractice = pracTotal > 0 && pracSessions.some(s => !isSessionComplete(s));
 
    const hasLec = subj.hasLectures !== false;
    const lecTotal = hasLec ? Math.max(Number(subj.totalLectures) || 0, pracTotal, toArraySafe(subj.lectureAttendanceSessions).length) : 0;
    const lecSessions = hasLec ? createDefaultSessions(lecTotal, toArraySafe(subj.lectureAttendanceSessions)) : [];
-   const missingLecture = hasLec && lecTotal > 0 && lecSessions.some(
-    s => !s?.date || !String(s.date).trim() || !s?.time || !String(s.time).trim() || !s?.endTime || !String(s.endTime).trim()
-   );
+   const missingLecture = hasLec && lecTotal > 0 && lecSessions.some(s => !isSessionComplete(s));
 
    return missingPractice || missingLecture;
   });
  }, [semesterSubjects]);
 
- const hasAttendableTimetableSubjects = useMemo(() => {
-  return (semesterSubjects || []).some((subj) => {
-   if (!subj || subj.courseKind === 'exam' || subj.disablePointCalc) return false;
-   const pracTotal = Math.max(Number(subj.totalClasses) || 0, toArraySafe(subj.attendanceSessions).length);
-   const hasLec = subj.hasLectures !== false;
-   const lecTotal = hasLec ? Math.max(Number(subj.totalLectures) || 0, pracTotal, toArraySafe(subj.lectureAttendanceSessions).length) : 0;
-   return pracTotal > 0 || lecTotal > 0;
-  });
- }, [semesterSubjects]);
-
- const hasMissingAttendanceDates = subjectsMissingAttendanceDates.length > 0 || hasAttendableTimetableSubjects;
-
+ const hasMissingAttendanceDates = subjectsMissingAttendanceDates.length > 0;
  const handleOpenTimetableImportModal = () => {
   setTimetableImportStep('upload');
   setTimetableImportError('');

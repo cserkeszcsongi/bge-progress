@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.21',
+    date: '2026. 12. 15.',
+    time: '22:21',
+    changes: [
+      'A nagy animált Félév statisztikái gomb küszöbe pontosítva: 3 ZH-s tárgynál legalább 2 kész ZH, 2 ZH-s tárgynál legalább 1 kész ZH szükséges, az 1 ZH-s tárgyak pedig nem számítanak bele'
+    ]
+  },
+  {
     version: 'v3.19.20',
     date: '2026. 12. 15.',
     time: '22:13',
@@ -21918,23 +21926,22 @@ export default function App() {
  </section>
 
  {(() => {
-  const subjectsWithZhs = (semesterSubjects || []).filter((subj) => {
+  const eligibleZhSubjects = (semesterSubjects || []).filter((subj) => {
    if (!subj || subj.disablePointCalc || subj.courseKind === 'exam') return false;
    const zhs = toArraySafe(subj.assessments).filter(a => a && a.category === 'ZH');
-   return zhs.length > 0;
+   return zhs.length >= 2;
   });
-  const hasSubjectsAndZhs = semesterSubjects.length > 0 && subjectsWithZhs.length > 0;
-  const allSubjectsHaveMinTwoGradedZhs = hasSubjectsAndZhs && subjectsWithZhs.every((subj) => {
+  const shouldShowProminentStatsButton = eligibleZhSubjects.length > 0 && eligibleZhSubjects.every((subj) => {
    const zhs = toArraySafe(subj.assessments).filter(a => a && a.category === 'ZH');
    const gradedCount = zhs.filter((zh) => {
     const v = getEffectiveScore(zh);
     return v !== null && v !== undefined && String(v).trim() !== '' && !isNaN(Number(v));
    }).length;
-   const requiredGradedCount = Math.min(2, zhs.length);
-   return gradedCount >= requiredGradedCount && gradedCount > 0;
+   const requiredGradedCount = zhs.length >= 3 ? 2 : 1;
+   return gradedCount >= requiredGradedCount;
   });
 
-  if (!allSubjectsHaveMinTwoGradedZhs) {
+  if (!shouldShowProminentStatsButton) {
    return (
     <div className="mb-4 flex items-center justify-end">
      <button

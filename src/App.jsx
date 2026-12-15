@@ -291,19 +291,21 @@ function formatMinutesToHHMM(totalMins) {
  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
+function deriveDefaultSessionEndTime(startTimeRaw, fallbackDurationMins = 90) {
+ const startNorm = startTimeRaw ? normalizeTimeHHMM(startTimeRaw, '') : '';
+ if (!startNorm) return '';
+ const startMins = parseTimeHHMMToMinutes(startNorm);
+ if (startMins === null) return '';
+ return formatMinutesToHHMM(startMins + Math.max(15, Number(fallbackDurationMins) || 90));
+}
+
 function formatSessionDateTimeRangeHu(dateRaw, startTimeRaw, endTimeRaw = '', fallbackDurationMins = 90) {
  const dateIso = normalizeDateToIso(dateRaw);
  const startNorm = startTimeRaw ? normalizeTimeHHMM(startTimeRaw, '') : '';
  if (!dateIso || !startNorm) return '';
  const dateDot = `${dateIso.replace(/-/g, '.')}.`;
  const explicitEndNorm = endTimeRaw ? normalizeTimeHHMM(endTimeRaw, '') : '';
- let endNorm = explicitEndNorm;
- if (!endNorm) {
-  const startMins = parseTimeHHMMToMinutes(startNorm);
-  if (startMins !== null) {
-   endNorm = formatMinutesToHHMM(startMins + Math.max(15, Number(fallbackDurationMins) || 90));
-  }
- }
+ const endNorm = explicitEndNorm || deriveDefaultSessionEndTime(startNorm, fallbackDurationMins);
  return endNorm ? `${dateDot} ${startNorm} - ${endNorm}` : `${dateDot} ${startNorm}`;
 }
 
@@ -949,6 +951,14 @@ function buildTemplatesForMajor(majorId) {
 }
 
 const APP_RELEASES = [
+  {
+    version: 'v3.19.8',
+    date: '2026. 12. 15.',
+    time: '17:58',
+    changes: [
+      'Automatikus befejezési időpont kitöltése a sorok végén látható időtartomány alapján: ha a sor végén megjelenik az időintervallum (pl. 2026.09.01. 08:20 - 09:50), a befejezési időpont (endTime) is automatikusan mentésre kerül, és a kézi szerkesztéskor is automatikusan kiszámítja a végzést kezdés megadásakor'
+    ]
+  },
   {
     version: 'v3.19.7',
     date: '2026. 12. 15.',
@@ -12535,9 +12545,18 @@ export default function App() {
  activeSubject.totalClasses ?? (activeSubject.attendanceSessions || []).length,
  activeSubject.attendanceSessions || []
  );
- const updated = baseSessions.map((s, idx) =>
-  idx === sessionIdx ? { ...s, ...changes } : { ...s }
- );
+ const updated = baseSessions.map((s, idx) => {
+  if (idx !== sessionIdx) return { ...s };
+  const merged = { ...s, ...changes };
+  if (
+   Object.prototype.hasOwnProperty.call(changes, 'time') &&
+   !Object.prototype.hasOwnProperty.call(changes, 'endTime') &&
+   !String(merged.endTime || '').trim()
+  ) {
+   merged.endTime = deriveDefaultSessionEndTime(merged.time);
+  }
+  return merged;
+ });
  await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), {
  attendanceSessions: updated
  });
@@ -12579,9 +12598,18 @@ export default function App() {
  ),
  activeSubject.lectureAttendanceSessions || []
  );
- const updated = baseLectureSessions.map((s, idx) =>
-  idx === sessionIdx ? { ...s, ...changes } : { ...s }
- );
+ const updated = baseLectureSessions.map((s, idx) => {
+  if (idx !== sessionIdx) return { ...s };
+  const merged = { ...s, ...changes };
+  if (
+   Object.prototype.hasOwnProperty.call(changes, 'time') &&
+   !Object.prototype.hasOwnProperty.call(changes, 'endTime') &&
+   !String(merged.endTime || '').trim()
+  ) {
+   merged.endTime = deriveDefaultSessionEndTime(merged.time);
+  }
+  return merged;
+ });
  await updateDoc(doc(db, 'users', user.uid, 'subjects', activeSubject.id), {
  lectureAttendanceSessions: updated
  });
@@ -15215,7 +15243,7 @@ export default function App() {
        id: `cal_prac_${subj.id}_${idx}`,
        dateIso: sIso,
        time: sess.time || '',
-       endTime: sess.endTime || '',
+       endTime: sess.endTime || (sess.time ? deriveDefaultSessionEndTime(sess.time) : ''),
        typeKey: 'practice',
        typeLabel: 'Gyakorlat',
        subjectId: subj.id,
@@ -15234,7 +15262,7 @@ export default function App() {
         id: `cal_lec_${subj.id}_${idx}`,
         dateIso: sIso,
         time: sess.time || '',
-        endTime: sess.endTime || '',
+        endTime: sess.endTime || (sess.time ? deriveDefaultSessionEndTime(sess.time) : ''),
         typeKey: 'lecture',
         typeLabel: 'Előadás',
         subjectId: subj.id,

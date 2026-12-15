@@ -6755,9 +6755,21 @@ export default function App() {
 
  useEffect(() => {
  if (typeof document === 'undefined') return;
- initialScriptSrcsRef.current = Array.from(document.querySelectorAll('script[src]'))
+ const captureCurrentScripts = () => {
+ const srcs = Array.from(document.querySelectorAll('script[src]'))
  .map(s => s.getAttribute('src'))
  .filter(Boolean);
+ if (srcs.length > 0) {
+ initialScriptSrcsRef.current = srcs;
+ }
+ };
+ captureCurrentScripts();
+ const t1 = setTimeout(captureCurrentScripts, 1500);
+ const t2 = setTimeout(captureCurrentScripts, 4500);
+ return () => {
+ clearTimeout(t1);
+ clearTimeout(t2);
+ };
  }, []);
 
  useEffect(() => {
@@ -7816,14 +7828,31 @@ export default function App() {
  cache: 'no-store',
  headers: { 'Cache-Control': 'no-cache' }
  });
- if (res.ok) {
+ const isDevServer = Boolean(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV);
+ if (!isDevServer && res.ok) {
  const html = await res.text();
- const scriptMatches = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)).map(m => m[1]);
- const initialScripts = initialScriptSrcsRef.current || [];
- if (initialScripts.length > 0 && scriptMatches.length > 0) {
- const hasNewBundle = scriptMatches.some(
- src => src.includes('/assets/') && !initialScripts.includes(src)
- );
+ const normalizeAssetName = (rawSrc) => {
+ const clean = String(rawSrc || '').split('?')[0].split('#')[0].trim();
+ const parts = clean.split('/');
+ return parts[parts.length - 1] || clean;
+ };
+ const htmlAssetNames = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi))
+ .map(m => m[1])
+ .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
+ .map(normalizeAssetName)
+ .filter(Boolean);
+ const domAssetNames = Array.from(document.querySelectorAll('script[src]'))
+ .map(s => s.getAttribute('src'))
+ .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
+ .map(normalizeAssetName)
+ .filter(Boolean);
+ const initialAssetNames = (initialScriptSrcsRef.current || [])
+ .filter(s => s && s.includes('assets/') && s.endsWith('.js'))
+ .map(normalizeAssetName)
+ .filter(Boolean);
+ const baselineAssets = domAssetNames.length > 0 ? domAssetNames : initialAssetNames;
+ if (baselineAssets.length > 0 && htmlAssetNames.length > 0) {
+ const hasNewBundle = htmlAssetNames.some(assetName => !baselineAssets.includes(assetName));
  if (hasNewBundle) {
  setIsNewVersionAvailable(true);
  return;
@@ -7837,12 +7866,9 @@ export default function App() {
  if (list.length > 0) {
  setFirestoreReleases(list);
  writeLocalCache(RELEASES_CACHE_KEY, list);
- if (
- list[0]?.version &&
- initialKnownVersionRef.current &&
- list[0].version !== initialKnownVersionRef.current
- ) {
- setIsNewVersionAvailable(true);
+ // Only trigger update popup when index.html actually points to a newly built bundle (hasNewBundle above)
+ if (list[0]?.version) {
+ initialKnownVersionRef.current = list[0].version;
  }
  }
  } catch {
@@ -7873,7 +7899,8 @@ export default function App() {
  const handleSwControllerChange = () => {
  if (controllerSwChanged) return;
  controllerSwChanged = true;
- setIsNewVersionAvailable(true);
+ lastVersionCheckAtRef.current = 0;
+ checkForNewVersionOnActivity();
  };
  if ('serviceWorker' in navigator && navigator.serviceWorker) {
  navigator.serviceWorker.addEventListener('controllerchange', handleSwControllerChange);

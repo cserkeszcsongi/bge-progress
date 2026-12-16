@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.33',
+    date: '2026. 12. 16.',
+    time: '09:32',
+    changes: [
+      'Vizsgakurzusok max pontszámának módosíthatósága: a tételszerkesztő ablakban mostantól a vizsgakurzusok max pontszáma is szabadon szerkeszthető (alapértelmezetten 100 pont)'
+    ]
+  },
+  {
     version: 'v3.19.32',
     date: '2026. 12. 16.',
     time: '09:28',
@@ -5580,7 +5588,7 @@ const SubjectCardItem = memo(function SubjectCardItem({
           <span className={`text-xs sm:text-sm font-medium ${
            darkMode ? 'text-slate-400' : 'text-slate-600'
           }`}>
-           {' '}/ {st.isExamCourse ? '100' : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
+           {' '}/ {st.isExamCourse ? formatHu(st.examCourseMax) : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
           </span>
          </p>
         </div>
@@ -10427,8 +10435,13 @@ export default function App() {
  ? parsedAutoExamMax
  : 100;
 
+ const parsedExamCourseMax = examItem ? Number(examItem.max) : NaN;
+ const examCourseMax = (examItem && examItem.max !== null && examItem.max !== undefined && examItem.max !== '' && !isNaN(parsedExamCourseMax) && parsedExamCourseMax > 0)
+ ? parsedExamCourseMax
+ : 100;
+
  const osszMax = isExamCourse
- ? 100
+ ? examCourseMax
  : needsAutoExam
  ? autoExamMax
  : regularOsszMax;
@@ -10561,6 +10574,7 @@ export default function App() {
  canRewriteAutoExam,
  canUndoAutoExamRewrite,
  examAttemptCount,
+ examCourseMax,
  canRewriteExamCourse,
  canUndoExamCourseRewrite,
  isExamAwaitingRewrite,
@@ -12468,11 +12482,12 @@ export default function App() {
  }
  }
 
- const parsedMax = activeSubject.courseKind === 'exam'
- ? 100
- : (itemModal.max === '' || itemModal.max === null || itemModal.max === undefined
+ const rawParsedMax = (itemModal.max === '' || itemModal.max === null || itemModal.max === undefined)
  ? null
- : Number(itemModal.max));
+ : Number(itemModal.max);
+ const parsedMax = activeSubject.courseKind === 'exam'
+ ? ((rawParsedMax !== null && !isNaN(rawParsedMax) && rawParsedMax > 0) ? rawParsedMax : 100)
+ : rawParsedMax;
  const parsedBonus = (itemModal.category === 'ZH' && itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined)
  ? Number(itemModal.bonusPoints)
  : null;
@@ -17700,7 +17715,7 @@ export default function App() {
  </div>
  <p className={`text-2xl font-extrabold mt-1 ${textStrong}`}>
  {st.hasExamScore ? formatHu(st.osszElert) : '?'}
- <span className={`text-sm font-normal ${textMuted}`}> / 100 p</span>
+ <span className={`text-sm font-normal ${textMuted}`}> / {formatHu(st.examCourseMax)} p</span>
  </p>
  {osszSummaryPct !== null && st.hasExamScore && (
  <p className="text-xs font-bold text-amber-500 mt-1">{formatHu(osszSummaryPct)}%</p>
@@ -27585,7 +27600,7 @@ export default function App() {
  {itemModal.isAutoExam
  ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : (st?.autoExamMax || 100)))} p)`
  : activeSubject?.courseKind === 'exam'
- ? 'Vizsgapontszám rögzítése (Max: 100 p)'
+ ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : (st?.examCourseMax || 100)))} p)`
  : `${itemModal.id ? 'Tétel szerkesztése' : 'Új tétel'} (${itemModal.category === 'Egyeb' ? 'Egyéb gyűjtő' : itemModal.category})`}
  </h2>
  <button data-no-glass="true" type="button" onClick={() => requestCloseItemModal()} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>
@@ -27675,14 +27690,13 @@ export default function App() {
  </div>
  <div>
  <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
- Max pont {activeSubject?.courseKind === 'exam' ? '(fix)' : itemModal.isAutoExam ? '(opcionális, alap: 100)' : '(opcionális)'}
+ Max pont {(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? '(opcionális, alap: 100)' : '(opcionális)'}
  </label>
  <input
  type="number"
  step="any"
- disabled={Boolean(activeSubject?.courseKind === 'exam')}
- placeholder={itemModal.isAutoExam ? '100' : 'Üresen hagyható'}
- value={activeSubject?.courseKind === 'exam' ? 100 : itemModal.max}
+ placeholder={(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? '100' : 'Üresen hagyható'}
+ value={itemModal.max}
  onChange={e => setItemModal({ ...itemModal, max: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none disabled:opacity-60 ${inputStyle}`}
  />

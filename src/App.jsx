@@ -7402,9 +7402,17 @@ export default function App() {
   if (Notification.permission !== 'granted') return false;
 
   const cleanTag = String(tag || '').trim();
-  const effectiveTag = cleanTag || `bge_notif_${String(title || '').slice(0, 40)}_${String(body || '').slice(0, 40)}`;
+  const contentSig = `${String(title || '').trim()}__${String(body || '').trim()}`;
+  let sigHash = 2166136261;
+  for (let i = 0; i < contentSig.length; i++) {
+   sigHash ^= contentSig.charCodeAt(i);
+   sigHash = Math.imul(sigHash, 16777619);
+  }
+  const sigHex = (sigHash >>> 0).toString(36);
+  const effectiveTag = cleanTag || `bge_notif_${sigHex}`;
+  const dedupKey = `${effectiveTag}__${sigHex}`;
 
-  if (firedNotifTagsRef.current.has(effectiveTag)) {
+  if (firedNotifTagsRef.current.has(dedupKey)) {
    return false;
   }
 
@@ -7412,19 +7420,19 @@ export default function App() {
   try {
    const firedRaw = localStorage.getItem(FIRED_NOTIFS_STORAGE_KEY);
    firedMap = firedRaw ? (JSON.parse(firedRaw) || {}) : {};
-   if (firedMap[effectiveTag]) {
-    firedNotifTagsRef.current.add(effectiveTag);
+   if (firedMap[dedupKey]) {
+    firedNotifTagsRef.current.add(dedupKey);
     return false;
    }
   } catch {
    firedMap = {};
   }
 
-  firedNotifTagsRef.current.add(effectiveTag);
+  firedNotifTagsRef.current.add(dedupKey);
 
   const persistFiredTag = () => {
    try {
-    firedMap[effectiveTag] = Date.now();
+    firedMap[dedupKey] = Date.now();
     const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
     Object.keys(firedMap).forEach(k => {
      if (firedMap[k] < cutoff) delete firedMap[k];
@@ -7474,7 +7482,7 @@ export default function App() {
     persistFiredTag();
     return true;
    } catch {
-    firedNotifTagsRef.current.delete(effectiveTag);
+    firedNotifTagsRef.current.delete(dedupKey);
     return false;
    }
   }
@@ -14587,7 +14595,7 @@ export default function App() {
        ? `Most (${normTime}-kor) kezdődik`
        : `${Math.abs(minsUntil)} perce (${normTime}-kor) kezdődött`;
      dispatchSystemNotification({
-      tag: `bge_timed_${itemDateIso}_${it.key}_${normTime}_${leadMins}`,
+      tag: `bge_timed_${itemDateIso}_${it.key}_${normTime}_lead${leadMins}_trig${triggerMins}`,
       title: `⏰ ${it.badgeLabel}: ${it.subjectName}`,
       body: `${it.title} — ${whenText}!`
      });

@@ -7847,7 +7847,72 @@ export default function App() {
  }
  };
 
-// Automatic update banner disabled: release history remains available in the changelog modal.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user) return;
+
+    const checkForAppUpdate = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastVersionCheckAtRef.current < UPDATE_CHECK_THROTTLE_MS) return;
+      if (isCheckingVersionRef.current) return;
+      isCheckingVersionRef.current = true;
+      lastVersionCheckAtRef.current = now;
+
+      try {
+        const res = await fetch(`/?_vcheck=${now}`, { cache: 'no-store' });
+        if (res.ok) {
+          const html = await res.text();
+          const scriptMatches = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)).map(m => m[1]);
+          const initialScripts = initialScriptSrcsRef.current;
+          if (initialScripts && initialScripts.length > 0 && scriptMatches.length > 0) {
+            const hasBundleChange = scriptMatches.some(src => !initialScripts.includes(src));
+            if (hasBundleChange) {
+              setIsNewVersionAvailable(true);
+              return;
+            }
+          }
+        }
+
+        const relSnap = await getDocs(collection(db, 'appReleases'));
+        const relList = relSnap.docs.map(d => ({ id: d.id, ...d.data(), isFirestore: true }));
+        relList.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        if (relList.length > 0) {
+          setFirestoreReleases(relList);
+          writeLocalCache(RELEASES_CACHE_KEY, relList);
+          const newestVer = relList[0]?.version;
+          if (newestVer && initialKnownVersionRef.current && newestVer !== initialKnownVersionRef.current) {
+            setIsNewVersionAvailable(true);
+          }
+        }
+      } catch {
+        // ignore network errors
+      } finally {
+        isCheckingVersionRef.current = false;
+      }
+    };
+
+    const initialTimer = setTimeout(() => checkForAppUpdate(true), 4000);
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        checkForAppUpdate(false);
+      }
+    }, 60 * 1000);
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkForAppUpdate(false);
+      }
+    };
+
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalId);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+    };
+  }, [user]);
 
  useEffect(() => {
  if (!user) {
@@ -20529,6 +20594,58 @@ export default function App() {
  })()}
  </nav>
  )}
+
+ <AnimatedPresence
+  show={Boolean(isNewVersionAvailable && !updateBannerDismissedAt)}
+  variant="toast"
+  duration={240}
+ >
+  {isNewVersionAvailable && !updateBannerDismissedAt && (
+   <div
+    className={`fixed top-16 sm:top-20 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-md z-[70] rounded-2xl border-2 border-emerald-400 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl flex items-center justify-between gap-2.5 ${
+     isOledMode
+      ? 'bg-black/95 text-white shadow-black/80'
+      : darkMode
+      ? 'bg-slate-900/95 text-slate-100 shadow-black/60'
+      : 'bg-white/95 text-slate-900 shadow-slate-900/20'
+    }`}
+   >
+    <div className="flex items-center gap-2 min-w-0">
+     <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
+     <div className="min-w-0">
+      <p className="text-xs font-extrabold leading-tight truncate">
+       Új verzió érhető el{latestRelease?.version ? ` (${latestRelease.version})` : ''}!
+      </p>
+      <p className={`text-[10px] leading-tight truncate ${textMuted}`}>
+       Frissítsd az oldalt a legújabb javításokhoz
+      </p>
+     </div>
+    </div>
+
+    <div className="flex items-center gap-1.5 shrink-0">
+     <button
+      type="button"
+      disabled={isReloadingApp}
+      onClick={handleReloadForUpdate}
+      className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer disabled:opacity-60"
+     >
+      <RefreshCw className={`w-3.5 h-3.5 ${isReloadingApp ? 'animate-spin' : ''}`} />
+      <span>{isReloadingApp ? 'Frissítés...' : 'Frissítés'}</span>
+     </button>
+     <button
+      type="button"
+      data-no-glass="true"
+      onClick={() => setUpdateBannerDismissedAt(Date.now())}
+      title="Bezárás"
+      aria-label="Frissítés értesítő bezárása"
+      className={`p-1 rounded-lg cursor-pointer ${textMuted} hover:text-emerald-500`}
+     >
+      <X className="w-4 h-4" />
+     </button>
+    </div>
+   </div>
+  )}
+ </AnimatedPresence>
 
  <AnimatedPresence show={Boolean(templateToast)} variant="toast" duration={220}>
  {templateToast && (

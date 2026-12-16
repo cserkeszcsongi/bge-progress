@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.36',
+    date: '2026. 12. 16.',
+    time: '09:47',
+    changes: [
+      'Frissítési értesítő (popup) verziószámának javítása: csak a ténylegesen új verziószámot jeleníti meg, ha az eltér az aktuális verziótól, és soha nem mutatja a jelenlegi verziót újként'
+    ]
+  },
+  {
     version: 'v3.19.35',
     date: '2026. 12. 16.',
     time: '09:42',
@@ -6796,6 +6804,7 @@ export default function App() {
  const [bucketModal, setBucketModal] = useState(null);
 
  const [isNewVersionAvailable, setIsNewVersionAvailable] = useState(false);
+ const [availableUpdateVersion, setAvailableUpdateVersion] = useState(null);
  const [updateBannerDismissedAt, setUpdateBannerDismissedAt] = useState(0);
  const [isReloadingApp, setIsReloadingApp] = useState(false);
  const initialScriptSrcsRef = useRef(null);
@@ -7907,7 +7916,6 @@ export default function App() {
             const hasBundleChange = scriptMatches.some(src => !initialScripts.includes(src));
             if (hasBundleChange) {
               setIsNewVersionAvailable(true);
-              return;
             }
           }
         }
@@ -7920,7 +7928,10 @@ export default function App() {
           writeLocalCache(RELEASES_CACHE_KEY, relList);
           const newestVer = relList[0]?.version;
           if (newestVer && initialKnownVersionRef.current && newestVer !== initialKnownVersionRef.current) {
+            setAvailableUpdateVersion(newestVer);
             setIsNewVersionAvailable(true);
+          } else {
+            setAvailableUpdateVersion(null);
           }
         }
       } catch {
@@ -20706,7 +20717,7 @@ export default function App() {
      <Sparkles className="w-4 h-4 text-emerald-500 shrink-0" />
      <div className="min-w-0">
       <p className="text-xs font-extrabold leading-tight truncate">
-       Új verzió érhető el{latestRelease?.version ? ` (${latestRelease.version})` : ''}!
+       Új verzió érhető el{(availableUpdateVersion && availableUpdateVersion !== initialKnownVersionRef.current) ? ` (${availableUpdateVersion})` : ''}!
       </p>
       <p className={`text-[10px] leading-tight truncate ${textMuted}`}>
        Frissítsd az oldalt a legújabb javításokhoz

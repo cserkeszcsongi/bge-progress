@@ -14,41 +14,48 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-const recentNotifTags = new Set();
-const DEDUP_CACHE_NAME = 'bge-notif-dedup-v1';
-const DEDUP_TTL_MS = 12 * 60 * 60 * 1000;
+const recentNotifTags = new Map();
+const DEDUP_CACHE_NAME = 'bge-notif-dedup-v2';
+const DEDUP_TTL_MS = 2 * 60 * 1000;
 
-function computeFallbackTag(title, body, messageId) {
-  if (messageId) return `bge_msg_${String(messageId).trim()}`;
+function computeContentHash(title, body) {
   const raw = `${String(title || '').trim()}__${String(body || '').trim()}`;
   let hash = 2166136261;
   for (let i = 0; i < raw.length; i++) {
     hash ^= raw.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  return `bge_hash_${(hash >>> 0).toString(36)}`;
+  return (hash >>> 0).toString(36);
 }
 
-async function claimNotificationTagOnce(tag) {
-  if (!tag) return true;
-  if (recentNotifTags.has(tag)) {
+function computeFallbackTag(title, body, messageId) {
+  const h = computeContentHash(title, body);
+  if (messageId) return `bge_msg_${String(messageId).trim()}_${h}`;
+  return `bge_hash_${h}`;
+}
+
+async function claimNotificationTagOnce(dedupKey) {
+  if (!dedupKey) return true;
+  const now = Date.now();
+  const prevMemTs = recentNotifTags.get(dedupKey);
+  if (typeof prevMemTs === 'number' && now - prevMemTs < DEDUP_TTL_MS) {
     return false;
   }
 
   try {
     if (typeof caches !== 'undefined') {
       const cache = await caches.open(DEDUP_CACHE_NAME);
-      const req = new Request(`https://bge-progress.local/__notif_dedup/${encodeURIComponent(tag)}`);
+      const req = new Request(`https://bge-progress.local/__notif_dedup/${encodeURIComponent(dedupKey)}`);
       const existing = await cache.match(req);
       if (existing) {
         const txt = await existing.text();
         const ts = Number(txt) || 0;
-        if (Date.now() - ts < DEDUP_TTL_MS) {
-          recentNotifTags.add(tag);
+        if (now - ts < DEDUP_TTL_MS) {
+          recentNotifTags.set(dedupKey, ts);
           return false;
         }
       }
-      await cache.put(req, new Response(String(Date.now()), {
+      await cache.put(req, new Response(String(now), {
         headers: { 'Content-Type': 'text/plain' }
       }));
     }
@@ -56,7 +63,7 @@ async function claimNotificationTagOnce(tag) {
     // ignore cache errors
   }
 
-  recentNotifTags.add(tag);
+  recentNotifTags.set(dedupKey, now);
   return true;
 }
 
@@ -64,9 +71,10 @@ async function showUniqueBackgroundNotification(title, body, rawTag, targetUrl, 
   const cleanTitle = String(title || 'BGE Progress');
   const cleanBody = String(body || '');
   const tag = String(rawTag || '').trim() || computeFallbackTag(cleanTitle, cleanBody, messageId);
+  const dedupKey = `${tag}__${computeContentHash(cleanTitle, cleanBody)}`;
   const url = String(targetUrl || '/');
 
-  const canShow = await claimNotificationTagOnce(tag);
+  const canShow = await claimNotificationTagOnce(dedupKey);
   if (!canShow) {
     return;
   }
@@ -85,7 +93,7 @@ async function showUniqueBackgroundNotification(title, body, rawTag, targetUrl, 
   try {
     return await self.registration.showNotification(cleanTitle, notificationOptions);
   } catch {
-    recentNotifTags.delete(tag);
+    recentNotifTags.delete(dedupKey);
   }
 }
 

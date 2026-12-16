@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.37',
+    date: '2026. 12. 16.',
+    time: '10:44',
+    changes: [
+      'Értesítési hibajavítások: javítva az időzített emlékeztetők (ZH, vizsga, gyakorlat, előadás) indítási és pótlási ablaka, valamint a kézbesítés utáni tag-rögzítés, így a számonkérések előtti értesítések megbízhatóan megérkeznek'
+    ]
+  },
+  {
     version: 'v3.19.36',
     date: '2026. 12. 16.',
     time: '09:47',
@@ -7392,30 +7400,39 @@ export default function App() {
    return false;
   }
 
+  let firedMap = {};
   try {
    const firedRaw = localStorage.getItem(FIRED_NOTIFS_STORAGE_KEY);
-   const firedMap = firedRaw ? JSON.parse(firedRaw) : {};
-   if (firedMap && firedMap[effectiveTag]) {
+   firedMap = firedRaw ? (JSON.parse(firedRaw) || {}) : {};
+   if (firedMap[effectiveTag]) {
     firedNotifTagsRef.current.add(effectiveTag);
     return false;
    }
-   firedNotifTagsRef.current.add(effectiveTag);
-   firedMap[effectiveTag] = Date.now();
-   const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
-   Object.keys(firedMap).forEach(k => {
-    if (firedMap[k] < cutoff) delete firedMap[k];
-   });
-   localStorage.setItem(FIRED_NOTIFS_STORAGE_KEY, JSON.stringify(firedMap));
   } catch {
-   firedNotifTagsRef.current.add(effectiveTag);
+   firedMap = {};
   }
+
+  firedNotifTagsRef.current.add(effectiveTag);
+
+  const persistFiredTag = () => {
+   try {
+    firedMap[effectiveTag] = Date.now();
+    const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    Object.keys(firedMap).forEach(k => {
+     if (firedMap[k] < cutoff) delete firedMap[k];
+    });
+    localStorage.setItem(FIRED_NOTIFS_STORAGE_KEY, JSON.stringify(firedMap));
+   } catch {
+    // ignore storage quota errors
+   }
+  };
 
   const options = {
    body,
    icon: '/icon-512.png',
    badge: '/icon-512.png',
    tag: effectiveTag,
-   renotify: false,
+   renotify: true,
    data: { url }
   };
 
@@ -7423,14 +7440,9 @@ export default function App() {
    if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.getRegistration();
     if (reg && typeof reg.showNotification === 'function') {
-     if (typeof reg.getNotifications === 'function') {
-      const existing = await reg.getNotifications({ tag: effectiveTag }).catch(() => []);
-      if (Array.isArray(existing) && existing.length > 0) {
-       return false;
-      }
-     }
      playNotificationChime();
      await reg.showNotification(title, options);
+     persistFiredTag();
      return true;
     }
    }
@@ -7440,10 +7452,23 @@ export default function App() {
     window.focus();
     n.close();
    };
+   persistFiredTag();
    return true;
   } catch (err) {
    console.warn('Értesítés megjelenítési hiba:', err);
-   return false;
+   try {
+    playNotificationChime();
+    const nFallback = new Notification(title, options);
+    nFallback.onclick = () => {
+     window.focus();
+     nFallback.close();
+    };
+    persistFiredTag();
+    return true;
+   } catch {
+    firedNotifTagsRef.current.delete(effectiveTag);
+    return false;
+   }
   }
  };
 
@@ -14529,7 +14554,7 @@ export default function App() {
     }
    });
 
-   // 2) Timed items strictly scheduled for TODAY: fire timedLeadMinutes before start time
+   // 2) Timed items strictly scheduled for TODAY: fire timedLeadMinutes before start time (with catch-up window up to +30m)
    todayDueItems.forEach((it) => {
     if (it.isCompleted || isItemAwaitingToday(it) || !it.time) return;
     if (it.dateIso && it.dateIso !== currentIso) return;
@@ -14537,11 +14562,13 @@ export default function App() {
     if (startMins === null) return;
     const triggerMins = Math.max(0, startMins - leadMins);
 
-    if (nowMins >= triggerMins && nowMins <= startMins + 5) {
+    if (nowMins >= triggerMins && nowMins <= startMins + 30) {
      const minsUntil = startMins - nowMins;
      const whenText = minsUntil > 0
       ? `${minsUntil} perc múlva (${it.time}-kor) kezdődik`
-      : `Most (${it.time}-kor) kezdődik`;
+      : minsUntil === 0
+       ? `Most (${it.time}-kor) kezdődik`
+       : `${Math.abs(minsUntil)} perce (${it.time}-kor) kezdődött`;
      dispatchSystemNotification({
       tag: `bge_timed_${currentIso}_${it.key}_${leadMins}`,
       title: `⏰ ${it.badgeLabel}: ${it.subjectName}`,
@@ -14564,9 +14591,7 @@ export default function App() {
   };
  }, [user, notifEnabled, notifPermissionState, todayDueItems, todayIso, untimedReminderTime, timedLeadMinutes, morningExamReminderTime]);
 
-
-
- // Countdown notification scheduler for all active countdowns matching user audience (on start + 1d, 1h, 15m, 0m)
+// Countdown notification scheduler for all active countdowns matching user audience (on start + 1d, 1h, 15m, 0m)
  useEffect(() => {
   if (!user || activeCountdowns.length === 0) return;
 

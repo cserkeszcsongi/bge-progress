@@ -514,7 +514,8 @@ exports.sendScheduledDailyReminders = onSchedule(
             dueUntimed.push(item);
           }
         } else {
-          const timedTag = `bge_timed_${dateIso}_${item.key}_${leadMins}`;
+          const timeKeyPart = String(item.eventTime || '').trim();
+          const timedTag = `bge_timed_${dateIso}_${item.key}_${timeKeyPart}_${leadMins}`;
           if (!sentKeys[timedTag]) {
             dueTimed.push({ item, tag: timedTag });
           }

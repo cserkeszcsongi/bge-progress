@@ -14,8 +14,6 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Emlékezetbeli + Cache Storage alapú deduplikálás a Service Workerben is,
-// hogy ugyanaz a push üzenet/tag bezárt vagy kilőtt app mellett se jelenjen meg többször.
 const recentNotifTags = new Set();
 const DEDUP_CACHE_NAME = 'bge-notif-dedup-v1';
 const DEDUP_TTL_MS = 12 * 60 * 60 * 1000;
@@ -36,7 +34,6 @@ async function claimNotificationTagOnce(tag) {
   if (recentNotifTags.has(tag)) {
     return false;
   }
-  recentNotifTags.add(tag);
 
   try {
     if (typeof caches !== 'undefined') {
@@ -47,6 +44,7 @@ async function claimNotificationTagOnce(tag) {
         const txt = await existing.text();
         const ts = Number(txt) || 0;
         if (Date.now() - ts < DEDUP_TTL_MS) {
+          recentNotifTags.add(tag);
           return false;
         }
       }
@@ -55,9 +53,10 @@ async function claimNotificationTagOnce(tag) {
       }));
     }
   } catch {
-    // ignore cache errors; in-memory Set still guards
+    // ignore cache errors
   }
 
+  recentNotifTags.add(tag);
   return true;
 }
 
@@ -67,15 +66,6 @@ async function showUniqueBackgroundNotification(title, body, rawTag, targetUrl, 
   const tag = String(rawTag || '').trim() || computeFallbackTag(cleanTitle, cleanBody, messageId);
   const url = String(targetUrl || '/');
 
-  // 1) Ellenőrizzük, hogy fut-e már aktív értesítés ugyanazzal a tag-gel
-  if (typeof self.registration?.getNotifications === 'function') {
-    const active = await self.registration.getNotifications({ tag }).catch(() => []);
-    if (Array.isArray(active) && active.length > 0) {
-      return;
-    }
-  }
-
-  // 2) Atomi egyszeri igénylés (memória + Cache Storage)
   const canShow = await claimNotificationTagOnce(tag);
   if (!canShow) {
     return;
@@ -86,16 +76,19 @@ async function showUniqueBackgroundNotification(title, body, rawTag, targetUrl, 
     icon: '/icon-512.png',
     badge: '/icon-512.png',
     tag,
-    renotify: false,
+    renotify: true,
     requireInteraction: false,
     vibrate: [200, 100, 200],
     data: { url, tag }
   };
 
-  return self.registration.showNotification(cleanTitle, notificationOptions);
+  try {
+    return await self.registration.showNotification(cleanTitle, notificationOptions);
+  } catch {
+    recentNotifTags.delete(tag);
+  }
 }
 
-// Háttérben vagy lezárt képernyőnél érkező FCM push üzenetek kezelése
 messaging.onBackgroundMessage((payload) => {
   const data = payload?.data || {};
   const notif = payload?.notification || {};
@@ -108,7 +101,6 @@ messaging.onBackgroundMessage((payload) => {
   return showUniqueBackgroundNotification(title, body, tag, targetUrl, payload?.fcmMessageId || payload?.messageId);
 });
 
-// Nyers WebPush események (pl. iOS Safari / APNs / WebPush), ha az FCM SDK nem előzte meg
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   let parsed = null;
@@ -118,7 +110,6 @@ self.addEventListener('push', (event) => {
     return;
   }
   if (!parsed || typeof parsed !== 'object') return;
-  // Ha az FCM saját payloadja (fcmMessageId vagy notification/data), az onBackgroundMessage kezeli
   if (parsed.fcmMessageId || parsed.notification || parsed.data) return;
 
   const title = parsed.title || 'BGE Progress';
@@ -131,7 +122,6 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// Értesítésre koppintáskor megnyitja vagy fókuszba hozza a BGE Progress ablakát
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.url || '/';

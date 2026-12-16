@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.38',
+    date: '2026. 12. 16.',
+    time: '11:06',
+    changes: [
+      'Értesítési hibajavítások: az időponttal rendelkező események (ZH, vizsga, gyakorlat, előadás, Joker ZH) értesítői pontosabban és megbízhatóbban érkeznek meg, és ha az időpont megváltozik, az új időponthoz újra elküldi az értesítést (nem csak egyszer)'
+    ]
+  },
+  {
     version: 'v3.19.37',
     date: '2026. 12. 16.',
     time: '10:44',
@@ -14199,13 +14207,14 @@ export default function App() {
     ? Math.max(0, eventStartMins - leadMins)
     : untimedMins;
    const isJoker = it.kind === 'joker_zh';
+   const normEvTime = it.time ? normalizeTimeHHMM(it.time, '') : '';
    const notificationTitle = isJoker
     ? `👑 Ma esedékes Joker ZH: ${it.subjectName}`
     : `📅 Ma esedékes: ${it.subjectName}`;
    const notificationBody = `${it.title} (${it.badgeLabel}) — ma esedékes!`;
 
    return {
-    key: it.key,
+    key: normEvTime ? `${it.key}__${normEvTime}` : it.key,
     date: currentIso,
     eventDate: eventDateIso,
     subjectName: it.subjectName,
@@ -14451,7 +14460,7 @@ export default function App() {
     (!it.isCompleted && it.dateIso && it.dateIso < currentIso && it.kind !== 'attendance_practice' && it.kind !== 'attendance_lecture')
    );
 
-   // 0) Morning 06:00 reminder for any ZH / Vizsga / Joker ZH scheduled strictly for TODAY
+   // 0) Morning reminder for any ZH / Vizsga / Joker ZH scheduled strictly for TODAY (re-triggers if time changes)
    const effectiveMorningTime = normalizeTimeHHMM(morningExamReminderTime, MORNING_EXAM_REMINDER_TIME);
    const morningExamTargetMins = parseTimeHHMMToMinutes(effectiveMorningTime) ?? (6 * 60);
    const morningExamsDueToday = todayDueItems.filter(it => {
@@ -14468,6 +14477,11 @@ export default function App() {
    if (morningExamsDueToday.length > 0 && nowMins >= morningExamTargetMins) {
     let morningTitle = '';
     let morningBody = '';
+    const scheduleSig = morningExamsDueToday
+     .map(it => `${it.key}:${normalizeTimeHHMM(it.time || '', 'untimed')}`)
+     .sort()
+     .join('|');
+    const safeSig = scheduleSig.replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
 
     if (morningExamsDueToday.length === 1) {
      const single = morningExamsDueToday[0];
@@ -14495,7 +14509,7 @@ export default function App() {
     }
 
     dispatchSystemNotification({
-     tag: `bge_morning_exam_zh_${currentIso}_${effectiveMorningTime}`,
+     tag: `bge_morning_exam_zh_${currentIso}_${effectiveMorningTime}_${safeSig}`,
      title: morningTitle,
      body: morningBody
     });
@@ -14509,7 +14523,7 @@ export default function App() {
     return startMins === null;
    });
 
-   if (untimedDueNow.length > 0 && nowMins >= untimedTargetMins && nowMins <= untimedTargetMins + 180) {
+   if (untimedDueNow.length > 0 && nowMins >= untimedTargetMins && nowMins <= untimedTargetMins + 240) {
     const summaryLines = untimedDueNow
      .slice(0, 4)
      .map(it => `${it.subjectName}: ${it.title} (${it.badgeLabel})`)
@@ -14554,23 +14568,26 @@ export default function App() {
     }
    });
 
-   // 2) Timed items strictly scheduled for TODAY: fire timedLeadMinutes before start time (with catch-up window up to +30m)
+   // 2) Timed items strictly scheduled for TODAY: fire timedLeadMinutes before start time (and re-fire if time changes)
    todayDueItems.forEach((it) => {
     if (it.isCompleted || isItemAwaitingToday(it) || !it.time) return;
-    if (it.dateIso && it.dateIso !== currentIso) return;
-    const startMins = parseTimeHHMMToMinutes(it.time);
+    const itemDateIso = it.dateIso || currentIso;
+    if (itemDateIso !== currentIso) return;
+    const normTime = normalizeTimeHHMM(it.time, '');
+    if (!normTime) return;
+    const startMins = parseTimeHHMMToMinutes(normTime);
     if (startMins === null) return;
     const triggerMins = Math.max(0, startMins - leadMins);
 
-    if (nowMins >= triggerMins && nowMins <= startMins + 30) {
+    if (nowMins >= triggerMins && nowMins <= startMins + 45) {
      const minsUntil = startMins - nowMins;
      const whenText = minsUntil > 0
-      ? `${minsUntil} perc múlva (${it.time}-kor) kezdődik`
+      ? `${minsUntil} perc múlva (${normTime}-kor) kezdődik`
       : minsUntil === 0
-       ? `Most (${it.time}-kor) kezdődik`
-       : `${Math.abs(minsUntil)} perce (${it.time}-kor) kezdődött`;
+       ? `Most (${normTime}-kor) kezdődik`
+       : `${Math.abs(minsUntil)} perce (${normTime}-kor) kezdődött`;
      dispatchSystemNotification({
-      tag: `bge_timed_${currentIso}_${it.key}_${leadMins}`,
+      tag: `bge_timed_${itemDateIso}_${it.key}_${normTime}_${leadMins}`,
       title: `⏰ ${it.badgeLabel}: ${it.subjectName}`,
       body: `${it.title} — ${whenText}!`
      });
@@ -14579,7 +14596,7 @@ export default function App() {
   };
 
   checkDueRemindersNow();
-  const intervalId = setInterval(checkDueRemindersNow, 20 * 1000);
+  const intervalId = setInterval(checkDueRemindersNow, 15 * 1000);
   const onVis = () => {
    if (document.visibilityState === 'visible') checkDueRemindersNow();
   };

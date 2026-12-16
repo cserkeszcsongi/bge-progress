@@ -5957,6 +5957,7 @@ export default function App() {
  const [isSavingNotifPrefs, setIsSavingNotifPrefs] = useState(false);
  const initialNoticeIdsLoadedRef = useRef(false);
  const knownNoticeIdsRef = useRef(new Set());
+ const firedNotifTagsRef = useRef(new Set());
 
  const isAdmin = useMemo(
  () => Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())),
@@ -7327,30 +7328,37 @@ export default function App() {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
 
+  const cleanTag = String(tag || '').trim();
+  const effectiveTag = cleanTag || `bge_notif_${String(title || '').slice(0, 40)}_${String(body || '').slice(0, 40)}`;
+
+  if (firedNotifTagsRef.current.has(effectiveTag)) {
+   return false;
+  }
+
   try {
    const firedRaw = localStorage.getItem(FIRED_NOTIFS_STORAGE_KEY);
    const firedMap = firedRaw ? JSON.parse(firedRaw) : {};
-   if (tag && firedMap[tag]) return false;
-   if (tag) {
-    firedMap[tag] = Date.now();
-    const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
-    Object.keys(firedMap).forEach(k => {
-     if (firedMap[k] < cutoff) delete firedMap[k];
-    });
-    localStorage.setItem(FIRED_NOTIFS_STORAGE_KEY, JSON.stringify(firedMap));
+   if (firedMap && firedMap[effectiveTag]) {
+    firedNotifTagsRef.current.add(effectiveTag);
+    return false;
    }
+   firedNotifTagsRef.current.add(effectiveTag);
+   firedMap[effectiveTag] = Date.now();
+   const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
+   Object.keys(firedMap).forEach(k => {
+    if (firedMap[k] < cutoff) delete firedMap[k];
+   });
+   localStorage.setItem(FIRED_NOTIFS_STORAGE_KEY, JSON.stringify(firedMap));
   } catch {
-   // ignore storage error
+   firedNotifTagsRef.current.add(effectiveTag);
   }
-
-  playNotificationChime();
 
   const options = {
    body,
    icon: '/icon-512.png',
    badge: '/icon-512.png',
-   tag: tag || `bge_notif_${Date.now()}`,
-   renotify: true,
+   tag: effectiveTag,
+   renotify: false,
    data: { url }
   };
 
@@ -7358,10 +7366,18 @@ export default function App() {
    if ('serviceWorker' in navigator) {
     const reg = await navigator.serviceWorker.getRegistration();
     if (reg && typeof reg.showNotification === 'function') {
+     if (typeof reg.getNotifications === 'function') {
+      const existing = await reg.getNotifications({ tag: effectiveTag }).catch(() => []);
+      if (Array.isArray(existing) && existing.length > 0) {
+       return false;
+      }
+     }
+     playNotificationChime();
      await reg.showNotification(title, options);
      return true;
     }
    }
+   playNotificationChime();
    const n = new Notification(title, options);
    n.onclick = () => {
     window.focus();
@@ -7450,7 +7466,8 @@ export default function App() {
     unsubOnMessage = onMessage(messaging, (payload) => {
      const title = payload?.notification?.title || payload?.data?.title || 'BGE Progress';
      const body = payload?.notification?.body || payload?.data?.body || '';
-     const tag = payload?.data?.tag || `fcm_${Date.now()}`;
+     const fallbackHash = `${title}__${body}`.replace(/\s+/g, '_').slice(0, 80);
+     const tag = payload?.data?.tag || payload?.messageId || `fcm_${fallbackHash}`;
      dispatchSystemNotification({ tag, title, body });
     });
    } catch {

@@ -14986,28 +14986,57 @@ export default function App() {
  if (isReloadingApp) return;
  setIsReloadingApp(true);
  try {
+ clearLocalCachesByPrefix('bge_cache_');
  localStorage.removeItem(TEMPLATES_CACHE_KEY);
  localStorage.removeItem(RELEASES_CACHE_KEY);
+ localStorage.removeItem(NOTICEBOARD_CACHE_KEY);
+ localStorage.removeItem(STATS_CACHE_KEY);
+ try {
+ sessionStorage.clear();
+ } catch {}
+
  if ('caches' in window) {
  const cacheKeys = await caches.keys();
  await Promise.all(cacheKeys.map(k => caches.delete(k).catch(() => false)));
  }
+
  if ('serviceWorker' in navigator) {
  const regs = await navigator.serviceWorker.getRegistrations();
- await Promise.all(regs.map(r => {
+ await Promise.all(regs.map(async (r) => {
+ try {
  if (r.waiting) {
- try { r.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch {}
+ r.waiting.postMessage({ type: 'SKIP_WAITING' });
  }
- return r.update().catch(() => {});
+ } catch {}
+ await r.unregister().catch(() => false);
  }));
+ }
+
+ // Előmelegítjük a szerverről a friss index.html-t és a JS modulokat cache: 'reload' móddal
+ const freshHtmlRes = await fetch(`/?_hard_reload=${Date.now()}`, {
+ cache: 'reload',
+ headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache' }
+ }).catch(() => null);
+
+ if (freshHtmlRes && freshHtmlRes.ok) {
+ const freshHtml = await freshHtmlRes.text().catch(() => '');
+ const assetUrls = Array.from(
+ freshHtml.matchAll(/<(?:script|link)[^>]+(?:src|href)=["']([^"']+\.(?:js|css))["']/gi)
+ ).map(m => m[1]);
+ await Promise.all(
+ assetUrls.slice(0, 12).map(assetUrl =>
+ fetch(assetUrl, { cache: 'reload' }).catch(() => null)
+ )
+ );
  }
  } catch {
  // ignore
  }
+
  setIsNewVersionAvailable(false);
  try {
- const u = new URL(window.location.href);
- u.searchParams.set('_bge_reload', String(Date.now()));
+ const u = new URL(window.location.origin + window.location.pathname);
+ u.searchParams.set('_bge_hard_reload', String(Date.now()));
  window.location.replace(u.toString());
  } catch {
  window.location.reload();

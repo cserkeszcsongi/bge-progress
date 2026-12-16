@@ -54,6 +54,30 @@ function parseTimeHHMMToMinutes(rawTime) {
   return hh * 60 + mm;
 }
 
+function buildItemsSignature(items = []) {
+  const parts = (items || [])
+    .filter(Boolean)
+    .map((it) => {
+      const k = String(it.key || '');
+      const t = String(it.eventTime || it.triggerTime || '');
+      const trig = String(it.triggerMinutesOfDay ?? '');
+      const comp = it.isCompleted ? '1' : '0';
+      return `${k}@${t}#${trig}:${comp}`;
+    })
+    .sort();
+  return parts.join('|');
+}
+
+function shortHash(str) {
+  const s = String(str || '');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
 function toArraySafe(val) {
   if (Array.isArray(val)) return val;
   if (val && typeof val === 'object') return Object.values(val);
@@ -453,21 +477,50 @@ exports.sendScheduledDailyReminders = onSchedule(
       const morningTimeKey = data.morningExamReminderTime || '06:00';
       const morningTargetMins = parseTimeHHMMToMinutes(morningTimeKey) ?? 6 * 60;
 
-      const untimedTag = `bge_untimed_${dateIso}_${untimedTimeKey}`;
-      const awaitingTag = `bge_awaiting_grading_${dateIso}_${untimedTimeKey}`;
-      const morningTag = `bge_morning_exam_zh_${dateIso}_${morningTimeKey}`;
+      const activeItems = items.filter((item) => {
+        if (!item || item.isCompleted) return false;
+        const keyStr = String(item.key || '');
+        return !keyStr.startsWith('bge_countdown_');
+      });
+
+      const morningAllItems = activeItems.filter((item) => {
+        const keyStr = String(item.key || '');
+        return keyStr.startsWith('bge_morning_exam_zh_') || item.kind === 'morning_exam_zh';
+      });
+      const awaitingAllItems = activeItems.filter((item) => {
+        const keyStr = String(item.key || '');
+        return Boolean(
+          item.isAwaitingGrading ||
+            item.statusLabel === 'Eredményre vár' ||
+            keyStr.startsWith('bge_awaiting_grading_')
+        );
+      });
+      const untimedAllItems = activeItems.filter((item) => {
+        const keyStr = String(item.key || '');
+        const isMorningZh = keyStr.startsWith('bge_morning_exam_zh_') || item.kind === 'morning_exam_zh';
+        const isAwaiting = Boolean(
+          item.isAwaitingGrading ||
+            item.statusLabel === 'Eredményre vár' ||
+            keyStr.startsWith('bge_awaiting_grading_')
+        );
+        return !isMorningZh && !isAwaiting && !String(item.eventTime || '').trim();
+      });
+
+      const untimedSigHash = shortHash(`${untimedTimeKey}|${buildItemsSignature(untimedAllItems)}`);
+      const awaitingSigHash = shortHash(`${untimedTimeKey}|${buildItemsSignature(awaitingAllItems)}`);
+      const morningSigHash = shortHash(`${morningTimeKey}|${buildItemsSignature(morningAllItems)}`);
+
+      const untimedTag = `bge_untimed_${dateIso}_${untimedTimeKey}_${untimedSigHash}`;
+      const awaitingTag = `bge_awaiting_grading_${dateIso}_${untimedTimeKey}_${awaitingSigHash}`;
+      const morningTag = `bge_morning_exam_zh_${dateIso}_${morningTimeKey}_${morningSigHash}`;
 
       const dueUntimed = [];
       const dueAwaiting = [];
       const dueTimed = [];
 
-      items.forEach((item) => {
-        if (!item || item.isCompleted) return;
-
+      activeItems.forEach((item) => {
         const keyStr = String(item.key || '');
         const isMorningZh = keyStr.startsWith('bge_morning_exam_zh_') || item.kind === 'morning_exam_zh';
-        const isCountdown = keyStr.startsWith('bge_countdown_');
-        if (isCountdown) return;
         const isAwaiting = Boolean(
           item.isAwaitingGrading ||
             item.statusLabel === 'Eredményre vár' ||
@@ -479,44 +532,43 @@ exports.sendScheduledDailyReminders = onSchedule(
           triggerMin = untimedTargetMins;
         } else if (isMorningZh) {
           triggerMin = morningTargetMins;
-        } else if (!isCountdown) {
-          if (!item.eventTime) {
-            triggerMin = untimedTargetMins;
-          } else {
-            const evStartMins = parseTimeHHMMToMinutes(item.eventTime);
-            if (evStartMins !== null) {
-              triggerMin = Math.max(0, evStartMins - leadMins);
-            }
+        } else if (!item.eventTime) {
+          triggerMin = untimedTargetMins;
+        } else {
+          const evStartMins = parseTimeHHMMToMinutes(item.eventTime);
+          if (evStartMins !== null) {
+            triggerMin = Math.max(0, evStartMins - leadMins);
           }
         }
 
         if (isNaN(triggerMin)) return;
 
-        const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 2;
+        const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 3;
         if (!isDueWindow) return;
 
         if (isAwaiting) {
-          if (!sentKeys[awaitingTag]) {
+          if (!sentKeys[awaitingTag] && !dueAwaiting.some((x) => x.key === item.key)) {
             dueAwaiting.push(item);
           }
           return;
         }
 
         if (isMorningZh) {
-          if (!sentKeys[morningTag]) {
+          if (!sentKeys[morningTag] && !dueTimed.some((x) => x.tag === morningTag)) {
             dueTimed.push({ item, tag: morningTag });
           }
           return;
         }
 
         if (!item.eventTime) {
-          if (!sentKeys[untimedTag]) {
+          if (!sentKeys[untimedTag] && !dueUntimed.some((x) => x.key === item.key)) {
             dueUntimed.push(item);
           }
         } else {
           const timeKeyPart = String(item.eventTime || '').trim();
-          const timedTag = `bge_timed_${dateIso}_${item.key}_${timeKeyPart}_${leadMins}`;
-          if (!sentKeys[timedTag]) {
+          const baseKeyPart = String(item.key || '').replace(/__\d{1,2}:\d{2}$/, '');
+          const timedTag = `bge_timed_${dateIso}_${baseKeyPart}_${timeKeyPart}_lead${leadMins}_trig${triggerMin}`;
+          if (!sentKeys[timedTag] && !dueTimed.some((x) => x.tag === timedTag)) {
             dueTimed.push({ item, tag: timedTag });
           }
         }
@@ -938,7 +990,7 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
           icon: '/icon-512.png',
           badge: '/icon-512.png',
           tag: notifTag,
-          renotify: false,
+          renotify: true,
           data: {
             url: notifUrl,
             tag: notifTag

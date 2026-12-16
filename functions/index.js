@@ -814,6 +814,15 @@ exports.onCountdownConfigWritten = onDocumentWritten(
     for (const item of afterList) {
       const cId = String(item.id || item.targetAtMs);
       if (beforeIds.has(cId) || sentCreatedIds[cId]) continue;
+      // Ha az onSchedule már elküldte bármelyik mérföldkövet (pl. 0m/15m/1h/1d), ne küldjük ki „Új visszaszámláló”-ként utólag
+      const alreadySentMilestone = Object.keys(afterData.sentCountdownMilestones || {}).some(
+        (k) => k.endsWith(`_${cId}`)
+      );
+      if (alreadySentMilestone) {
+        newSentCreatedIds[cId] = nowMs;
+        hasNewCreated = true;
+        continue;
+      }
 
       // Csak akkor küldjük ki, ha a visszaszámlálónál nincs teljesen kikapcsolva az értesítés
       const nf = getCountdownNotifyFlags(item);
@@ -884,10 +893,6 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
     const chunk = uniqueTokens.slice(i, i + CHUNK_SIZE);
     const message = {
       tokens: chunk,
-      notification: {
-        title: notifTitle,
-        body: notifBody
-      },
       data: {
         title: notifTitle,
         body: notifBody,
@@ -898,6 +903,8 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
         priority: 'high',
         ttl: 3600 * 1000,
         notification: {
+          title: notifTitle,
+          body: notifBody,
           tag: notifTag,
           sound: 'default',
           defaultSound: true,
@@ -910,6 +917,10 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
         },
         payload: {
           aps: {
+            alert: {
+              title: notifTitle,
+              body: notifBody
+            },
             sound: 'default',
             'content-available': 1
           }
@@ -926,7 +937,7 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
           icon: '/icon-512.png',
           badge: '/icon-512.png',
           tag: notifTag,
-          renotify: true,
+          renotify: false,
           data: {
             url: notifUrl,
             tag: notifTag

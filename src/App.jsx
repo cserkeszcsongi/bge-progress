@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.35',
+    date: '2026. 12. 16.',
+    time: '09:42',
+    changes: [
+      'Vizsgakurzus max pontszámának szinkronizálása a Vizsgaeredmény fejlécében: a „Max: ... pont” felirat mostantól a módosított max pontszámot (st.examCourseMax) mutatja a fix 100 pont helyett'
+    ]
+  },
+  {
     version: 'v3.19.34',
     date: '2026. 12. 16.',
     time: '09:37',
@@ -17734,7 +17742,7 @@ export default function App() {
  <div>
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
  <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Vizsgaeredmény</h3>
- <span className={`text-xs ${textMuted}`}>2-es határ: 59,5 pont • Max: 100 pont • Max. 3 alkalom</span>
+ <span className={`text-xs ${textMuted}`}>2-es határ: 59,5 pont • Max: {formatHu(st.examCourseMax)} pont • Max. 3 alkalom</span>
  </div>
 
  {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length === 0 ? (

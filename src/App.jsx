@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.34',
+    date: '2026. 12. 16.',
+    time: '09:37',
+    changes: [
+      'Üres képernyő hiba javítása vizsga max pont törlésekor: a tételszerkesztő fejlécében az st helyett a 100-as alapértelmezett értékre esik vissza, ha a max pont mező üres'
+    ]
+  },
+  {
     version: 'v3.19.33',
     date: '2026. 12. 16.',
     time: '09:32',
@@ -27598,9 +27606,9 @@ export default function App() {
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">
  {itemModal.isAutoExam
- ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : (st?.autoExamMax || 100)))} p)`
+ ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : 100))} p)`
  : activeSubject?.courseKind === 'exam'
- ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : (st?.examCourseMax || 100)))} p)`
+ ? `Vizsgapontszám rögzítése (Max: ${formatHu((Number(itemModal.max) > 0 ? Number(itemModal.max) : 100))} p)`
  : `${itemModal.id ? 'Tétel szerkesztése' : 'Új tétel'} (${itemModal.category === 'Egyeb' ? 'Egyéb gyűjtő' : itemModal.category})`}
  </h2>
  <button data-no-glass="true" type="button" onClick={() => requestCloseItemModal()} className={`p-1 cursor-pointer ${modalCloseBtn}`}><X className="w-5 h-5" /></button>

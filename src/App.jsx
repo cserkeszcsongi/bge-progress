@@ -952,6 +952,14 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.19.30',
+    date: '2026. 12. 16.',
+    time: '07:43',
+    changes: [
+      'Értesítési hibajavítások'
+    ]
+  },
+  {
     version: 'v3.19.29',
     date: '2026. 12. 16.',
     time: '00:42',
@@ -19516,11 +19524,11 @@ export default function App() {
  <BellOff className="w-4 h-4 text-amber-500 shrink-0" />
  )}
  <span className="min-w-0">
- <span className="block font-extrabold">Push értesítések (Faliújság & Napi órák)</span>
+ <span className="block font-extrabold">Push értesítések (Minden értesítés)</span>
  <span className={`block text-[11px] font-medium mt-0.5 ${textMuted}`}>
  {notifPermissionState === 'denied'
  ? 'A böngészőben tiltva van — engedélyezd az oldal beállításaiban'
- : 'Új faliújság közlemények és ma esedékes órák / pluszpontok emlékeztetői'}
+ : 'Faliújság, visszaszámlálók, napi órák/ZH-k/vizsgák és eredményre váró tételek'}
  </span>
  </span>
  </span>
@@ -19546,8 +19554,8 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <Clock className="w-4 h-4 text-amber-500 shrink-0" />
  <span className="min-w-0">
- <span className="block whitespace-normal break-words ">Időpont nélküli tételek</span>
- <span className={`block text-[10px] font-medium ${textMuted}`}>Pluszpontok, határidők</span>
+ <span className="block whitespace-normal break-words ">Időpont nélküli & „Eredményre vár”</span>
+ <span className={`block text-[10px] font-medium ${textMuted}`}>Pluszpontok, időpont nélküli tételek és Eredményre vár</span>
  </span>
  </span>
  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400/20 text-amber-500 border border-amber-400/30 shrink-0">
@@ -19567,8 +19575,8 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <Bell className="w-4 h-4 text-sky-500 shrink-0" />
  <span className="min-w-0">
- <span className="block whitespace-normal break-words ">Időpontos órák előtt</span>
- <span className={`block text-[10px] font-medium ${textMuted}`}>Előadás, gyakorlat</span>
+ <span className="block whitespace-normal break-words ">Időpontos események előtt</span>
+ <span className={`block text-[10px] font-medium ${textMuted}`}>Órák, ZH-k, vizsgák és egyéb időpontos tételek</span>
  </span>
  </span>
  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-500/15 text-sky-500 border border-sky-500/30 shrink-0">
@@ -19589,9 +19597,9 @@ export default function App() {
  <span className="flex items-center gap-2.5 min-w-0">
  <GraduationCap className="w-4 h-4 text-violet-500 shrink-0" />
  <span className="min-w-0">
- <span className="block font-bold whitespace-normal break-words ">Reggeli ZH / Vizsga / Joker ZH értesítő</span>
+ <span className="block font-bold whitespace-normal break-words ">Reggeli ZH / Vizsga / Joker ZH</span>
  <span className={`block text-[10px] font-medium ${darkMode ? 'text-violet-300/80' : 'text-violet-700/80'}`}>
- Automatikus reggeli figyelmeztetés, ha aznapra van ütemezve
+ Automatikus reggeli értesítő a mai ZH-król, vizsgákról és Joker ZH-król
  </span>
  </span>
  </span>
@@ -19610,7 +19618,7 @@ export default function App() {
  }`}
  >
  <SlidersHorizontal className="w-3.5 h-3.5" />
- <span>Időzítések finomhangolása</span>
+ <span>Értesítési időzítések</span>
  </button>
 
  <button
@@ -30547,7 +30555,7 @@ export default function App() {
  <div className="min-w-0">
  <h2 className="font-extrabold text-sm sm:text-base leading-tight">Értesítési időzítések</h2>
  <p className={`text-[11px] whitespace-normal break-words ${modalHeaderSubtext}`}>
- Ma esedékes órák, ZH-k és pluszpontok emlékeztetői
+ Időpont nélküli & „Eredményre vár”, időpontos események előtti és reggeli ZH/vizsga értesítők
  </p>
  </div>
  </div>
@@ -30565,10 +30573,10 @@ export default function App() {
  <form onSubmit={handleSaveNotifSettingsModal} className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
  <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
  <label className={`block text-xs font-extrabold ${textStrong}`}>
- 1. Időpont nélküli napi tételek értesítési ideje
+ 1. Időpont nélküli napi tételek & „Eredményre vár” értesítési ideje
  </label>
  <p className={`text-[11px] leading-relaxed ${textMuted}`}>
- Ha egy mai tételhez (pl. pluszpont, ZH vagy határidő) nincs megadva pontos óra:perc kezdés, hány órakor küldjön emlékeztetőt?
+ Hány órakor küldjön értesítést a pontos kezdési időpont nélküli mai tételekről (pl. pluszpont, egyéb tétel) és a rögzítetlen eredményű („Eredményre vár”) tételekről?
  </p>
  <div className="flex items-center gap-2 pt-1">
  <input
@@ -30601,10 +30609,10 @@ export default function App() {
 
  <div className={`p-3.5 rounded-xl border space-y-2 ${bgSubCard}`}>
  <label className={`block text-xs font-extrabold ${textStrong}`}>
- 2. Időponttal rendelkező tételek előtti értesítés (perc)
+ 2. Időpontos események előtti értesítés (perc)
  </label>
  <p className={`text-[11px] leading-relaxed ${textMuted}`}>
- Minden időponttal rendelkező óra (előadás, gyakorlat) előtt hány perccel küldjön emlékeztetőt (alapértelmezett: 20 perc)?
+ Minden pontos kezdési időponttal rendelkező mai esemény (előadás, gyakorlat, ZH, vizsga, Joker ZH, egyéb tétel) előtt hány perccel küldjön értesítést (alapértelmezett: 20 perc)?
  </p>
  <div className="grid grid-cols-5 gap-1.5 pt-1">
  {[5, 10, 15, 20, 30].map(mins => {
@@ -30648,7 +30656,7 @@ export default function App() {
  3. Reggeli ZH / Vizsga / Joker ZH értesítő ideje
  </label>
  <p className={`text-[11px] leading-relaxed ${textMuted}`}>
- Ha aznapra van ütemezve ZH, vizsga vagy Joker ZH, hány órakor érkezzen a reggeli emlékeztető?
+ Ha a mai napra van ütemezve ZH, vizsga vagy Joker ZH, hány órakor érkezzen a reggeli összefoglaló értesítés?
  </p>
  <div className="flex items-center gap-2 pt-1">
  <input

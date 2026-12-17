@@ -137,7 +137,7 @@ export function AdminDashboardModal({
         const totalUsageMs = typeof d.totalUsageMs === 'number' && d.totalUsageMs > 0 ? d.totalUsageMs : 0;
         const sessionCount = typeof d.sessionCount === 'number' && d.sessionCount > 0
           ? d.sessionCount
-          : opensArr.length;
+          : 0;
 
         list.push({
           uid,
@@ -240,8 +240,8 @@ export function AdminDashboardModal({
       if (u.totalUsageMs > 0) {
         totalUsageSumMs += u.totalUsageMs;
         usersWithUsageCount += 1;
+        totalSessionsSum += u.sessionCount > 0 ? u.sessionCount : 1;
       }
-      totalSessionsSum += u.sessionCount;
 
       versionMap.set(u.appVersion, (versionMap.get(u.appVersion) || 0) + 1);
       platformMap.set(u.platform, (platformMap.get(u.platform) || 0) + 1);
@@ -467,7 +467,7 @@ export function AdminDashboardModal({
               <p className={`text-base sm:text-lg font-extrabold leading-tight ${textStrong}`}>
                 {loading ? '...' : formatDurationHu(analytics.avgSessionMs)}
               </p>
-              <p className={`text-[10px] ${textMuted}`}>{analytics.totalSessionsSum} megnyitás</p>
+              <p className={`text-[10px] ${textMuted}`}>{analytics.totalSessionsSum} mért munkamenet</p>
             </div>
           </div>
 

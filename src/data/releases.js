@@ -1,5 +1,14 @@
 export const APP_RELEASES = [
   {
+    version: 'v3.20.1',
+    date: '2026. 12. 18.',
+    time: '00:20',
+    changes: [
+      'A dashboard tantárgykártyáin a függőben lévő Joker ZH-hoz tartozó lila teljesítendő pontszám-kiírás kapott egy jól látható „JOKER ZH” jelvényt és ikont, így egyértelműen látszik, hogy a kiírt célpontszám a Joker ZH-ra vonatkozik',
+      'Háttérbeli analitikai és stabilitási fejlesztések'
+    ]
+  },
+  {
     version: 'v3.20.0',
     date: '2026. 12. 17.',
     time: '21:00',

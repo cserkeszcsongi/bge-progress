@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import {
  collection, collectionGroup, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch,
- serverTimestamp, arrayUnion
+ serverTimestamp, arrayUnion, increment
 } from 'firebase/firestore';
 import {
  LogOut, Plus, FlaskConical, Check, X, Trash2, Settings,
@@ -154,6 +154,7 @@ import { WavyLogoSplashScreen } from './components/WavyLogoSplashScreen';
 import { CountdownBanner, CountdownLiveBadge, CountdownDuePill } from './components/CountdownBanner';
 import { SubjectCardItem } from './components/SubjectCardItem';
 import { QuickScoreForm } from './components/QuickScoreForm';
+import { AdminDashboardModal } from './components/AdminDashboardModal';
 
 export default function App() {
  const [themeMode, setThemeMode] = useState(() => {
@@ -179,6 +180,7 @@ export default function App() {
  const [appUsersStats, setAppUsersStats] = useState({ totalUsers: 0, regularUsers: 0, activeUsers: 0, majorCounts: {}, unknownMajorCount: 0 });
  const [statsLoading, setStatsLoading] = useState(true);
  const [isStatsMajorsExpanded, setIsStatsMajorsExpanded] = useState(false);
+ const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
  const [sortMode, setSortMode] = useState(() => localStorage.getItem('bge_subject_sort_mode') || 'custom');
  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
@@ -1276,12 +1278,39 @@ export default function App() {
 
  const userPresenceRef = doc(db, 'appUsers', user.uid);
  const HEARTBEAT_INTERVAL_MS = 45 * 1000;
-
+ const MAX_USAGE_DELTA_MS = 60 * 1000;
  const OPEN_DEDUP_MS = 6 * 60 * 60 * 1000;
  const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
- const updatePresence = (isOnline = true, isAppOpen = false) => {
+ let lastUsageTickMs = Date.now();
+ let sessionIncremented = false;
+
+ const parsedCreationMs = user.metadata?.creationTime ? Date.parse(user.metadata.creationTime) : NaN;
+ const registeredAtMs = Number.isFinite(parsedCreationMs) ? parsedCreationMs : null;
+ const currentAppVersion = APP_RELEASES[0]?.version || '';
+ const currentPlatform =
+  typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches
+   ? 'PWA'
+   : typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)
+    ? 'Mobil'
+    : 'Asztali';
+
+ const updatePresence = (isOnline = true, isAppOpen = false, includeUsageDelta = false) => {
  const nowMs = Date.now();
+ let deltaMs = 0;
+ if (includeUsageDelta) {
+  const rawDelta = nowMs - lastUsageTickMs;
+  if (rawDelta > 1000) {
+   deltaMs = Math.min(rawDelta, MAX_USAGE_DELTA_MS);
+  }
+  lastUsageTickMs = nowMs;
+ } else if (isOnline) {
+  lastUsageTickMs = nowMs;
+ }
+
+ const shouldCountSession = isAppOpen && !sessionIncremented;
+ if (shouldCountSession) sessionIncremented = true;
+
  if (isAppOpen && nowMs - lastRecordedOpenMsRef.current >= OPEN_DEDUP_MS) {
   lastRecordedOpenMsRef.current = nowMs;
   const cutoffMs = nowMs - RETENTION_MS;
@@ -1306,8 +1335,13 @@ export default function App() {
  email: user.email || '',
  displayName: user.displayName || '',
  ...(effectiveMajorObj ? { majorId: effectiveMajorObj.id, majorLabel: effectiveMajorObj.label } : {}),
+ ...(registeredAtMs ? { registeredAtMs } : {}),
+ ...(currentAppVersion ? { appVersion: currentAppVersion } : {}),
+ platform: currentPlatform,
  online: isOnline,
  lastSeenMs: nowMs,
+ ...(deltaMs > 0 ? { totalUsageMs: increment(deltaMs) } : {}),
+ ...(shouldCountSession ? { sessionCount: increment(1) } : {}),
  ...(isAppOpen ? { lastOpenMs: lastRecordedOpenMsRef.current, openTimestampsMs: arrayUnion(lastRecordedOpenMsRef.current) } : {}),
  lastSeen: serverTimestamp()
  },
@@ -1317,22 +1351,24 @@ export default function App() {
  });
  };
 
- updatePresence(true, true);
+ updatePresence(true, true, false);
 
  const heartbeatTimer = setInterval(() => {
  if (document.visibilityState === 'visible') {
- updatePresence(true, false);
+ updatePresence(true, false, true);
  }
  }, HEARTBEAT_INTERVAL_MS);
 
  const handleVisibility = () => {
  if (document.visibilityState === 'visible') {
- updatePresence(true, true);
+ updatePresence(true, true, false);
+ } else {
+ updatePresence(false, false, true);
  }
  };
 
  const handleBeforeUnload = () => {
- updatePresence(false);
+ updatePresence(false, false, true);
  };
 
  document.addEventListener('visibilitychange', handleVisibility);
@@ -1342,7 +1378,7 @@ export default function App() {
  clearInterval(heartbeatTimer);
  document.removeEventListener('visibilitychange', handleVisibility);
  window.removeEventListener('beforeunload', handleBeforeUnload);
- updatePresence(false);
+ updatePresence(false, false, true);
  };
  }, [user, userMajorId]);
 
@@ -6240,6 +6276,7 @@ export default function App() {
  isAvgCalcOpen ||
  isSemesterStatsOpen ||
  isStatsModalOpen ||
+ isAdminDashboardOpen ||
  isInstallGuideOpen ||
  mustAcceptGdpr ||
  isGdprModalOpen ||
@@ -6308,6 +6345,7 @@ export default function App() {
  if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
  if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
  if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
+ if (isAdminDashboardOpen) { setIsAdminDashboardOpen(false); return; }
  if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
  if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
  if (isChangelogOpen) { handleCloseChangelog(); return; }
@@ -6437,6 +6475,7 @@ export default function App() {
   if (isCalendarSyncModalOpen) depth += 1;
   if (isCountdownModalOpen) depth += 1;
   if (isNotifSettingsModalOpen) depth += 1;
+  if (isAdminDashboardOpen) depth += 1;
   if (isStatsModalOpen) depth += 1;
   if (isFeedbackOpen) depth += 1;
   if (isTutorialOpen) depth += 1;
@@ -6571,6 +6610,7 @@ export default function App() {
    if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
    if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
    if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
+   if (isAdminDashboardOpen) { setIsAdminDashboardOpen(false); return; }
    if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
    if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
    if (isChangelogOpen) { handleCloseChangelog(); return; }
@@ -14306,6 +14346,24 @@ export default function App() {
  {isAdmin && (
  <button
  type="button"
+ onClick={() => { captureScrollBeforeOverlay(); setIsAdminDashboardOpen(true); }}
+ className={`sm:col-span-2 w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+ darkMode
+ ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border-amber-400/40'
+ : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+ }`}
+ >
+ <span className="flex items-center gap-2.5">
+ <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
+ <span>Admin Dashboard (Csak Admin)</span>
+ </span>
+ <ChevronRight className="w-4 h-4 text-amber-500 shrink-0" />
+ </button>
+ )}
+
+ {isAdmin && (
+ <button
+ type="button"
  role="switch"
  aria-checked={isMaintenanceMode}
  disabled={isTogglingMaintenance}
@@ -18456,6 +18514,24 @@ export default function App() {
  </div>
  );
  })()}
+ </AnimatedPresence>
+
+ {/* ADMIN DASHBOARD MODAL */}
+ <AnimatedPresence show={Boolean(isAdmin && isAdminDashboardOpen)} variant="modal" duration={240}>
+ <AdminDashboardModal
+ isOpen={Boolean(isAdmin && isAdminDashboardOpen)}
+ isAdmin={isAdmin}
+ onClose={() => setIsAdminDashboardOpen(false)}
+ darkMode={darkMode}
+ bgSubCard={bgSubCard}
+ textStrong={textStrong}
+ textMuted={textMuted}
+ modalBackdrop={modalBackdrop}
+ modalCard={modalCard}
+ modalHeader={modalHeader}
+ modalHeaderSubtext={modalHeaderSubtext}
+ modalCloseBtn={modalCloseBtn}
+ />
  </AnimatedPresence>
 
  {/* ÁTLAGSZÁMOLÓ MODAL */}

@@ -248,9 +248,21 @@ export const SubjectCardItem = memo(function SubjectCardItem({
          ? (darkMode ? 'text-amber-400 font-semibold' : 'text-amber-600 font-semibold')
          : (ms.allMaxed && st.megajanlottTeljesul ? 'text-emerald-500 font-semibold' : textMuted)
        }`}>
-        {needsMoreZhPointsAfterTotalMet
-         ? `ZH-kból még ${formatHu(st.megajanlottZHHianyzik)} p kell${st.pendingJokerTargetScoreForZhMin !== null ? ` (${st.pendingJokerZhTitle}: min. ${formatHu(st.pendingJokerTargetScoreForZhMin)} p)` : ''}`
-         : nextGradeText}
+        {needsMoreZhPointsAfterTotalMet ? (
+         <span className="inline-flex items-center flex-wrap gap-1 justify-end">
+          <span>ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell</span>
+          {st.pendingJokerTargetScoreForZhMin !== null && (
+           <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border ${
+            darkMode
+             ? 'bg-violet-500/20 text-violet-200 border-violet-400/40'
+             : 'bg-violet-100 text-violet-800 border-violet-300'
+           }`}>
+            <JokerIcon className="w-3 h-3 shrink-0" />
+            <span>JOKER ZH ({st.pendingJokerZhTitle}: min. {formatHu(st.pendingJokerTargetScoreForZhMin)} p)</span>
+           </span>
+          )}
+         </span>
+        ) : nextGradeText}
        </span>
       )}
      </div>
@@ -503,8 +515,18 @@ export const SubjectCardItem = memo(function SubjectCardItem({
              ZH-kból még {formatHu(st.megajanlottZHHianyzik)} p kell a megajánlott jegyhez (min. {formatHu(megajanlottMinZH)} p)
             </span>
             {st.hasPendingJokerForSubject && st.pendingJokerTargetScoreForZhMin !== null && (
-             <span className={darkMode ? 'text-violet-300 font-semibold' : 'text-violet-700 font-semibold'}>
-              Ehhez a(z) {st.pendingJokerZhTitle}-t legalább {formatHu(st.pendingJokerTargetScoreForZhMin)} p-ra kell megírni
+             <span className={`inline-flex items-center flex-wrap gap-1.5 ${darkMode ? 'text-violet-300 font-semibold' : 'text-violet-700 font-semibold'}`}>
+              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide rounded-md border shrink-0 ${
+               darkMode
+                ? 'bg-violet-500/20 text-violet-200 border-violet-400/40'
+                : 'bg-violet-100 text-violet-800 border-violet-300'
+              }`}>
+               <JokerIcon className="w-3 h-3 shrink-0" />
+               JOKER ZH
+              </span>
+              <span>
+               Ehhez a(z) {st.pendingJokerZhTitle}-t legalább {formatHu(st.pendingJokerTargetScoreForZhMin)} p-ra kell megírni
+              </span>
              </span>
             )}
            </>

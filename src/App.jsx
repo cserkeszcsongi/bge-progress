@@ -952,6 +952,15 @@ function buildTemplatesForMajor(majorId) {
 
 const APP_RELEASES = [
   {
+    version: 'v3.20.0',
+    date: '2026. 12. 17.',
+    time: '21:00',
+    changes: [
+      'A főoldali félévkártyákon a teljesített / felvett kreditek mellett megjelent a teljesített / összes tantárgy száma is, alattuk pedig teljes szélességű téglalapban a Korrigált kreditindex (KKI)',
+      'Új konfettis gratuláló felugró ablak („Gratulálok! Félév teljesítve!”): minden alkalommal megjelenik a félévbe lépéskor, ha minden tantárgy teljesítve van és nincs függőben lévő Joker ZH — az animált „Megnézem az eredményeimet” gomb közvetlenül a Félév statisztikái oldalra visz'
+    ]
+  },
+  {
     version: 'v3.19.38',
     date: '2026. 12. 16.',
     time: '11:06',
@@ -6599,6 +6608,8 @@ export default function App() {
 
  const [isAvgCalcOpen, setIsAvgCalcOpen] = useState(false);
  const [isSemesterStatsOpen, setIsSemesterStatsOpen] = useState(false);
+ const [isSemesterCompletedModalOpen, setIsSemesterCompletedModalOpen] = useState(false);
+ const lastCelebratedSemVisitRef = useRef(null);
  const [avgCalcGrades, setAvgCalcGrades] = useState({});
 
  const [isCollectorMenuOpen, setIsCollectorMenuOpen] = useState(false);
@@ -14189,6 +14200,45 @@ export default function App() {
   prevTodayAllCompletedRef.current = allCompleted;
  }, [strictlyTodayDueItems.length, todayCompletedCount]);
 
+ // Trigger confetti celebration popup every time the user enters a semester where all subjects are completed and no Joker ZH is pending
+ useEffect(() => {
+  if (activeView !== 'semester') {
+   lastCelebratedSemVisitRef.current = null;
+   setIsSemesterCompletedModalOpen(false);
+   return;
+  }
+  if (!user || !userDataLoaded || !selectedSemester) return;
+
+  const semList = subjectsBySemesterMap.get(selectedSemester) || [];
+  if (semList.length === 0) return;
+
+  const allCompleted = semList.every((subj) => {
+   const st = subjectStatsMap[subj.id] || calcStats(subj);
+   return Boolean(st && st.isSubjectCompleted && !st.isFailed);
+  });
+
+  const canonicalSem = getCanonicalSemesterCode(selectedSemester);
+  const pendingJokerForSem =
+   (selectedSemester && jokerPendingBySem[selectedSemester]) ||
+   (canonicalSem && jokerPendingBySem[canonicalSem]) ||
+   null;
+  const hasPendingJokerInSem = Boolean(
+   pendingJokerForSem &&
+   pendingJokerForSem.subjectId &&
+   pendingJokerForSem.assessmentId
+  );
+
+  if (allCompleted && !hasPendingJokerInSem) {
+   const visitKey = `${selectedSemester}`;
+   if (lastCelebratedSemVisitRef.current !== visitKey) {
+    lastCelebratedSemVisitRef.current = visitKey;
+    setIsSemesterCompletedModalOpen(true);
+   }
+  } else {
+   setIsSemesterCompletedModalOpen(false);
+  }
+ }, [activeView, user, userDataLoaded, selectedSemester, subjectsBySemesterMap, subjectStatsMap, jokerPendingBySem]);
+
  // Sync today's reminder schedule to Firestore (so Firebase Cloud Functions can also send background web-push when the app is closed)
  useEffect(() => {
   if (!user || !userDataLoaded) return;
@@ -20562,6 +20612,28 @@ export default function App() {
  transform: translate3d(0, 0, 0);
  }
 
+ @keyframes bgeConfettiFall {
+ 0% {
+ transform: translate3d(0, -18px, 0) rotate(0deg);
+ opacity: 1;
+ }
+ 75% {
+ opacity: 1;
+ }
+ 100% {
+ transform: translate3d(var(--bge-drift, 18px), 280px, 0) rotate(var(--bge-rot, 540deg));
+ opacity: 0;
+ }
+ }
+ .bge-confetti-piece {
+ position: absolute;
+ top: -12px;
+ border-radius: 2px;
+ animation: bgeConfettiFall var(--bge-dur, 2.8s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--bge-delay, 0s) infinite;
+ will-change: transform, opacity;
+ pointer-events: none;
+ }
+
  .bge-fluid-app.bge-reduce-motion,
  .bge-fluid-app.bge-reduce-motion *,
  .bge-fluid-app.bge-reduce-motion *::before,
@@ -21745,7 +21817,8 @@ export default function App() {
  </div>
  </div>
 
- <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+ <div className="space-y-2.5 sm:space-y-3 mb-4 sm:mb-5">
+ <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
  <div className={`p-3 sm:p-3.5 rounded-xl border ${bgSubCard}`}>
  <p className={`text-[10px] sm:text-[11px] font-medium uppercase ${textMuted}`}>
  Teljesített / felvett kredit
@@ -21756,13 +21829,28 @@ export default function App() {
  </div>
  <div className={`p-3 sm:p-3.5 rounded-xl border ${bgSubCard}`}>
  <p className={`text-[10px] sm:text-[11px] font-medium uppercase ${textMuted}`}>
- Korrigált kreditindex
+ Teljesített / összes tárgy
  </p>
- <p className={`text-lg sm:text-xl font-extrabold mt-1 ${textStrong}`}>
- {semStats.kki}
+ <p className={`text-lg sm:text-xl font-extrabold mt-1 ${
+ semStats.osszesTargy > 0 && semStats.teljesitettTargyDb === semStats.osszesTargy
+ ? 'text-emerald-500'
+ : textStrong
+ }`}>
+ {semStats.teljesitettTargyDb} / {semStats.osszesTargy}
+ </p>
+ </div>
+ </div>
+ <div className={`p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-3 ${bgSubCard}`}>
+ <div>
+ <p className={`text-[10px] sm:text-[11px] font-medium uppercase ${textMuted}`}>
+ Korrigált kreditindex
  </p>
  <p className={`text-[10px] mt-0.5 ${textMuted}`}>
  Ösztöndíjakhoz nézik
+ </p>
+ </div>
+ <p className={`text-2xl sm:text-3xl font-extrabold shrink-0 ${textStrong}`}>
+ {semStats.kki}
  </p>
  </div>
  </div>
@@ -32081,6 +32169,141 @@ export default function App() {
  }
  `}</style>
  )}
+{isSemesterCompletedModalOpen && (
+ <div
+  className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+  onClick={() => setIsSemesterCompletedModalOpen(false)}
+ >
+  <div
+   onClick={(e) => e.stopPropagation()}
+   className={`relative overflow-hidden w-full max-w-md rounded-3xl border-2 p-6 sm:p-8 text-center shadow-2xl ${
+    isOledMode
+     ? 'bg-black border-emerald-400/70 text-slate-100'
+     : darkMode
+      ? 'bg-slate-900 border-emerald-400/60 text-slate-100'
+      : 'bg-white border-emerald-400 text-slate-900'
+   }`}
+  >
+   {/* Confetti layer */}
+   <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 overflow-hidden">
+    {Array.from({ length: 28 }, (_, i) => {
+     const colors = ['#10b981', '#fbbf24', '#38bdf8', '#a855f7', '#f43f5e', '#34d399'];
+     const leftPct = (i * 3.7 + (i % 5) * 1.9) % 100;
+     const widthPx = 6 + (i % 4) * 2;
+     const heightPx = 10 + (i % 3) * 4;
+     const dur = (2.3 + (i % 5) * 0.35).toFixed(2);
+     const delay = ((i % 7) * 0.22).toFixed(2);
+     const drift = (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 10);
+     const rot = (i % 2 === 0 ? 1 : -1) * (360 + (i % 3) * 180);
+     return (
+      <span
+       key={i}
+       className="bge-confetti-piece"
+       style={{
+        left: `${leftPct}%`,
+        width: `${widthPx}px`,
+        height: `${heightPx}px`,
+        backgroundColor: colors[i % colors.length],
+        '--bge-dur': `${dur}s`,
+        '--bge-delay': `${delay}s`,
+        '--bge-drift': `${drift}px`,
+        '--bge-rot': `${rot}deg`
+       }}
+      />
+     );
+    })}
+   </div>
+
+   <div className="relative z-10 flex flex-col items-center">
+    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center mb-4 shadow-md">
+     <Sparkles className="w-8 h-8 text-emerald-500" />
+    </div>
+
+    <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${textStrong}`}>
+     Gratulálok!
+    </h2>
+    <p className="text-lg sm:text-xl font-extrabold text-emerald-500 mt-1">
+     Félév teljesítve!
+    </p>
+    <p className={`text-xs sm:text-sm mt-2 mb-6 max-w-xs ${textMuted}`}>
+     Minden tantárgyadat sikeresen teljesítetted ebben a félévben ({formatSemesterLabel(selectedSemester)}), és nincs függőben lévő Joker ZH-d.
+    </p>
+
+    {/* Animated patterned "Megnézem az eredményeimet" button */}
+    <button
+     type="button"
+     onClick={() => {
+      setIsSemesterCompletedModalOpen(false);
+      setIsSemesterStatsOpen(true);
+     }}
+     className={`group relative overflow-hidden w-full px-4 py-3.5 rounded-2xl border-2 shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all duration-300 cursor-pointer mb-2.5 ${
+      isOledMode
+       ? 'bg-black hover:bg-slate-950 border-amber-400/70 hover:border-amber-400 text-slate-100'
+       : darkMode
+        ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/50 border-amber-400/60 hover:border-amber-400 text-slate-100'
+        : 'bg-gradient-to-r from-white via-amber-50/70 to-amber-100/80 border-amber-400 hover:border-amber-500 text-slate-900'
+     }`}
+    >
+     <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute inset-0 overflow-hidden transition-opacity duration-300 ${
+       isOledMode ? 'opacity-[0.22]' : darkMode ? 'opacity-[0.16]' : 'opacity-[0.19]'
+      }`}
+     >
+      <div
+       className="absolute -inset-x-20 -inset-y-12 flex items-center"
+       style={{ transform: 'rotate(-8deg)' }}
+      >
+       <div className="bge-stats-pattern-track">
+        {[0, 1, 2].map((dupIdx) => (
+         <div key={dupIdx} className="shrink-0 flex flex-col justify-center gap-2">
+          {[0, 1, 2].map((rowIdx) => (
+           <div key={rowIdx} className="flex items-center">
+            {Array.from({ length: 18 }, (_, cellIdx) => {
+             const kind = (cellIdx + rowIdx * 2) % 4;
+             return (
+              <span key={cellIdx} className="w-9 h-6 flex items-center justify-center shrink-0">
+               {kind === 0 ? (
+                <BarChart3 className={`w-4 h-4 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`} />
+               ) : kind === 1 ? (
+                <Sparkles className={`w-3.5 h-3.5 ${darkMode ? 'text-emerald-300' : 'text-emerald-700'}`} />
+               ) : kind === 2 ? (
+                <CheckCircle2 className={`w-3.5 h-3.5 ${darkMode ? 'text-sky-300' : 'text-sky-700'}`} />
+               ) : (
+                <GraduationCap className={`w-4 h-4 ${darkMode ? 'text-amber-300' : 'text-amber-700'}`} />
+               )}
+              </span>
+             );
+            })}
+           </div>
+          ))}
+         </div>
+        ))}
+       </div>
+      </div>
+     </div>
+     <BarChart3 className="relative z-10 w-4 h-4 text-amber-500 shrink-0" />
+     <span className="relative z-10 text-sm sm:text-base font-extrabold">
+      Megnézem az eredményeimet
+     </span>
+    </button>
+
+    <button
+     type="button"
+     onClick={() => setIsSemesterCompletedModalOpen(false)}
+     className={`w-full px-4 py-2.5 rounded-xl border text-sm font-bold transition cursor-pointer ${
+      darkMode
+       ? 'bg-slate-800/80 hover:bg-slate-700 border-slate-700 text-slate-200'
+       : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+     }`}
+    >
+     Bezárás
+    </button>
+   </div>
+  </div>
+ </div>
+)}
+
  </div>
  );
 }

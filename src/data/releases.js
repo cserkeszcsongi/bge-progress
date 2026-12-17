@@ -5,6 +5,7 @@ export const APP_RELEASES = [
     time: '00:20',
     changes: [
       'A dashboard tantárgykártyáin a függőben lévő Joker ZH-hoz tartozó lila teljesítendő pontszám-kiírás kapott egy jól látható „JOKER ZH” jelvényt és ikont, így egyértelműen látszik, hogy a kiírt célpontszám a Joker ZH-ra vonatkozik',
+      'Frissítésre figyelmeztető értesítő javítása: csak ténylegesen újabb verzió vagy új build érkezésekor jelenik meg, frissítés után pedig nem ugrik fel újra',
       'Háttérbeli analitikai és stabilitási fejlesztések'
     ]
   },

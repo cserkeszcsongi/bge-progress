@@ -1100,14 +1100,46 @@ export default function App() {
  const itemModalInitialRef = useRef(null);
  const [bucketModal, setBucketModal] = useState(null);
 
+ const APPLIED_UPDATE_KEY_STORAGE = 'bge_applied_update_key_v1';
  const [isNewVersionAvailable, setIsNewVersionAvailable] = useState(false);
  const [availableUpdateVersion, setAvailableUpdateVersion] = useState(null);
  const [updateBannerDismissedAt, setUpdateBannerDismissedAt] = useState(0);
  const [isReloadingApp, setIsReloadingApp] = useState(false);
  const initialScriptSrcsRef = useRef(null);
  const initialKnownVersionRef = useRef(APP_RELEASES[0]?.version || null);
+ const pendingUpdateKeyRef = useRef('');
  const lastVersionCheckAtRef = useRef(0);
  const isCheckingVersionRef = useRef(false);
+
+ const compareAppVersions = (vA, vB) => {
+ const parseParts = (v) => String(v || '')
+ .trim()
+ .replace(/^v/i, '')
+ .split('.')
+ .map(part => {
+ const n = parseInt(part, 10);
+ return isNaN(n) ? 0 : n;
+ });
+ const a = parseParts(vA);
+ const b = parseParts(vB);
+ const len = Math.max(a.length, b.length);
+ for (let i = 0; i < len; i++) {
+ const diff = (a[i] || 0) - (b[i] || 0);
+ if (diff !== 0) return diff;
+ }
+ return 0;
+ };
+
+ const normalizeAppScriptSrc = (rawSrc) => {
+ if (!rawSrc || typeof window === 'undefined') return '';
+ try {
+ const u = new URL(rawSrc, window.location.origin);
+ if (u.origin !== window.location.origin) return '';
+ return u.pathname;
+ } catch {
+ return '';
+ }
+ };
 
  const handleResetAndExitSimulator = () => {
  setSimScores({});
@@ -1117,13 +1149,22 @@ export default function App() {
  };
 
  useEffect(() => {
- if (typeof document === 'undefined') return;
+ if (typeof window === 'undefined' || typeof document === 'undefined') return;
+ try {
+ const curUrl = new URL(window.location.href);
+ if (curUrl.searchParams.has('_bge_hard_reload')) {
+ curUrl.searchParams.delete('_bge_hard_reload');
+ window.history.replaceState(window.history.state, '', curUrl.pathname + curUrl.search + curUrl.hash);
+ }
+ } catch {
+ // ignore
+ }
  const captureCurrentScripts = () => {
  const srcs = Array.from(document.querySelectorAll('script[src]'))
- .map(s => s.getAttribute('src'))
+ .map(s => normalizeAppScriptSrc(s.getAttribute('src')))
  .filter(Boolean);
  if (srcs.length > 0) {
- initialScriptSrcsRef.current = srcs;
+ initialScriptSrcsRef.current = Array.from(new Set(srcs)).sort();
  }
  };
  captureCurrentScripts();
@@ -2263,19 +2304,29 @@ export default function App() {
       lastVersionCheckAtRef.current = now;
 
       try {
+        let hasBundleChange = false;
+        let remoteBundleSig = '';
+
         const res = await fetch(`/?_vcheck=${now}`, { cache: 'no-store' });
         if (res.ok) {
           const html = await res.text();
-          const scriptMatches = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)).map(m => m[1]);
+          const remoteScripts = Array.from(
+            new Set(
+              Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi))
+                .map(m => normalizeAppScriptSrc(m[1]))
+                .filter(Boolean)
+            )
+          ).sort();
           const initialScripts = initialScriptSrcsRef.current;
-          if (initialScripts && initialScripts.length > 0 && scriptMatches.length > 0) {
-            const hasBundleChange = scriptMatches.some(src => !initialScripts.includes(src));
+          if (initialScripts && initialScripts.length > 0 && remoteScripts.length > 0) {
+            hasBundleChange = remoteScripts.some(src => !initialScripts.includes(src));
             if (hasBundleChange) {
-              setIsNewVersionAvailable(true);
+              remoteBundleSig = remoteScripts.join(',');
             }
           }
         }
 
+        let strictlyNewerVersion = null;
         const relSnap = await getDocs(collection(db, 'appReleases'));
         const relList = relSnap.docs.map(d => ({ id: d.id, ...d.data(), isFirestore: true }));
         relList.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
@@ -2283,13 +2334,43 @@ export default function App() {
           setFirestoreReleases(relList);
           writeLocalCache(RELEASES_CACHE_KEY, relList);
           const newestVer = relList[0]?.version;
-          if (newestVer && initialKnownVersionRef.current && newestVer !== initialKnownVersionRef.current) {
-            setAvailableUpdateVersion(newestVer);
-            setIsNewVersionAvailable(true);
-          } else {
-            setAvailableUpdateVersion(null);
+          if (
+            newestVer &&
+            initialKnownVersionRef.current &&
+            compareAppVersions(newestVer, initialKnownVersionRef.current) > 0
+          ) {
+            strictlyNewerVersion = newestVer;
           }
         }
+
+        if (!hasBundleChange && !strictlyNewerVersion) {
+          pendingUpdateKeyRef.current = '';
+          setAvailableUpdateVersion(null);
+          setIsNewVersionAvailable(false);
+          try {
+            localStorage.removeItem(APPLIED_UPDATE_KEY_STORAGE);
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        const updateKey = `bundle:${remoteBundleSig}|ver:${strictlyNewerVersion || ''}`;
+        let alreadyAppliedKey = '';
+        try {
+          alreadyAppliedKey = localStorage.getItem(APPLIED_UPDATE_KEY_STORAGE) || '';
+        } catch {
+          alreadyAppliedKey = '';
+        }
+
+        if (alreadyAppliedKey && alreadyAppliedKey === updateKey) {
+          setIsNewVersionAvailable(false);
+          return;
+        }
+
+        pendingUpdateKeyRef.current = updateKey;
+        setAvailableUpdateVersion(strictlyNewerVersion);
+        setIsNewVersionAvailable(true);
       } catch {
         // ignore network errors
       } finally {
@@ -9507,6 +9588,13 @@ export default function App() {
  // ignore
  }
 
+ try {
+ if (pendingUpdateKeyRef.current) {
+ localStorage.setItem(APPLIED_UPDATE_KEY_STORAGE, pendingUpdateKeyRef.current);
+ }
+ } catch {
+ // ignore
+ }
  setIsNewVersionAvailable(false);
  try {
  const u = new URL(window.location.origin + window.location.pathname);

@@ -153,8 +153,9 @@ export function AdminDashboardModal({
           totalUsageMs,
           sessionCount,
           opensCount: opensArr.length,
-          appVersion: String(d.appVersion || '').trim() || 'Ismeretlen',
-          platform: String(d.platform || '').trim() || 'Ismeretlen'
+          hasVersionMeta: Boolean(String(d.appVersion || '').trim() || String(d.platform || '').trim()),
+          appVersion: String(d.appVersion || '').trim() || 'Régi verzió (v3.20.0 előtt)',
+          platform: String(d.platform || '').trim() || 'Régi verzió (v3.20.0 előtt)'
         });
       });
 
@@ -361,7 +362,9 @@ export function AdminDashboardModal({
           {u.totalUsageMs > 0 && (
             <span>Használat: <strong className={textStrong}>{formatDurationHu(u.totalUsageMs)}</strong></span>
           )}
-          <span className="text-[10px] opacity-80">{u.platform} • {u.appVersion}</span>
+          <span className="text-[10px] opacity-80">
+            {u.hasVersionMeta ? `${u.platform} • ${u.appVersion}` : 'Régi verzió (v3.20.0 előtt)'}
+          </span>
         </div>
       </div>
     );

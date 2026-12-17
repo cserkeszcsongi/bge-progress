@@ -1329,12 +1329,19 @@ export default function App() {
  const parsedCreationMs = user.metadata?.creationTime ? Date.parse(user.metadata.creationTime) : NaN;
  const registeredAtMs = Number.isFinite(parsedCreationMs) ? parsedCreationMs : null;
  const currentAppVersion = APP_RELEASES[0]?.version || '';
- const currentPlatform =
-  typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches
-   ? 'PWA'
-   : typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)
-    ? 'Mobil'
-    : 'Asztali';
+ const isStandalonePwa =
+  typeof window !== 'undefined' && (
+   window.matchMedia?.('(display-mode: standalone)')?.matches ||
+   window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+   window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
+   window.navigator?.standalone === true
+  );
+ const isMobileUa =
+  typeof navigator !== 'undefined' && (
+   /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+ const currentPlatform = isStandalonePwa ? 'PWA' : isMobileUa ? 'Mobil' : 'Asztali';
 
  const updatePresence = (isOnline = true, isAppOpen = false, includeUsageDelta = false) => {
  const nowMs = Date.now();

@@ -190,6 +190,7 @@ export function buildGoogleCalendarSingleEventUrl(ev, durationMinutes = 90) {
   details: descParts.join('\n')
  });
  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 
 export function buildCalendarExportTitle(ev) {
  if (!ev) return '';

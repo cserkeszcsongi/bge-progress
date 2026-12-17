@@ -14,6 +14,7 @@ export function getNextZhTitle(assessments = []) {
  }
  });
  return `${Math.max(zhList.length, maxNum) + 1}. ZH`;
+}
 
 export function createDefaultSessions(count, existing = []) {
  const n = Math.max(0, Number(count) || 0);

@@ -1858,9 +1858,18 @@ export default function App() {
    if (!supported) return '';
    if (!('serviceWorker' in navigator)) return '';
 
-   const swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js').catch(() => null)
+   let swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' }).catch(() => null)
     || await navigator.serviceWorker.getRegistration();
    if (!swReg) return '';
+
+   // Megvárjuk, amíg a Service Worker ténylegesen aktív lesz (különben a getToken elhasalhat friss telepítésnél)
+   if (!swReg.active) {
+    const readyReg = await Promise.race([
+     navigator.serviceWorker.ready,
+     new Promise((resolve) => setTimeout(() => resolve(swReg), 4000))
+    ]);
+    if (readyReg) swReg = readyReg;
+   }
 
    const messaging = getMessaging(auth.app);
    const tokenOptions = { serviceWorkerRegistration: swReg };
@@ -1873,7 +1882,16 @@ export default function App() {
     const effectiveEnabled = overrideSettings?.enabled ?? notifEnabled;
     const effectiveUntimed = overrideSettings?.untimedReminderTime ?? untimedReminderTime;
     const effectiveLead = overrideSettings?.timedLeadMinutes ?? timedLeadMinutes;
-    const effectiveMajorObj = BGE_MAJORS.find(m => m.id === userMajorId) || null;
+    const effectiveMorning = overrideSettings?.morningExamReminderTime ?? morningExamReminderTime;
+    const cachedMajorId = (() => {
+     try {
+      return localStorage.getItem(`bge_user_major_${uid}`) || '';
+     } catch {
+      return '';
+     }
+    })();
+    const effectiveMajorId = userMajorId || cachedMajorId;
+    const effectiveMajorObj = BGE_MAJORS.find(m => m.id === effectiveMajorId) || null;
 
     await setDoc(
      doc(db, 'users', uid, 'settings', 'preferences'),
@@ -1881,6 +1899,7 @@ export default function App() {
       notificationsEnabled: Boolean(effectiveEnabled),
       untimedReminderTime: effectiveUntimed,
       timedLeadMinutes: effectiveLead,
+      morningExamReminderTime: effectiveMorning,
       fcmToken: token,
       fcmUpdatedAtMs: Date.now()
      },
@@ -1893,9 +1912,10 @@ export default function App() {
       uid,
       token,
       enabled: Boolean(effectiveEnabled),
-      majorId: effectiveMajorObj?.id || userMajorId || '',
+      majorId: effectiveMajorObj?.id || effectiveMajorId || '',
       untimedReminderTime: effectiveUntimed,
       timedLeadMinutes: effectiveLead,
+      morningExamReminderTime: effectiveMorning,
       updatedAtMs: Date.now(),
       updatedAt: serverTimestamp()
      },
@@ -1939,7 +1959,7 @@ export default function App() {
   return () => {
    if (typeof unsubOnMessage === 'function') unsubOnMessage();
   };
- }, [user, notifEnabled, notifPermissionState]);
+ }, [user, notifEnabled, notifPermissionState, userMajorId]);
 
  const mustAcceptGdpr = Boolean(user && userDataLoaded && !hasAcceptedGdpr);
  const mustSelectMajor = Boolean(user && userDataLoaded && hasAcceptedGdpr && !userMajorId);
@@ -9565,12 +9585,18 @@ export default function App() {
  if ('serviceWorker' in navigator) {
  const regs = await navigator.serviceWorker.getRegistrations();
  await Promise.all(regs.map(async (r) => {
+ const scriptUrl = r.active?.scriptURL || r.waiting?.scriptURL || r.installing?.scriptURL || '';
+ const isFcmSw = scriptUrl.includes('firebase-messaging-sw.js');
  try {
  if (r.waiting) {
  r.waiting.postMessage({ type: 'SKIP_WAITING' });
  }
  } catch {}
+ if (isFcmSw) {
+ await r.update().catch(() => false);
+ } else {
  await r.unregister().catch(() => false);
+ }
  }));
  }
 

@@ -453,6 +453,41 @@ exports.sendScheduledDailyReminders = onSchedule(
     const { dateIso, minutesOfDay, nowMs } = getBudapestTimeParts();
     const sendTasks = [];
 
+    // --- A0) Biztonsági napi pótlás: ha valakinek aktív FCM tokenje van, de még nincs mai dailyReminders doksija ---
+    try {
+      const activeTokensSnap = await db.collection('fcmTokens').where('enabled', '==', true).get();
+      const activeUids = Array.from(new Set(activeTokensSnap.docs.map((d) => d.data()?.uid).filter(Boolean)));
+      await Promise.all(
+        activeUids.map(async (uid) => {
+          const dailyRef = db.collection('users').doc(uid).collection('settings').doc('dailyReminders');
+          const dailySnap = await dailyRef.get();
+          if (dailySnap.exists && dailySnap.data()?.date === dateIso) return;
+          const prefSnap = await db.collection('users').doc(uid).collection('settings').doc('preferences').get();
+          const prefs = prefSnap.exists ? (prefSnap.data() || {}) : {};
+          if (prefs.notificationsEnabled === false) return;
+          const subjectsSnap = await db.collection('users').doc(uid).collection('subjects').get();
+          const subjects = subjectsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          const rebuiltItems = buildDailyItemsForUser(subjects, prefs, dateIso);
+          await dailyRef.set(
+            {
+              uid,
+              enabled: true,
+              date: dateIso,
+              untimedReminderTime: prefs.untimedReminderTime || '08:00',
+              timedLeadMinutes: Number(prefs.timedLeadMinutes ?? 20) || 0,
+              morningExamReminderTime: prefs.morningExamReminderTime || '06:00',
+              items: rebuiltItems,
+              sentKeys: {},
+              updatedAtMs: nowMs
+            },
+            { merge: false }
+          );
+        })
+      );
+    } catch (rebuildErr) {
+      console.warn('Napi emlékeztető biztonsági pótlás hiba:', rebuildErr?.message || rebuildErr);
+    }
+
     // --- A) Napi órák, ZH-k, vizsgák, pluszpontok és külön az eredményre váró tételek ---
     const remindersSnap = await db
       .collectionGroup('settings')
@@ -543,7 +578,7 @@ exports.sendScheduledDailyReminders = onSchedule(
 
         if (isNaN(triggerMin)) return;
 
-        const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 3;
+        const isDueWindow = minutesOfDay >= triggerMin && minutesOfDay <= triggerMin + 15;
         if (!isDueWindow) return;
 
         if (isAwaiting) {
@@ -966,7 +1001,8 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
       },
       apns: {
         headers: {
-          'apns-priority': '10'
+          'apns-priority': '10',
+          'apns-push-type': 'alert'
         },
         payload: {
           aps: {
@@ -987,17 +1023,18 @@ async function sendMulticastWithCleanup(tokens, payloadData) {
         notification: {
           title: notifTitle,
           body: notifBody,
-          icon: '/icon-512.png',
-          badge: '/icon-512.png',
+          icon: 'https://bge-progress.web.app/icon-512.png',
+          badge: 'https://bge-progress.web.app/icon-512.png',
           tag: notifTag,
           renotify: true,
+          requireInteraction: false,
           data: {
             url: notifUrl,
             tag: notifTag
           }
         },
         fcmOptions: {
-          link: notifUrl
+          link: notifUrl.startsWith('http') ? notifUrl : `https://bge-progress.web.app${notifUrl.startsWith('/') ? notifUrl : `/${notifUrl}`}`
         }
       }
     };

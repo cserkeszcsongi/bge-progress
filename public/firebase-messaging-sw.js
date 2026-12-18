@@ -2,6 +2,20 @@
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 firebase.initializeApp({
   apiKey: "AIzaSyBZDyo1uyVP2S9BZFu8t12roH3iPdU-TZY",
   authDomain: "bge-progress.firebaseapp.com",
@@ -15,7 +29,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 const recentNotifTags = new Map();
-const DEDUP_CACHE_NAME = 'bge-notif-dedup-v2';
+const DEDUP_CACHE_NAME = 'bge-notif-dedup-v3';
 const DEDUP_TTL_MS = 2 * 60 * 1000;
 
 function computeContentHash(title, body) {
@@ -97,42 +111,24 @@ async function showUniqueBackgroundNotification(title, body, rawTag, targetUrl, 
   }
 }
 
+// Data-only háttérüzenetek kezelése (ha a payloadban nincs webpush.notification)
 messaging.onBackgroundMessage((payload) => {
+  if (payload?.notification) {
+    return;
+  }
   const data = payload?.data || {};
-  const notif = payload?.notification || {};
-
-  const title = data.title || notif.title || 'BGE Progress';
-  const body = data.body || notif.body || '';
+  const title = data.title || 'BGE Progress';
+  const body = data.body || '';
   const tag = data.tag || payload?.fcmMessageId || payload?.messageId || '';
   const targetUrl = data.url || '/';
 
   return showUniqueBackgroundNotification(title, body, tag, targetUrl, payload?.fcmMessageId || payload?.messageId);
 });
 
-self.addEventListener('push', (event) => {
-  if (!event.data) return;
-  let parsed = null;
-  try {
-    parsed = event.data.json();
-  } catch {
-    return;
-  }
-  if (!parsed || typeof parsed !== 'object') return;
-  if (parsed.fcmMessageId || parsed.notification || parsed.data) return;
-
-  const title = parsed.title || 'BGE Progress';
-  const body = parsed.body || '';
-  const tag = parsed.tag || '';
-  const targetUrl = parsed.url || '/';
-
-  event.waitUntil(
-    showUniqueBackgroundNotification(title, body, tag, targetUrl, parsed.messageId)
-  );
-});
-
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || '/';
+  const data = event.notification?.data || {};
+  const targetUrl = data.url || data.FCM_MSG?.data?.url || '/';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

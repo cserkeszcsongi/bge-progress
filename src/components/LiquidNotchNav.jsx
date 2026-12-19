@@ -529,7 +529,11 @@ export function LiquidNotchNav({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                className={`relative flex flex-col items-center justify-end pb-2 pt-1 min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
+                className={`relative flex flex-col items-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
+                  isActive
+                    ? 'justify-end pb-3'
+                    : 'justify-center'
+                } ${
                   isActive
                     ? darkMode || isOledMode
                       ? 'text-amber-300'

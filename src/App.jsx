@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, memo, startTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import {
@@ -3719,12 +3719,11 @@ export default function App() {
  if (targetSubTab) {
  setAttendanceSubTab(targetSubTab);
  }
+ startTransition(() => {
  setActiveSubjectId(subjectId);
- if (!anchorRowId) {
- window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
- }
  setViewSlideDir('left');
  setActiveView('subject');
+ });
  }, []);
 
  useEffect(() => {
@@ -3766,9 +3765,11 @@ export default function App() {
  const closeSubjectPage = () => {
  setOpenItemSortMenuKey(null);
  setOpenItemSortMenuPos(null);
+ startTransition(() => {
  setActiveSubjectId(null);
  setViewSlideDir('right');
  setActiveView('semester');
+ });
  requestAnimationFrame(() => {
  window.scrollTo({ top: semesterScrollPosRef.current || 0, left: 0, behavior: 'auto' });
  });
@@ -3788,13 +3789,13 @@ export default function App() {
  const targetIdx = viewOrder[targetView] ?? 0;
  const slideDirection = targetIdx >= currentIdx ? 'left' : 'right';
 
+ startTransition(() => {
  if (targetView !== 'subject' && activeSubjectId) {
  setActiveSubjectId(null);
  }
 
  if (targetView === 'home') {
  if (activeView !== 'home') {
- window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  setViewSlideDir(slideDirection);
  setActiveView('home');
  }
@@ -3807,7 +3808,6 @@ export default function App() {
  setSelectedSemester(semToOpen);
  }
  if (activeView !== 'semester') {
- window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  setViewSlideDir(slideDirection);
  setActiveView('semester');
  }
@@ -3816,7 +3816,6 @@ export default function App() {
 
  if (targetView === 'calendar') {
  if (activeView !== 'calendar') {
- window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  setViewSlideDir(slideDirection);
  setActiveView('calendar');
  }
@@ -3825,11 +3824,11 @@ export default function App() {
 
  if (targetView === 'menu') {
  if (activeView !== 'menu') {
- window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
  setViewSlideDir(slideDirection);
  setActiveView('menu');
  }
  }
+ });
  };
 
  const currentSemesterMeta = useMemo(() => getCurrentSemesterMeta(), []);
@@ -14737,7 +14736,6 @@ export default function App() {
  .bge-fluid-app [role="button"],
  .bge-fluid-app a[href] {
  transition: transform 220ms cubic-bezier(0.34, 1.38, 0.64, 1), background-color 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
- will-change: transform;
  }
  .bge-fluid-app button:not([data-nav-pill="true"]):active:not(:disabled),
  .bge-fluid-app [role="button"]:active:not([aria-disabled="true"]),
@@ -14838,9 +14836,11 @@ export default function App() {
  }
  .bge-view-slide-left {
  animation: bgeSlideFromRight 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+ will-change: transform, opacity;
  }
  .bge-view-slide-right {
  animation: bgeSlideFromLeft 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+ will-change: transform, opacity;
  }
  @media (max-width: 767px) {
  .bge-view-slide-left {
@@ -14883,10 +14883,8 @@ export default function App() {
  .bge-liquid-notch-orb-icon {
  animation: bgeLiquidNotchIconPop 260ms cubic-bezier(0.34, 1.38, 0.64, 1) both;
  }
- /* === TELJES APPLIKÁCIÓS FROSTED GLASS RENDSZER === */
- .bge-fluid-app header,
- .bge-fluid-app .rounded-2xl,
- .bge-fluid-app .rounded-3xl {
+ /* === OPTIMALIZÁLT FROSTED GLASS RENDSZER (csak lebegő/ragadós rétegeken blur, kártyákon GPU-kímélő) === */
+ .bge-fluid-app header {
  backdrop-filter: blur(18px) saturate(165%);
  -webkit-backdrop-filter: blur(18px) saturate(165%);
  }

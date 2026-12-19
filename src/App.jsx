@@ -1184,6 +1184,14 @@ export default function App() {
  }, [activeView, selectedSemester]);
 
  useEffect(() => {
+ if (viewSlideDir === 'none') return;
+ const timer = setTimeout(() => {
+ setViewSlideDir('none');
+ }, 340);
+ return () => clearTimeout(timer);
+ }, [viewSlideDir, activeView]);
+
+ useEffect(() => {
  localStorage.setItem('bge_theme', themeMode);
  if (typeof document !== 'undefined') {
  document.documentElement.dataset.bgeTheme = themeMode;
@@ -10502,6 +10510,9 @@ export default function App() {
   return (
    <div
     key="view-calendar"
+    onAnimationEnd={(e) => {
+     if (e.target === e.currentTarget && viewSlideDir !== 'none') setViewSlideDir('none');
+    }}
     className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
    >
     <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
@@ -11311,7 +11322,7 @@ export default function App() {
  </div>
 
  <p className="text-center text-xs leading-relaxed px-2">
- Az alkalmazás koncepcióját megalkotta:{' '}
+ Az alkalmazás koncepcióját, működését és UI felületét megtervezte:{' '}
  <button
  type="button"
  data-no-glass="true"
@@ -11802,6 +11813,9 @@ export default function App() {
  return (
  <div
  key={`view-subject-${activeSubject.id}`}
+ onAnimationEnd={(e) => {
+  if (e.target === e.currentTarget && viewSlideDir !== 'none') setViewSlideDir('none');
+ }}
  className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
  >
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
@@ -20687,7 +20701,7 @@ export default function App() {
  <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1 min-h-0 max-w-3xl w-full mx-auto">
  <div className={`p-3.5 sm:p-4 rounded-2xl border space-y-3 text-xs sm:text-sm leading-relaxed ${bgSubCard}`}>
  <p className={textStrong}>
- Sziasztok! <strong>Cserkész Csongor</strong> vagyok, jelenleg a <strong>3. félévemet</strong> csinálom a <strong>BGE</strong> gazdinfó szakán.
+ Sziasztok! <strong>Cserkész Csongor</strong> vagyok, jelenleg a <strong>4. félévemet</strong> csinálom a <strong>BGE</strong> gazdinfó szakán.
  </p>
  <p className={darkMode ? 'text-slate-300' : 'text-slate-700'}>
  Ezt az oldalt saját hallgatói tapasztalatból és egy kis egészséges bosszankodásból raktam össze: eléggé zavaró volt, hogy CoSpace-en minden tárgy pontszáma külön helyen, átláthatatlanul van szétszórva.

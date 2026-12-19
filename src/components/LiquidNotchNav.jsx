@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Home, Calendar, CalendarDays, Menu } from 'lucide-react';
 
 const BAR_HEIGHT = 60;
@@ -55,7 +55,14 @@ function getSlotCenterX(width, index, count = 4) {
   return PAD_X + (index + 0.5) * slotW;
 }
 
-export function LiquidNotchNav({
+function getIndexFromView(activeView) {
+  if (activeView === 'menu') return 3;
+  if (activeView === 'calendar') return 2;
+  if (activeView === 'semester' || activeView === 'subject') return 1;
+  return 0;
+}
+
+function LiquidNotchNavInner({
   activeView,
   darkMode,
   isOledMode,
@@ -68,40 +75,67 @@ export function LiquidNotchNav({
 }) {
   const uid = useId().replace(/:/g, '');
   const barRef = useRef(null);
+  const shadowPathRef = useRef(null);
+  const glassSurfaceRef = useRef(null);
+  const rimPathRef = useRef(null);
+  const orbRef = useRef(null);
+
+  const handlersRef = useRef({
+    onNavigateHome,
+    onNavigateSemester,
+    onNavigateCalendar,
+    onNavigateMenu
+  });
+  handlersRef.current = {
+    onNavigateHome,
+    onNavigateSemester,
+    onNavigateCalendar,
+    onNavigateMenu
+  };
+
+  const derivedIndex = getIndexFromView(activeView);
+  const [visualIndex, setVisualIndex] = useState(derivedIndex);
   const [barWidth, setBarWidth] = useState(360);
-
-  const activeIndex =
-    activeView === 'menu'
-      ? 3
-      : activeView === 'calendar'
-      ? 2
-      : activeView === 'semester' || activeView === 'subject'
-      ? 1
-      : 0;
-
-  const targetCx = getSlotCenterX(barWidth, activeIndex, 4);
-
-  const [motionState, setMotionState] = useState(() => ({
-    cx: targetCx,
-    orbOffsetY: 0,
-    orbScaleX: 1,
-    orbScaleY: 1,
-    orbTiltDeg: 0,
-    notchDepth: BASE_NOTCH_DEPTH,
-    notchHalfW: BASE_NOTCH_HALF_W
-  }));
-
   const [pulseCount, setPulseCount] = useState(0);
-  const prevActiveIndexRef = useRef(activeIndex);
-  const hasMeasuredRef = useRef(false);
 
-  // Coupled spring physics state refs
+  // Sync visualIndex whenever activeView changes externally (e.g. back button / deep link)
+  useEffect(() => {
+    setVisualIndex(derivedIndex);
+  }, [derivedIndex]);
+
+  const targetCx = getSlotCenterX(barWidth, visualIndex, 4);
+  const prevVisualIndexRef = useRef(visualIndex);
+  const hasMeasuredRef = useRef(false);
+  const barWidthRef = useRef(barWidth);
+  barWidthRef.current = barWidth;
+
+  // Coupled spring physics state refs (mutated in rAF with ZERO React re-renders)
   const physRef = useRef({
     cx: targetCx,
     vx: 0,
     bounceY: 0,
     vy: 0
   });
+
+  // Imperatively apply notch SVG path, clipPath, and orb transform straight to DOM nodes
+  const applyGeometryToDom = (width, cx, orbOffsetY, orbScaleX, orbScaleY, orbTiltDeg, notchDepth, notchHalfW) => {
+    const path = buildLiquidNotchPath(width, BAR_HEIGHT, BAR_RADIUS, cx, notchDepth, notchHalfW);
+
+    if (shadowPathRef.current) {
+      shadowPathRef.current.setAttribute('d', path);
+    }
+    if (rimPathRef.current) {
+      rimPathRef.current.setAttribute('d', path);
+    }
+    if (glassSurfaceRef.current) {
+      const clipVal = `path("${path}")`;
+      glassSurfaceRef.current.style.clipPath = clipVal;
+      glassSurfaceRef.current.style.webkitClipPath = clipVal;
+    }
+    if (orbRef.current) {
+      orbRef.current.style.transform = `translate3d(${(cx - ORB_SIZE / 2).toFixed(2)}px, ${orbOffsetY.toFixed(2)}px, 0) scale(${orbScaleX.toFixed(3)}, ${orbScaleY.toFixed(3)}) rotate(${orbTiltDeg.toFixed(2)}deg)`;
+    }
+  };
 
   // Track responsive bar width via ResizeObserver
   useLayoutEffect(() => {
@@ -112,22 +146,15 @@ export function LiquidNotchNav({
       const rect = el.getBoundingClientRect();
       if (rect.width > 0) {
         const nextW = rect.width;
-        setBarWidth(nextW);
-        const snappedCx = getSlotCenterX(nextW, activeIndex, 4);
+        barWidthRef.current = nextW;
+        setBarWidth((prev) => (Math.abs(prev - nextW) > 0.5 ? nextW : prev));
+        const snappedCx = getSlotCenterX(nextW, prevVisualIndexRef.current, 4);
         hasMeasuredRef.current = true;
         physRef.current.cx = snappedCx;
         physRef.current.vx = 0;
         physRef.current.bounceY = 0;
         physRef.current.vy = 0;
-        setMotionState({
-          cx: snappedCx,
-          orbOffsetY: 0,
-          orbScaleX: 1,
-          orbScaleY: 1,
-          orbTiltDeg: 0,
-          notchDepth: BASE_NOTCH_DEPTH,
-          notchHalfW: BASE_NOTCH_HALF_W
-        });
+        applyGeometryToDom(nextW, snappedCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
       }
     };
 
@@ -140,21 +167,21 @@ export function LiquidNotchNav({
     }
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
-  }, [activeIndex]);
+  }, []);
 
   // Trigger liquid hop impulse + specular pulse when switching tabs
   useEffect(() => {
-    if (prevActiveIndexRef.current !== activeIndex) {
-      const tabJumpDist = Math.abs(activeIndex - prevActiveIndexRef.current);
-      prevActiveIndexRef.current = activeIndex;
-      // Upward hop impulse scaled gently by how many tabs we jump across
+    if (prevVisualIndexRef.current !== visualIndex) {
+      const tabJumpDist = Math.abs(visualIndex - prevVisualIndexRef.current);
+      prevVisualIndexRef.current = visualIndex;
       physRef.current.vy = -(165 + Math.min(tabJumpDist, 3) * 32);
       setPulseCount((c) => c + 1);
     }
-  }, [activeIndex]);
+  }, [visualIndex]);
 
-  // Coupled underdamped spring loop for elastic Liquid Notch + orb squash/stretch/arc
+  // Coupled underdamped spring loop running purely on DOM refs (0 React re-renders/frame)
   useEffect(() => {
+    const widthNow = barWidthRef.current;
     const prefersReducedMotion =
       (typeof window !== 'undefined' &&
         window.matchMedia &&
@@ -167,26 +194,15 @@ export function LiquidNotchNav({
       physRef.current.vx = 0;
       physRef.current.bounceY = 0;
       physRef.current.vy = 0;
-      setMotionState({
-        cx: targetCx,
-        orbOffsetY: 0,
-        orbScaleX: 1,
-        orbScaleY: 1,
-        orbTiltDeg: 0,
-        notchDepth: BASE_NOTCH_DEPTH,
-        notchHalfW: BASE_NOTCH_HALF_W
-      });
+      applyGeometryToDom(widthNow, targetCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
       return;
     }
 
     let rafId = null;
     let lastTime = performance.now();
 
-    // Lively underdamped horizontal spring (subtle elastic overshoot & settle)
     const stiffnessX = 245;
     const dampingX = 19;
-
-    // Bouncy vertical cradle spring (lifts out, drops in with liquid splash)
     const stiffnessY = 310;
     const dampingY = 17.5;
 
@@ -195,6 +211,7 @@ export function LiquidNotchNav({
       lastTime = now;
 
       const p = physRef.current;
+      const w = barWidthRef.current;
 
       // Horizontal spring
       const dx = p.cx - targetCx;
@@ -210,19 +227,14 @@ export function LiquidNotchNav({
       const speedX = Math.abs(p.vx);
       const normSpeed = Math.min(1, speedX / 780);
 
-      // Parabolic flight lift + vertical spring bounce
       const arcLift = -normSpeed * 6.5;
       const orbOffsetY = Math.max(-13, Math.min(5, p.bounceY * 0.55 + arcLift));
 
-      // Liquid droplet squash & stretch (stretches horizontally mid-flight, squashes softly on landing)
       const landingSquash = Math.max(0, p.bounceY) * 0.018;
       const orbScaleX = 1 + normSpeed * 0.17 + landingSquash;
       const orbScaleY = 1 - normSpeed * 0.11 - landingSquash * 0.75;
-
-      // Subtle lean into the direction of motion
       const orbTiltDeg = Math.max(-10, Math.min(10, p.vx * 0.014));
 
-      // Concave notch morphs organically: relaxes slightly while orb is aloft, deepens when orb lands
       const notchDepth = BASE_NOTCH_DEPTH + orbOffsetY * 0.45 - normSpeed * 2.2;
       const notchHalfW = BASE_NOTCH_HALF_W + normSpeed * 6.5;
 
@@ -237,28 +249,11 @@ export function LiquidNotchNav({
         p.vx = 0;
         p.bounceY = 0;
         p.vy = 0;
-        setMotionState({
-          cx: targetCx,
-          orbOffsetY: 0,
-          orbScaleX: 1,
-          orbScaleY: 1,
-          orbTiltDeg: 0,
-          notchDepth: BASE_NOTCH_DEPTH,
-          notchHalfW: BASE_NOTCH_HALF_W
-        });
+        applyGeometryToDom(w, targetCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
         return;
       }
 
-      setMotionState({
-        cx: p.cx,
-        orbOffsetY,
-        orbScaleX,
-        orbScaleY,
-        orbTiltDeg,
-        notchDepth,
-        notchHalfW
-      });
-
+      applyGeometryToDom(w, p.cx, orbOffsetY, orbScaleX, orbScaleY, orbTiltDeg, notchDepth, notchHalfW);
       rafId = requestAnimationFrame(step);
     };
 
@@ -266,7 +261,7 @@ export function LiquidNotchNav({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [targetCx, activeIndex]);
+  }, [targetCx, visualIndex]);
 
   const items = [
     {
@@ -275,7 +270,7 @@ export function LiquidNotchNav({
       title: 'Főoldal',
       ariaCurrent: activeView === 'home' ? 'page' : undefined,
       Icon: Home,
-      onClick: onNavigateHome
+      onClick: () => handlersRef.current.onNavigateHome?.()
     },
     {
       key: 'semester',
@@ -283,7 +278,7 @@ export function LiquidNotchNav({
       title: semesterTitle,
       ariaCurrent: activeView === 'semester' || activeView === 'subject' ? 'page' : undefined,
       Icon: Calendar,
-      onClick: onNavigateSemester
+      onClick: () => handlersRef.current.onNavigateSemester?.()
     },
     {
       key: 'calendar',
@@ -291,7 +286,7 @@ export function LiquidNotchNav({
       title: 'Heti naptár nézet megnyitása',
       ariaCurrent: activeView === 'calendar' ? 'page' : undefined,
       Icon: CalendarDays,
-      onClick: onNavigateCalendar
+      onClick: () => handlersRef.current.onNavigateCalendar?.()
     },
     {
       key: 'menu',
@@ -299,19 +294,13 @@ export function LiquidNotchNav({
       title: 'Menü és beállítások',
       ariaCurrent: activeView === 'menu' ? 'page' : undefined,
       Icon: Menu,
-      onClick: onNavigateMenu
+      onClick: () => handlersRef.current.onNavigateMenu?.()
     }
   ];
 
-  const ActiveIcon = items[activeIndex]?.Icon || Home;
-  const notchPath = buildLiquidNotchPath(
-    barWidth,
-    BAR_HEIGHT,
-    BAR_RADIUS,
-    motionState.cx,
-    motionState.notchDepth,
-    motionState.notchHalfW
-  );
+  const ActiveIcon = items[visualIndex]?.Icon || Home;
+  const initialPath = buildLiquidNotchPath(barWidth, BAR_HEIGHT, BAR_RADIUS, physRef.current.cx);
+  const initialOrbTransform = `translate3d(${(physRef.current.cx - ORB_SIZE / 2).toFixed(2)}px, 0px, 0)`;
 
   // Frosted Glass tokens matched directly to the app's top header (.bge-dashboard-header)
   const barFillBg = isOledMode
@@ -366,8 +355,6 @@ export function LiquidNotchNav({
         WebkitBackdropFilter: 'blur(26px) saturate(195%)'
       };
 
-  const orbTransform = `translate3d(${(motionState.cx - ORB_SIZE / 2).toFixed(2)}px, ${motionState.orbOffsetY.toFixed(2)}px, 0) scale(${motionState.orbScaleX.toFixed(3)}, ${motionState.orbScaleY.toFixed(3)}) rotate(${motionState.orbTiltDeg.toFixed(2)}deg)`;
-
   return (
     <nav
       data-bottom-nav-root="true"
@@ -407,13 +394,13 @@ export function LiquidNotchNav({
         }
       `}</style>
 
-      {/* NOTE: No CSS `filter` on this wrapper! Keeping ancestors filter-free allows native backdrop-filter Frosted Glass blur. */}
+      {/* NOTE: No CSS `filter` on this wrapper so native backdrop-filter Frosted Glass blur remains active. */}
       <div
         ref={barRef}
         className="bge-liquid-notch-nav pointer-events-auto relative w-full select-none"
         style={{ height: `${BAR_HEIGHT}px` }}
       >
-        {/* 0. Sibling ambient shadow layer (does NOT break backdrop-filter on the glass layer!) */}
+        {/* 0. Sibling ambient shadow layer */}
         <svg
           aria-hidden="true"
           width={barWidth}
@@ -423,24 +410,25 @@ export function LiquidNotchNav({
           style={{ filter: siblingShadowFilter }}
         >
           <path
-            d={notchPath}
+            ref={shadowPathRef}
+            d={initialPath}
             fill={isOledMode ? '#000000' : darkMode ? 'rgba(2, 6, 23, 0.22)' : 'rgba(15, 23, 42, 0.06)'}
           />
         </svg>
 
         {/* 1. True Frosted Glass surface clipped to the concave Liquid Notch */}
         <div
+          ref={glassSurfaceRef}
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none z-[1]"
           style={{
-            clipPath: `path("${notchPath}")`,
-            WebkitClipPath: `path("${notchPath}")`,
+            clipPath: `path("${initialPath}")`,
+            WebkitClipPath: `path("${initialPath}")`,
             backgroundColor: barFillBg,
             backdropFilter: isOledMode ? 'none' : 'blur(26px) saturate(190%)',
             WebkitBackdropFilter: isOledMode ? 'none' : 'blur(26px) saturate(190%)'
           }}
         >
-          {/* Specular frosted glass sheen matching the app's glass surfaces */}
           {!isOledMode && (
             <div
               className="absolute inset-0"
@@ -469,7 +457,8 @@ export function LiquidNotchNav({
             </linearGradient>
           </defs>
           <path
-            d={notchPath}
+            ref={rimPathRef}
+            d={initialPath}
             fill="none"
             stroke={`url(#notch-rim-${uid})`}
             strokeWidth="1.25"
@@ -477,8 +466,9 @@ export function LiquidNotchNav({
           />
         </svg>
 
-        {/* 3. Floating Frosted Glass Orb with elastic arc, squash/stretch, tilt & specular ripple */}
+        {/* 3. Floating Frosted Glass Orb driven imperatively via orbRef */}
         <div
+          ref={orbRef}
           aria-hidden="true"
           className="pointer-events-none absolute z-20 flex items-center justify-center rounded-full"
           style={{
@@ -486,7 +476,7 @@ export function LiquidNotchNav({
             height: `${ORB_SIZE}px`,
             top: `${ORB_TOP}px`,
             left: 0,
-            transform: orbTransform,
+            transform: initialOrbTransform,
             transformOrigin: 'center center',
             willChange: 'transform',
             ...orbStyle
@@ -501,7 +491,7 @@ export function LiquidNotchNav({
             />
           )}
           <ActiveIcon
-            key={items[activeIndex]?.key}
+            key={items[visualIndex]?.key}
             className={`w-[19px] h-[19px] bge-liquid-notch-icon-spring ${
               darkMode || isOledMode
                 ? 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.58)]'
@@ -517,7 +507,7 @@ export function LiquidNotchNav({
           style={{ paddingLeft: `${PAD_X}px`, paddingRight: `${PAD_X}px` }}
         >
           {items.map((item, idx) => {
-            const isActive = idx === activeIndex;
+            const isActive = idx === visualIndex;
             const ItemIcon = item.Icon;
             return (
               <button
@@ -525,14 +515,17 @@ export function LiquidNotchNav({
                 type="button"
                 data-no-glass="true"
                 data-nav-pill="true"
-                onClick={item.onClick}
+                onClick={() => {
+                  if (idx !== visualIndex) {
+                    setVisualIndex(idx);
+                  }
+                  item.onClick();
+                }}
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
                 className={`relative flex flex-col items-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
-                  isActive
-                    ? 'justify-end pb-3'
-                    : 'justify-center'
+                  isActive ? 'justify-end pb-3' : 'justify-center'
                 } ${
                   isActive
                     ? darkMode || isOledMode
@@ -570,3 +563,13 @@ export function LiquidNotchNav({
     </nav>
   );
 }
+
+export const LiquidNotchNav = memo(
+  LiquidNotchNavInner,
+  (prev, next) =>
+    prev.activeView === next.activeView &&
+    prev.darkMode === next.darkMode &&
+    prev.isOledMode === next.isOledMode &&
+    prev.navSemLabel === next.navSemLabel &&
+    prev.semesterTitle === next.semesterTitle
+);

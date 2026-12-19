@@ -1,5 +1,15 @@
 export const APP_RELEASES = [
   {
+    version: 'v3.20.2',
+    date: '2026. 12. 19.',
+    time: '21:39',
+    changes: [
+      'Megújult az alsó navigációs sáv: bevezetésre került a 03 Liquid Notch (Liquid Glass) kialakítás, amely egységesíti a Főoldal, Félév, Naptár és Menü menüpontokat egyetlen áttetsző üvegsávba',
+      'Az aktív nézet ikonja lebegő Liquid Glass gömbben emelkedik ki a sáv felső élébe simuló homorú kivágás (notch) felett, és fülváltáskor rugós fizikával, folyékonyan siklik át az új menüpont fölé',
+      'Teljes körű Világos, Sötét és OLED tématámogatás az új alsó menüsávhoz'
+    ]
+  },
+  {
     version: 'v3.20.1',
     date: '2026. 12. 18.',
     time: '00:20',

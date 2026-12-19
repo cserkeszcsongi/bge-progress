@@ -153,6 +153,7 @@ import { AnimatedPresence } from './components/AnimatedPresence';
 import { WavyLogoSplashScreen } from './components/WavyLogoSplashScreen';
 import { CountdownBanner, CountdownLiveBadge, CountdownDuePill } from './components/CountdownBanner';
 import { SubjectCardItem } from './components/SubjectCardItem';
+import { LiquidNotchNav } from './components/LiquidNotchNav';
 import { QuickScoreForm } from './components/QuickScoreForm';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 
@@ -14865,6 +14866,23 @@ export default function App() {
  pointer-events: none;
  background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 45%, rgba(251, 191, 36, 0.14) 100%);
  }
+ @keyframes bgeLiquidNotchIconPop {
+ 0% {
+ opacity: 0.35;
+ transform: scale(0.72);
+ }
+ 65% {
+ opacity: 1;
+ transform: scale(1.08);
+ }
+ 100% {
+ opacity: 1;
+ transform: scale(1);
+ }
+ }
+ .bge-liquid-notch-orb-icon {
+ animation: bgeLiquidNotchIconPop 260ms cubic-bezier(0.34, 1.38, 0.64, 1) both;
+ }
  /* === TELJES APPLIKÁCIÓS FROSTED GLASS RENDSZER === */
  .bge-fluid-app header,
  .bge-fluid-app .rounded-2xl,
@@ -15141,131 +15159,27 @@ export default function App() {
  onChange={handleTimetableExcelFileSelected}
  className="hidden"
  />
- {/* ALSÓ FROSTED GLASS NAVIGÁCIÓS KAPSZULA + KÜLÖNÁLLÓ KÖR alakú MENÜ GOMB */}
- {!isAnyModalOpen && (
- <nav
- data-bottom-nav-root="true"
- aria-label="Alsó navigációs sáv"
- className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 pointer-events-none"
- >
- {(() => {
- const isMenuActive = activeView === 'menu';
- const activeCapsuleIndex =
-  activeView === 'calendar' ? 2
-  : (activeView === 'semester' || activeView === 'subject') ? 1
-  : activeView === 'home' ? 0
-  : -1;
- const glassSurface = darkMode
-  ? 'bg-slate-900/54 border-white/16 ring-1 ring-white/10 shadow-black/70'
-  : 'bg-white/50 border-white/85 ring-1 ring-slate-900/10 shadow-slate-900/12';
-
- return (
- <div className="w-full flex items-center gap-2.5">
- <div
- className={`bge-bottom-nav-capsule pointer-events-auto relative flex-1 min-w-0 rounded-full border p-1.5 shadow-2xl grid grid-cols-3 items-center gap-1 ${glassSurface}`}
- >
- {activeCapsuleIndex >= 0 && (
- <div
- aria-hidden="true"
- className="pointer-events-none absolute inset-1.5 z-0"
- >
- <div
- className="bge-nav-sliding-pill h-full rounded-full bg-amber-400 shadow-md shadow-amber-400/35"
- style={{
- width: 'calc((100% - 0.5rem) / 3)',
- transform: `translate3d(calc(${activeCapsuleIndex * 100}% + ${activeCapsuleIndex * 0.25}rem), 0, 0)`
- }}
- />
- </div>
- )}
-
- <button
- type="button"
- data-no-glass="true"
- onClick={() => navigateWithSlide('home')}
- data-nav-pill="true"
- aria-current={activeView === 'home' ? 'page' : undefined}
- className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeCapsuleIndex === 0
- ? 'text-slate-950'
- : darkMode
- ? 'text-slate-300 hover:text-white'
- : 'text-slate-700 hover:text-slate-950'
- }`}
- >
- <Home className="w-4 h-4 shrink-0" />
- <span className="truncate">Főoldal</span>
- </button>
-
- {(() => {
+ {/* ALSÓ 03 LIQUID NOTCH (LIQUID GLASS) NAVIGÁCIÓS SÁV */}
+ {!isAnyModalOpen && (() => {
  const displayedSem =
   (activeView === 'semester' || activeView === 'subject')
    ? (selectedSemester || currentTargetSemester)
    : currentTargetSemester;
  const navSemLabel = getShortSemesterNavLabel(displayedSem);
  return (
- <button
- type="button"
- data-no-glass="true"
- onClick={() => navigateWithSlide('semester', currentTargetSemester)}
- data-nav-pill="true"
- aria-current={activeView === 'semester' ? 'page' : undefined}
- title={`${formatSemesterLabel(displayedSem)} megnyitása`}
- className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeCapsuleIndex === 1
- ? 'text-slate-950'
- : darkMode
- ? 'text-slate-300 hover:text-white'
- : 'text-slate-700 hover:text-slate-950'
- }`}
- >
- <Calendar className="w-4 h-4 shrink-0" />
- <span className="truncate">{navSemLabel}</span>
- </button>
+ <LiquidNotchNav
+ activeView={activeView}
+ darkMode={darkMode}
+ isOledMode={isOledMode}
+ navSemLabel={navSemLabel}
+ semesterTitle={`${formatSemesterLabel(displayedSem)} megnyitása`}
+ onNavigateHome={() => navigateWithSlide('home')}
+ onNavigateSemester={() => navigateWithSlide('semester', currentTargetSemester)}
+ onNavigateCalendar={() => navigateWithSlide('calendar')}
+ onNavigateMenu={() => navigateWithSlide('menu')}
+ />
  );
  })()}
-
- <button
- type="button"
- data-no-glass="true"
- onClick={() => navigateWithSlide('calendar')}
- data-nav-pill="true"
- aria-current={activeView === 'calendar' ? 'page' : undefined}
- title="Heti naptár nézet megnyitása"
- className={`relative z-10 w-full min-w-0 py-2 px-2 rounded-full flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap touch-manipulation select-none transition-colors duration-200 cursor-pointer bg-transparent ${
- activeCapsuleIndex === 2
- ? 'text-slate-950'
- : darkMode
- ? 'text-slate-300 hover:text-white'
- : 'text-slate-700 hover:text-slate-950'
- }`}
- >
- <CalendarDays className="w-4 h-4 shrink-0" />
- <span className="truncate">Naptár</span>
- </button>
- </div>
-
- <button
- type="button"
- data-nav-pill="true"
- data-menu-active={isMenuActive ? 'true' : undefined}
- onClick={() => navigateWithSlide('menu')}
- aria-label="Menü"
- title="Menü és beállítások"
- aria-current={isMenuActive ? 'page' : undefined}
- className={`bge-bottom-nav-capsule pointer-events-auto relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-full border shadow-2xl flex items-center justify-center touch-manipulation select-none cursor-pointer transition-all duration-300 ${
- isMenuActive
- ? '!bg-amber-400 hover:!bg-amber-300 !border-amber-300 !text-slate-950 ring-2 ring-amber-300/75 shadow-lg shadow-amber-400/50 scale-105'
- : `${glassSurface} ${darkMode ? 'text-slate-200 hover:text-white hover:border-white/30' : 'text-slate-800 hover:text-slate-950 hover:border-white'}`
- }`}
- >
- <Menu className={`w-5 h-5 shrink-0 transition-transform duration-300 ${isMenuActive ? 'rotate-90 scale-105 text-slate-950' : ''}`} />
- </button>
- </div>
- );
- })()}
- </nav>
- )}
 
  <AnimatedPresence
   show={Boolean(isNewVersionAvailable && !updateBannerDismissedAt)}
@@ -17163,7 +17077,7 @@ export default function App() {
 
  {/* FIX POZÍCIÓJÚ LEBEGŐ GYŰJTŐ GOMBOK AZ ALSÓ NAVIGÁCIÓS SÁV FELETT */}
  {!isAnyModalOpen && (activeView === 'home' ? (
- <div data-home-plus-menu="true" className="fixed bottom-[82px] right-4 sm:bottom-[86px] sm:right-7 z-30 flex flex-col items-end gap-3">
+ <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
  {(isHomePlusMenuOpen || isHomePlusMenuClosing) && (
  <div className={`bge-liquid-glass-panel ${isHomePlusMenuClosing ? 'bge-liquid-glass-closing' : 'bge-liquid-glass-open'} w-72 sm:w-80 rounded-3xl border p-2.5 sm:p-3 shadow-2xl flex flex-col items-stretch gap-2 ${
  darkMode
@@ -17241,7 +17155,7 @@ export default function App() {
  </div>
  ) : activeView === 'semester' ? (
  <>
- <div data-collector-menu="true" className="fixed bottom-[82px] right-4 sm:bottom-[86px] sm:right-7 z-30 flex flex-col items-end gap-3">
+ <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
  {(isCollectorMenuOpen || isCollectorClosing) && (() => {
  const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
  return (

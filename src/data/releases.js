@@ -1,5 +1,15 @@
 export const APP_RELEASES = [
   {
+    version: 'v3.20.3',
+    date: '2026. 12. 19.',
+    time: '21:57',
+    changes: [
+      'Teljesítmény- és animációoptimalizálás a 60/120 Hz-es akadásmentes működésért: a 03 Liquid Notch alsó menüsáv rugófizikája közvetlen DOM-referenciákon (0 React újrarenderelés/képkocka) és React.memo védelemmel fut',
+      'Azonnali reakcióidő fülváltáskor: a nézetváltások React 19 startTransition segítségével nem blokkoló módon történnek, megszűnt a dupla görgetési újraszámolás (reflow), és a lebegő gömb 0 ms késleltetéssel indul el',
+      'Mobilos GPU-tehermentesítés: a többrétegű backdrop-filter elmosás csak a valódi lebegő/ragadós elemeken (felső fejléc, alsó Liquid Notch sáv, legördülő panelek) marad meg, valamint eltávolításra került a globális will-change rétegképzés a gombokról'
+    ]
+  },
+  {
     version: 'v3.20.2',
     date: '2026. 12. 19.',
     time: '21:39',

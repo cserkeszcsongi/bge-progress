@@ -4825,7 +4825,7 @@ export default function App() {
  pendingJokerEntry &&
  pendingJokerEntry.subjectId === subj.id &&
  pendingJokerEntry.assessmentId &&
- zhAssessments.some(a => a.id === pendingJokerEntry.assessmentId)
+ zhAssessments.some(a => a.id === pendingJokerEntry.assessmentId && !a.isJokerRewritten)
  );
  const pendingJokerZhObj = hasPendingJokerForSubject
  ? (zhAssessments.find(a => a.id === pendingJokerEntry.assessmentId) || null)
@@ -5588,12 +5588,13 @@ export default function App() {
  }, [semesterSubjects]);
 
  const pendingJokerInfo = useMemo(() => {
+ if (activeJokerInfo) return null;
  const canonical = getCanonicalSemesterCode(selectedSemester);
  const saved = jokerPendingBySem[selectedSemester] || (canonical ? jokerPendingBySem[canonical] : null);
  if (!saved || !saved.subjectId || !saved.assessmentId) return null;
  const subj = semesterSubjects.find(s => s.id === saved.subjectId && s.courseKind !== 'exam');
  if (!subj) return null;
- const zh = (subj.assessments || []).find(a => a.id === saved.assessmentId && a.category === 'ZH');
+ const zh = (subj.assessments || []).find(a => a.id === saved.assessmentId && a.category === 'ZH' && !a.isJokerRewritten);
  if (!zh) return null;
  return {
   subject: subj,
@@ -5601,7 +5602,7 @@ export default function App() {
   date: saved.date || zh.jokerDate || '',
   time: saved.time || zh.jokerTime || ''
  };
- }, [jokerPendingBySem, selectedSemester, semesterSubjects]);
+ }, [activeJokerInfo, jokerPendingBySem, selectedSemester, semesterSubjects]);
 
  const persistJokerPendingForSemester = (semName, entryOrNull) => {
  const canonical = getCanonicalSemesterCode(semName);
@@ -5623,7 +5624,7 @@ export default function App() {
  setDoc(
  doc(db, 'users', user.uid, 'settings', 'preferences'),
  { jokerPendingBySem: next },
- { merge: true }
+ { mergeFields: ['jokerPendingBySem'] }
  ).catch(() => {});
  }
  return next;
@@ -8584,7 +8585,11 @@ export default function App() {
    (selectedSemester && jokerPendingBySem[selectedSemester]) ||
    (canonicalSem && jokerPendingBySem[canonicalSem]) ||
    null;
+  const hasRewrittenJokerInSem = semList.some(
+   s => (s.assessments || []).some(a => a.isJokerRewritten)
+  );
   const hasPendingJokerInSem = Boolean(
+   !hasRewrittenJokerInSem &&
    pendingJokerForSem &&
    pendingJokerForSem.subjectId &&
    pendingJokerForSem.assessmentId
@@ -9864,7 +9869,7 @@ export default function App() {
 
      // Joker ZH date (either pending or already rewritten)
      if (!isExamCourse && a.category === 'ZH') {
-      const isPendingThis = Boolean(pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
+      const isPendingThis = Boolean(!a.isJokerRewritten && pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
       const rawJokerDate = isPendingThis ? (pendingEntry.date || a.jokerDate) : (a.isJokerRewritten ? a.jokerDate : '');
       const rawJokerTime = isPendingThis ? (pendingEntry.time || a.jokerTime) : (a.isJokerRewritten ? a.jokerTime : '');
       const jDateIso = normalizeDateToIso(rawJokerDate);
@@ -10240,7 +10245,7 @@ export default function App() {
      }
 
      if (!isExamCourse && a.category === 'ZH') {
-      const isPendingThis = Boolean(pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
+      const isPendingThis = Boolean(!a.isJokerRewritten && pendingEntry && pendingEntry.subjectId === subj.id && pendingEntry.assessmentId === a.id);
       const rawJokerDate = isPendingThis ? (pendingEntry.date || a.jokerDate) : (a.isJokerRewritten ? a.jokerDate : '');
       const rawJokerTime = isPendingThis ? (pendingEntry.time || a.jokerTime) : (a.isJokerRewritten ? a.jokerTime : '');
       const jDateIso = normalizeDateToIso(rawJokerDate);

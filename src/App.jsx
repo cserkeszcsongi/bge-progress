@@ -5916,6 +5916,13 @@ export default function App() {
  };
 
  const handleOpenJokerModal = () => {
+ if (activeJokerInfo) {
+ showToast(
+ `A félév Joker ZH-ja már felhasználva: ${activeJokerInfo.subject.name} — ${activeJokerInfo.assessment.title} (${formatHu(activeJokerInfo.assessment.achieved)} p)`
+ );
+ return;
+ }
+
  let initDate = '';
  let initTime = '';
  let initScore = '';
@@ -5930,18 +5937,6 @@ export default function App() {
  setJokerTime(initTime);
  setJokerNewScore(initScore);
  setJokerModalStep('score');
- } else if (activeJokerInfo) {
- initDate = activeJokerInfo.assessment.jokerDate || '';
- initTime = activeJokerInfo.assessment.jokerTime || '';
- initScore = activeJokerInfo.assessment.achieved !== null && activeJokerInfo.assessment.achieved !== undefined
- ? String(activeJokerInfo.assessment.achieved)
- : '';
- setJokerSubjectId(activeJokerInfo.subject.id);
- setJokerAssessmentId(activeJokerInfo.assessment.id);
- setJokerDate(initDate);
- setJokerTime(initTime);
- setJokerNewScore(initScore);
- setJokerModalStep('select');
  } else {
  const firstSubjWithZh = semesterSubjects.find(s =>
  s.courseKind !== 'exam' && (s.assessments || []).some(a => a.category === 'ZH')
@@ -5962,6 +5957,16 @@ export default function App() {
 
  const handleSelectJokerTarget = async (e) => {
  if (e && e.preventDefault) e.preventDefault();
+ if (activeJokerInfo) {
+ showToast('Ebben a félévben már felhasználtad a Joker ZH-t, többször nem választható ki.');
+ closeJokerModalForce();
+ return;
+ }
+ if (pendingJokerInfo) {
+ showToast('Már kiválasztottál egy Joker ZH-t erre a félévre, többször nem választható ki.');
+ setJokerModalStep('score');
+ return;
+ }
  if (!jokerSubjectId || !jokerAssessmentId) return;
  const targetSubj = semesterSubjects.find(s => s.id === jokerSubjectId);
  const targetZh = (targetSubj?.assessments || []).find(a => a.id === jokerAssessmentId && a.category === 'ZH');
@@ -6045,32 +6050,18 @@ export default function App() {
  };
 
  const handleClearPendingJokerSelection = () => {
- if (user && pendingJokerInfo) {
- const targetSubj = semesterSubjects.find(s => s.id === pendingJokerInfo.subject.id);
- if (targetSubj) {
- const updatedAssessments = (targetSubj.assessments || []).map(a =>
- a.id === pendingJokerInfo.assessment.id
- ? { ...a, jokerDate: '', jokerTime: '' }
- : a
- );
- updateDoc(doc(db, 'users', user.uid, 'subjects', targetSubj.id), {
- assessments: updatedAssessments
- }).catch(() => {});
- }
- }
- persistJokerPendingForSemester(selectedSemester, null);
- setJokerDate('');
- setJokerTime('');
- setJokerNewScore('');
- jokerModalInitialRef.current = normalizeJokerSnapshot({ date: '', time: '', score: '' });
- setIsJokerUnsavedWarningOpen(false);
- setJokerModalStep('select');
- showToast('Joker ZH kijelölés törölve.');
+ showToast('A Joker ZH kijelölése csak egyszer választható, nem törölhető.');
  };
 
  const handleSaveJokerZh = async (e) => {
  if (e && e.preventDefault) e.preventDefault();
  if (!user || !jokerSubjectId || !jokerAssessmentId || jokerNewScore === '' || isSavingJoker) return;
+
+ if (activeJokerInfo) {
+ showToast('Ebben a félévben már megírtad a Joker ZH-t, többször nem lehet.');
+ closeJokerModalForce();
+ return;
+ }
 
  const targetSubj = semesterSubjects.find(s => s.id === jokerSubjectId);
  if (!targetSubj) return;
@@ -6085,38 +6076,9 @@ export default function App() {
 
  setIsSavingJoker(true);
  try {
- const batch = writeBatch(db);
- const isSwitchingFromAnotherZh =
- activeJokerInfo && activeJokerInfo.assessment.id !== targetZh.id;
-
- if (isSwitchingFromAnotherZh && activeJokerInfo.subject.id !== targetSubj.id) {
- const prevSubj = activeJokerInfo.subject;
- const restoredPrevAssessments = (prevSubj.assessments || []).map(a => {
- if (a.id !== activeJokerInfo.assessment.id) return a;
- const { isJokerRewritten, jokerOriginalAchieved, jokerDate: _jd, jokerTime: _jt, ...rest } = a;
- return {
- ...rest,
- achieved: jokerOriginalAchieved !== undefined ? jokerOriginalAchieved : null
- };
- });
- batch.update(doc(db, 'users', user.uid, 'subjects', prevSubj.id), {
- assessments: restoredPrevAssessments
- });
- }
-
  const updatedTargetAssessments = (targetSubj.assessments || []).map(a => {
- if (isSwitchingFromAnotherZh && activeJokerInfo.subject.id === targetSubj.id && a.id === activeJokerInfo.assessment.id) {
- const { isJokerRewritten, jokerOriginalAchieved, jokerDate: _jd, jokerTime: _jt, ...rest } = a;
- return {
- ...rest,
- achieved: jokerOriginalAchieved !== undefined ? jokerOriginalAchieved : null
- };
- }
-
- if (a.id === targetZh.id) {
- const origVal = a.isJokerRewritten
- ? (a.jokerOriginalAchieved !== undefined ? a.jokerOriginalAchieved : null)
- : (a.achieved !== undefined && a.achieved !== '' ? a.achieved : null);
+ if (a.id !== targetZh.id) return a;
+ const origVal = a.achieved !== undefined && a.achieved !== '' ? a.achieved : null;
  return {
  ...a,
  achieved: parsedNew,
@@ -6125,22 +6087,17 @@ export default function App() {
  jokerDate: normDate,
  jokerTime: normTime
  };
- }
- return a;
  });
 
- batch.update(doc(db, 'users', user.uid, 'subjects', targetSubj.id), {
+ await updateDoc(doc(db, 'users', user.uid, 'subjects', targetSubj.id), {
  assessments: updatedTargetAssessments
  });
-
- await batch.commit();
 
  persistJokerPendingForSemester(selectedSemester, null);
 
  setSimScores(prev => {
  const copy = { ...prev };
  delete copy[targetZh.id];
- if (activeJokerInfo) delete copy[activeJokerInfo.assessment.id];
  return copy;
  });
 
@@ -6154,33 +6111,8 @@ export default function App() {
  }
  };
 
- const handleRevertJokerZh = async (subj, assessmentId) => {
- if (!user || !subj || !assessmentId || isSavingJoker) return;
- setIsSavingJoker(true);
- try {
- const updatedAssessments = (subj.assessments || []).map(a => {
- if (a.id !== assessmentId) return a;
- const { isJokerRewritten, jokerOriginalAchieved, jokerDate: _jd, jokerTime: _jt, ...rest } = a;
- return {
- ...rest,
- achieved: jokerOriginalAchieved !== undefined ? jokerOriginalAchieved : null
- };
- });
- await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
- assessments: updatedAssessments
- });
- setSimScores(prev => {
- const copy = { ...prev };
- delete copy[assessmentId];
- return copy;
- });
- closeJokerModalForce();
- showToast('Joker ZH visszavonva, az eredeti pontszám visszaállítva.');
- } catch (err) {
- alert('Hiba a Joker ZH visszavonásakor: ' + err.message);
- } finally {
- setIsSavingJoker(false);
- }
+ const handleRevertJokerZh = async () => {
+ showToast('A megírt Joker ZH nem vonható vissza, egy félévben csak egyszer használható fel.');
  };
 
  const handleSaveSubject = async (e) => {
@@ -7012,8 +6944,14 @@ export default function App() {
  (subjSem && jokerPendingBySem[subjSem]) ||
  (subjCanonSem && jokerPendingBySem[subjCanonSem]) ||
  null;
+ const hasRewrittenJokerInSubjSem = subjects.some(
+ s =>
+ (s.semester === subjSem || (subjCanonSem && getCanonicalSemesterCode(s.semester) === subjCanonSem)) &&
+ (s.assessments || []).some(a => a.isJokerRewritten)
+ );
  const isCompletingPendingJokerHere = Boolean(
  !isSim &&
+ !hasRewrittenJokerInSubjSem &&
  itemModal.category === 'ZH' &&
  parsedAchieved !== null &&
  pendingForSubjSem &&
@@ -9530,7 +9468,12 @@ export default function App() {
     showToast('Add meg a Joker ZH elért pontszámát!');
     return;
    }
-   const isCompletingPendingJokerHere = Boolean(isPendingJokerMatch && parsedVal !== null);
+   const hasRewrittenJokerInSubjSem = curSubjects.some(
+    s =>
+     (s.semester === subjSem || (subjCanonSem && getCanonicalSemesterCode(s.semester) === subjCanonSem)) &&
+     (s.assessments || []).some(a => a.isJokerRewritten)
+   );
+   const isCompletingPendingJokerHere = Boolean(!hasRewrittenJokerInSubjSem && isPendingJokerMatch && parsedVal !== null);
 
    const updated = existing.map(a => {
     if (a.id !== assessmentId) return a;
@@ -11681,20 +11624,7 @@ export default function App() {
  : 'nincs rögzítve'}
  </strong>
  </span>
- <button
- data-no-glass="true"
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- handleRevertJokerZh(activeSubject, item.id);
- }}
- title="Joker ZH visszavonása"
- className={`ml-1 underline font-bold hover:opacity-80 cursor-pointer ${
- darkMode ? 'text-violet-300' : 'text-violet-700'
- }`}
- >
- Visszavonás
- </button>
+
  </div>
  )}
  </div>
@@ -12524,7 +12454,7 @@ export default function App() {
  <p className={`text-xs leading-relaxed ${
  darkMode ? 'text-violet-200/90' : 'text-violet-900'
  }`}>
- A(z) <strong>{st.pendingJokerZhTitle}</strong> ki van választva Joker ZH újraírásra, ezért a tárgy addig várakozó állapotban marad és nem kerül automatikusan bukott vagy vizsga módba, amíg a Joker ZH eredményét nem rögzíted (vagy nem törlöd a kijelölést).
+ A(z) <strong>{st.pendingJokerZhTitle}</strong> ki van választva Joker ZH újraírásra, ezért a tárgy addig várakozó állapotban marad és nem kerül automatikusan bukott vagy vizsga módba, amíg a Joker ZH eredményét nem rögzíted.
  </p>
  </div>
  )}
@@ -17205,7 +17135,7 @@ export default function App() {
  {selectedJokerForCapsule && (
  <span className="w-full pt-1.5 border-t border-white/25 text-[10px] sm:text-[11px] font-semibold text-white/95 leading-snug text-left whitespace-normal break-words block">
  {selectedJokerForCapsule.subject.name} — {selectedJokerForCapsule.assessment.title}
- {pendingJokerInfo ? ' (várakozik)' : ''}
+ {pendingJokerInfo ? ' (várakozik)' : ' (felhasználva)'}
  </span>
  )}
  </button>
@@ -21454,17 +21384,7 @@ export default function App() {
  <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-violet-600 text-white">
  Kiválasztott Joker ZH
  </span>
- <button
- data-no-glass="true"
- type="button"
- disabled={isSavingJoker}
- onClick={() => setJokerModalStep('select')}
- className={`text-[11px] font-bold underline hover:opacity-80 cursor-pointer ${
- darkMode ? 'text-violet-300' : 'text-violet-700'
- }`}
- >
- Másik ZH választása / Táblázat
- </button>
+
  </div>
  <p className={`text-sm font-extrabold pt-0.5 ${textStrong}`}>
  {selectedJokerSubject.name} — {selectedJokerZh.title}
@@ -21581,15 +21501,7 @@ export default function App() {
  </div>
 
  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/20">
- <button
- data-no-glass="true"
- type="button"
- disabled={isSavingJoker}
- onClick={handleClearPendingJokerSelection}
- className="text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
- >
- Kijelölés törlése
- </button>
+
  <div className="flex items-center gap-2 ml-auto">
  <button
  data-no-glass="true"
@@ -21637,15 +21549,7 @@ export default function App() {
  → Új pontszám: <strong>{formatHu(activeJokerInfo.assessment.achieved)} p</strong>
  </p>
  </div>
- <button
- type="button"
- disabled={isSavingJoker}
- onClick={() => handleRevertJokerZh(activeJokerInfo.subject, activeJokerInfo.assessment.id)}
- title="Joker ZH visszavonása"
- className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-violet-600 hover:bg-violet-500 text-white inline-flex items-center gap-1 transition cursor-pointer shrink-0 self-start"
- >
- <RotateCcw className="w-3 h-3" /> Visszavonás
- </button>
+
  </div>
  </div>
  )}
@@ -21657,7 +21561,7 @@ export default function App() {
  }`}>
  <Lightbulb className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
  <p>
- <strong>Hogyan működik?</strong> A táblázatban lévő pontszámok <strong>kattinthatók</strong>: válassz ki egy ZH-t a táblázatból (vagy az alatta lévő listából) a <strong>Joker ZH</strong> megírásához, majd mentsd el a kijelölést. Ezután nyugodtan bezárhatod a menüt, és később — miután megírtad a Joker ZH-t és megvan az eredményed — visszalépve már közvetlenül beírhatod az új pontszámot.
+ <strong>Hogyan működik?</strong> A táblázatban lévő pontszámok <strong>kattinthatók</strong>: válassz ki egy ZH-t a táblázatból (vagy az alatta lévő listából) a <strong>Joker ZH</strong> megírásához, majd mentsd el a kijelölést. Ezután nyugodtan bezárhatod a menüt, és később — miután megírtad a Joker ZH-t és megvan az eredményed — visszalépve már közvetlenül beírhatod az új pontszámot. <strong>Figyelem:</strong> egy félévben a Joker ZH-t csak egyszer lehet kiválasztani és megírni!
  </p>
  </div>
 

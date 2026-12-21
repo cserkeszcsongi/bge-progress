@@ -1,5 +1,13 @@
 export const APP_RELEASES = [
   {
+    version: 'v3.20.4',
+    date: '2026. 12. 21.',
+    time: '16:31',
+    changes: [
+      'Teljesítménybeli javítások'
+    ]
+  },
+  {
     version: 'v3.20.3',
     date: '2026. 12. 19.',
     time: '21:57',

@@ -16335,8 +16335,8 @@ export default function App() {
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    strictlyTodayDueItems.length > 0
     ? darkMode
-     ? 'bg-slate-900/55 border-amber-400/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-     : 'bg-white/62 border-amber-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+     ? 'bg-slate-900/88 border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_10px_26px_rgba(0,0,0,0.36)]'
+     : 'bg-white/92 border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.06)]'
     : bgCard
   }`}>
    <button
@@ -16402,8 +16402,7 @@ export default function App() {
     )}
    </button>
 
-   <AnimatedPresence show={Boolean(strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed)} variant="collapse" duration={220}>
-    {strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed && (
+   {strictlyTodayDueItems.length > 0 && !isTodayBoxCollapsed && (
      <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
       darkMode ? 'border-white/10' : 'border-slate-200/80'
      }`}>
@@ -16614,7 +16613,7 @@ export default function App() {
       })}
      </div>
     )}
-   </AnimatedPresence>
+
   </div>
  </section>
 
@@ -16623,8 +16622,8 @@ export default function App() {
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    awaitingGradingItems.length > 0
     ? darkMode
-     ? 'bg-slate-900/55 border-orange-500/45 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_rgba(0,0,0,0.38)]'
-     : 'bg-white/62 border-orange-400/75 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_28px_rgba(15,23,42,0.08)]'
+     ? 'bg-slate-900/88 border-orange-500/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_10px_26px_rgba(0,0,0,0.36)]'
+     : 'bg-white/92 border-orange-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.06)]'
     : `${bgCard} opacity-75`
   }`}>
    <button
@@ -16681,8 +16680,7 @@ export default function App() {
     )}
    </button>
 
-   <AnimatedPresence show={Boolean(awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed)} variant="collapse" duration={220}>
-    {awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed && (
+   {awaitingGradingItems.length > 0 && !isAwaitingBoxCollapsed && (
      <div className={`px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t space-y-2 ${
       darkMode ? 'border-white/10' : 'border-slate-200/80'
      }`}>
@@ -16760,7 +16758,7 @@ export default function App() {
       })}
      </div>
     )}
-   </AnimatedPresence>
+
   </div>
  </section>
  </div>

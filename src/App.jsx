@@ -4961,15 +4961,8 @@ export default function App() {
  ? +autoExamScoreNum.toFixed(2)
  : regularOsszElert;
 
- const parsedAutoExamMax = Number(subj.autoExamMax);
- const autoExamMax = (subj.autoExamMax !== null && subj.autoExamMax !== undefined && subj.autoExamMax !== '' && !isNaN(parsedAutoExamMax) && parsedAutoExamMax > 0)
- ? parsedAutoExamMax
- : 100;
-
- const parsedExamCourseMax = examItem ? Number(examItem.max) : NaN;
- const examCourseMax = (examItem && examItem.max !== null && examItem.max !== undefined && examItem.max !== '' && !isNaN(parsedExamCourseMax) && parsedExamCourseMax > 0)
- ? parsedExamCourseMax
- : 100;
+ const autoExamMax = 100;
+ const examCourseMax = 100;
 
  const osszMax = isExamCourse
  ? examCourseMax
@@ -6916,13 +6909,7 @@ export default function App() {
  const parsedAutoExamBonus = (itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined && !isNaN(Number(itemModal.bonusPoints)))
  ? Number(itemModal.bonusPoints)
  : null;
- const rawAutoMax = itemModal.max;
- const parsedAutoMaxNum = (rawAutoMax !== '' && rawAutoMax !== null && rawAutoMax !== undefined)
- ? Number(rawAutoMax)
- : null;
- const nextAutoExamMax = (parsedAutoMaxNum !== null && !isNaN(parsedAutoMaxNum) && parsedAutoMaxNum > 0)
- ? parsedAutoMaxNum
- : null;
+ const nextAutoExamMax = 100;
 
  const updatePayload = {
  autoExamScore: parsedAchieved,
@@ -6953,9 +6940,7 @@ export default function App() {
  const rawParsedMax = (itemModal.max === '' || itemModal.max === null || itemModal.max === undefined)
  ? null
  : Number(itemModal.max);
- const parsedMax = activeSubject.courseKind === 'exam'
- ? ((rawParsedMax !== null && !isNaN(rawParsedMax) && rawParsedMax > 0) ? rawParsedMax : 100)
- : rawParsedMax;
+ const parsedMax = activeSubject.courseKind === 'exam' ? 100 : rawParsedMax;
  const parsedBonus = (itemModal.category === 'ZH' && itemModal.bonusPoints !== '' && itemModal.bonusPoints !== null && itemModal.bonusPoints !== undefined)
  ? Number(itemModal.bonusPoints)
  : null;
@@ -11667,6 +11652,7 @@ export default function App() {
  <div className={`flex items-center gap-2 transition-opacity ${
  (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
  }`}>
+ {!st.isExamCourse && (
  <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
  darkMode
  ? 'bg-slate-900/80 border-slate-700 text-white'
@@ -11686,6 +11672,7 @@ export default function App() {
  {hasMax ? ` / ${formatHu(item.max)} p` : ' p'}
  </span>
  </span>
+ )}
 
  <span
  className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
@@ -12240,7 +12227,7 @@ export default function App() {
  <div className="grid grid-cols-1 gap-3 text-center">
  <div className={`p-4 rounded-xl border-2 ${darkMode ? 'bg-slate-800 border-amber-400/50' : 'bg-amber-50/60 border-amber-400'}`}>
  <div className="flex items-center justify-center gap-2 flex-wrap">
- <p className={`text-xs font-semibold uppercase ${textMuted}`}>{activeSubject.isIntensive ? 'Intenzív heti összpontszám' : 'Vizsgakurzus összpontszám'}</p>
+ <p className={`text-xs font-semibold uppercase ${textMuted}`}>{activeSubject.isIntensive ? 'Intenzív heti eredmény' : 'Vizsgakurzus eredménye'}</p>
  <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
  darkMode ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40' : 'bg-violet-100 text-violet-800 border border-violet-300'
  }`}>
@@ -12248,19 +12235,15 @@ export default function App() {
  </span>
  </div>
  <p className={`text-2xl font-extrabold mt-1 ${textStrong}`}>
- {st.hasExamScore ? formatHu(st.osszElert) : '?'}
- <span className={`text-sm font-normal ${textMuted}`}> / {formatHu(st.examCourseMax)} p</span>
+ {st.hasExamScore ? `${formatHu(st.osszElert)}%` : '? %'}
  </p>
- {osszSummaryPct !== null && st.hasExamScore && (
- <p className="text-xs font-bold text-amber-500 mt-1">{formatHu(osszSummaryPct)}%</p>
- )}
  </div>
  </div>
 
  <div>
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
  <h3 className={`font-bold text-sm sm:text-base ${textStrong}`}>Vizsgaeredmény</h3>
- <span className={`text-xs ${textMuted}`}>2-es határ: 59,5 pont • Max: {formatHu(st.examCourseMax)} pont • Max. 3 alkalom</span>
+ <span className={`text-xs ${textMuted}`}>2-es határ: 59,5% • Max. 3 alkalom</span>
  </div>
 
  {(activeSubject.assessments || []).filter(a => a.category === 'ZH').length === 0 ? (
@@ -12547,7 +12530,7 @@ export default function App() {
  VIZSGA
  </span>
  <span className="text-xs sm:text-sm font-extrabold">
- Automatikus vizsga mód (Max: {formatHu(st.autoExamMax)} p)
+ Automatikus vizsga mód (%)
  </span>
  <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
  darkMode ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'bg-amber-200 text-amber-950 border border-amber-500/50'
@@ -12556,14 +12539,14 @@ export default function App() {
  </span>
  </div>
  <span className="text-xs font-bold">
- 2-es határ: 59,5 pont
+ 2-es határ: 59,5%
  </span>
  </div>
 
  <p className={`text-xs leading-relaxed ${
  darkMode ? 'text-amber-200/90' : 'text-amber-950/90'
  }`}>
- Minden ZH eredményed rögzítve lett, de a ZH minimum vagy a megajánlott jegy ponthatára nem teljesült (félévközi összpont: <strong>{formatHu(st.regularOsszElert)} p</strong>). Írd be a vizsgán elért pontszámodat (és opcionálisan a dátumot/időpontot) a ceruza ikonra kattintva:
+ Minden ZH eredményed rögzítve lett, de a ZH minimum vagy a megajánlott jegy ponthatára nem teljesült (félévközi összpont: <strong>{formatHu(st.regularOsszElert)} p</strong>). Írd be a vizsgán elért százalékos eredményedet (és opcionálisan a dátumot/időpontot) a ceruza ikonra kattintva:
  </p>
 
  <div
@@ -12591,30 +12574,21 @@ export default function App() {
  )}
  </div>
  <p className={`text-[11px] ${textMuted}`}>
- 59,5 ponttól 2-es, 69,5-től 3-as, 79,5-től 4-es, 89,5-től 5-ös • 59,5 pont alatt „Tárgy nem lett teljesítve” (max. 3 vizsgaalkalom)
+ 59,5%-tól 2-es, 69,5%-tól 3-as, 79,5%-tól 4-es, 89,5%-tól 5-ös • 59,5% alatt „Tárgy nem lett teljesítve” (max. 3 vizsgaalkalom)
  </p>
  </div>
 
  <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
- <span className={`min-w-[4.75rem] text-right border rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-extrabold ${
- darkMode
- ? 'bg-slate-800 border-amber-500/60 text-white'
- : 'bg-amber-50 border-amber-500 text-slate-950'
- }`}>
- {st.hasAutoExamScore ? formatHu(st.osszElert) : '?'}
- <span className={`font-medium text-xs ${textMuted}`}> / {formatHu(st.autoExamMax)} p</span>
- </span>
-
  <span
- className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
+ className={`min-w-[4.5rem] px-3 text-center text-xs sm:text-sm font-extrabold py-1.5 rounded-lg ${
  st.hasAutoExamScore
  ? st.osszElert >= 59.5
  ? 'bg-emerald-500 text-white'
  : 'bg-rose-500 text-white'
- : darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'
+ : darkMode ? 'bg-slate-800 text-slate-400 border border-amber-500/40' : 'bg-amber-50 text-slate-600 border border-amber-400'
  }`}
  >
- {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '—'}
+ {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '? %'}
  </span>
 
  {st.canRewriteAutoExam && (
@@ -22174,32 +22148,41 @@ export default function App() {
  </div>
  </div>
 
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
- <div>
- <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>Elért pont</label>
- <input
- type="number"
- step="1"
- autoFocus
- placeholder="Üresen hagyható"
- value={itemModal.achieved}
- onChange={e => setItemModal({ ...itemModal, achieved: e.target.value })}
- className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${inputStyle}`}
- />
- </div>
+ <div className={`grid grid-cols-1 ${(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? '' : 'sm:grid-cols-2'} gap-3`}>
  <div>
  <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
- Max pont {(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? '(opcionális, alap: 100)' : '(opcionális)'}
+ {(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? 'Elért eredmény (%)' : 'Elért pont'}
+ </label>
+ <div className="relative">
+ <input
+ type="number"
+ step="any"
+ autoFocus
+ placeholder={(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? 'Pl. 74 (üresen hagyható)' : 'Üresen hagyható'}
+ value={itemModal.achieved}
+ onChange={e => setItemModal({ ...itemModal, achieved: e.target.value })}
+ className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? 'pr-9' : ''} ${inputStyle}`}
+ />
+ {(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) && (
+ <span className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-extrabold ${textMuted}`}>%</span>
+ )}
+ </div>
+ </div>
+ {!(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) && (
+ <div>
+ <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
+ Max pont (opcionális)
  </label>
  <input
  type="number"
  step="any"
- placeholder={(activeSubject?.courseKind === 'exam' || itemModal.isAutoExam) ? '100' : 'Üresen hagyható'}
+ placeholder="Üresen hagyható"
  value={itemModal.max}
  onChange={e => setItemModal({ ...itemModal, max: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 focus:outline-none disabled:opacity-60 ${inputStyle}`}
  />
  </div>
+ )}
  </div>
 
  {(itemModal.isAutoExam || itemModal.category === 'ZH') && (

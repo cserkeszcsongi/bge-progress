@@ -34,12 +34,20 @@ export const QuickScoreForm = memo(function QuickScoreForm({
     <input
      type="number"
      step="any"
-     placeholder={item.kind === 'joker_zh' ? 'Joker pont' : 'Elért pont'}
+     placeholder={
+      (item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga')
+       ? 'Elért %'
+       : item.kind === 'joker_zh'
+        ? 'Joker pont'
+        : 'Elért pont'
+     }
      value={inputVal}
      onChange={(e) => setDraft(e.target.value)}
      className={`w-full sm:w-28 border rounded-lg px-2.5 py-2 sm:py-1.5 text-sm sm:text-xs font-bold focus:outline-none ${inputStyle}`}
     />
-    {item.max !== null && (
+    {(item.kind === 'auto_exam' || item.badgeLabel === 'Vizsga') ? (
+     <span className={`ml-1.5 text-xs font-extrabold whitespace-nowrap ${textMuted}`}>%</span>
+    ) : item.max !== null && (
      <span className={`ml-1.5 text-xs font-semibold whitespace-nowrap ${textMuted}`}>
       / {formatHu(item.max)} p
      </span>

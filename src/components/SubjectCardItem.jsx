@@ -126,12 +126,12 @@ export const SubjectCardItem = memo(function SubjectCardItem({
    const effectiveNeeded2 = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
     ? Math.max(ms.needed, st.megajanlottZHHianyzik)
     : ms.needed;
-   nextGradeText = `${gradeLabelPrefix} 2-eshez még ${formatHu(effectiveNeeded2)} p kell`;
+   nextGradeText = `${gradeLabelPrefix} 2-eshez még ${formatHu(effectiveNeeded2)}${(st.isExamCourse || st.needsAutoExam) ? '%' : ' p'} kell`;
   } else {
    const effectiveNeededHigher = (!st.isExamCourse && !st.needsAutoExam && megajanlottMinZH > 0)
     ? Math.max(ms.needed, st.megajanlottZHHianyzik)
     : ms.needed;
-   nextGradeText = `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} még ${formatHu(effectiveNeededHigher)} p kell`;
+   nextGradeText = `${gradeLabelPrefix} ${gradeSuffix[ms.targetGrade]} még ${formatHu(effectiveNeededHigher)}${(st.isExamCourse || st.needsAutoExam) ? '%' : ' p'} kell`;
   }
  }
 
@@ -209,9 +209,15 @@ export const SubjectCardItem = memo(function SubjectCardItem({
      ) : (
       <div className="text-right shrink-0">
        <span className={`text-base sm:text-lg font-extrabold block leading-tight ${textStrong}`}>
-        {st.needsAutoExam && !st.hasAutoExamScore ? '?' : formatHu(st.osszElert)} p
-        {st.osszMax > 0 && (
-         <span className={`text-xs font-medium ${textMuted}`}> / {formatHu(st.osszMax)}</span>
+        {(st.isExamCourse || st.needsAutoExam) ? (
+         (st.isExamCourse ? st.hasExamScore : st.hasAutoExamScore) ? `${formatHu(st.osszElert)}%` : '? %'
+        ) : (
+         <>
+          {formatHu(st.osszElert)} p
+          {st.osszMax > 0 && (
+           <span className={`text-xs font-medium ${textMuted}`}> / {formatHu(st.osszMax)}</span>
+          )}
+         </>
         )}
        </span>
       </div>
@@ -228,7 +234,7 @@ export const SubjectCardItem = memo(function SubjectCardItem({
        VIZSGA
       </span>
       <span className="font-bold">
-       Max: 100 p • Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} p` : '—'}
+       Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '—'}
       </span>
      </div>
     )}
@@ -354,11 +360,10 @@ export const SubjectCardItem = memo(function SubjectCardItem({
          <span className="px-2 py-0.5 rounded text-[11px] font-extrabold uppercase tracking-wider bg-amber-700 text-white">
           VIZSGA{st.autoExamAttemptCount > 1 ? ` (${st.autoExamAttemptCount}./3)` : ''}
          </span>
-         <span className="text-xs font-bold">Max: 100 p</span>
         </div>
         <div className="text-right">
          <span className="text-xs font-extrabold">
-          Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)} / 100 p` : '? / 100 p'}
+          Elért: {st.hasAutoExamScore ? `${formatHu(st.osszElert)}%` : '? %'}
          </span>
          {!st.isFailed && (
           <span className="block text-[10px] font-semibold opacity-85">
@@ -382,14 +387,18 @@ export const SubjectCardItem = memo(function SubjectCardItem({
          <p className={`text-base sm:text-lg font-extrabold mt-0.5 ${
           darkMode ? 'text-white' : 'text-slate-950'
          }`}>
-          {st.isExamCourse
-           ? (st.hasExamScore ? formatHu(st.osszElert) : '?')
-           : (st.zhWrittenCount > 0 ? formatHu(st.regularOsszElert) : '?')}
-          <span className={`text-xs sm:text-sm font-medium ${
-           darkMode ? 'text-slate-400' : 'text-slate-600'
-          }`}>
-           {' '}/ {st.isExamCourse ? formatHu(st.examCourseMax) : (st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100')} p
-          </span>
+          {st.isExamCourse ? (
+           st.hasExamScore ? `${formatHu(st.osszElert)}%` : '? %'
+          ) : (
+           <>
+            {st.zhWrittenCount > 0 ? formatHu(st.regularOsszElert) : '?'}
+            <span className={`text-xs sm:text-sm font-medium ${
+             darkMode ? 'text-slate-400' : 'text-slate-600'
+            }`}>
+             {' '}/ {st.regularOsszMax > 0 ? formatHu(st.regularOsszMax) : '100'} p
+            </span>
+           </>
+          )}
          </p>
         </div>
        </div>
@@ -450,7 +459,7 @@ export const SubjectCardItem = memo(function SubjectCardItem({
           <span className={`flex items-center gap-1 ${textMuted}`}>
            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
            {(st.isExamCourse || st.needsAutoExam) ? '2-es határ:' : 'Megajánlott:'}{' '}
-           <strong className="text-emerald-500">{formatHu(barMegajanlottMin)} p</strong>
+           <strong className="text-emerald-500">{formatHu(barMegajanlottMin)}{(st.isExamCourse || st.needsAutoExam) ? '%' : ' p'}</strong>
           </span>
          )}
         </div>

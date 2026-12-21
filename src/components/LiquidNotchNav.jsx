@@ -117,23 +117,31 @@ function LiquidNotchNavInner({
     vy: 0
   });
 
+  const lastAppliedPathRef = useRef('');
+
   // Imperatively apply notch SVG path, clipPath, and orb transform straight to DOM nodes
   const applyGeometryToDom = (width, cx, orbOffsetY, orbScaleX, orbScaleY, orbTiltDeg, notchDepth, notchHalfW) => {
-    const path = buildLiquidNotchPath(width, BAR_HEIGHT, BAR_RADIUS, cx, notchDepth, notchHalfW);
+    const roundedCx = Math.round(cx * 2) / 2;
+    const roundedDepth = Math.round(notchDepth * 2) / 2;
+    const roundedHalfW = Math.round(notchHalfW * 2) / 2;
+    const path = buildLiquidNotchPath(width, BAR_HEIGHT, BAR_RADIUS, roundedCx, roundedDepth, roundedHalfW);
 
-    if (shadowPathRef.current) {
-      shadowPathRef.current.setAttribute('d', path);
-    }
-    if (rimPathRef.current) {
-      rimPathRef.current.setAttribute('d', path);
-    }
-    if (glassSurfaceRef.current) {
-      const clipVal = `path("${path}")`;
-      glassSurfaceRef.current.style.clipPath = clipVal;
-      glassSurfaceRef.current.style.webkitClipPath = clipVal;
+    if (path !== lastAppliedPathRef.current) {
+      lastAppliedPathRef.current = path;
+      if (shadowPathRef.current) {
+        shadowPathRef.current.setAttribute('d', path);
+      }
+      if (rimPathRef.current) {
+        rimPathRef.current.setAttribute('d', path);
+      }
+      if (glassSurfaceRef.current) {
+        const clipVal = `path("${path}")`;
+        glassSurfaceRef.current.style.clipPath = clipVal;
+        glassSurfaceRef.current.style.webkitClipPath = clipVal;
+      }
     }
     if (orbRef.current) {
-      orbRef.current.style.transform = `translate3d(${(cx - ORB_SIZE / 2).toFixed(2)}px, ${orbOffsetY.toFixed(2)}px, 0) scale(${orbScaleX.toFixed(3)}, ${orbScaleY.toFixed(3)}) rotate(${orbTiltDeg.toFixed(2)}deg)`;
+      orbRef.current.style.transform = `translate3d(${(cx - ORB_SIZE / 2).toFixed(1)}px, ${orbOffsetY.toFixed(1)}px, 0) scale(${orbScaleX.toFixed(3)}, ${orbScaleY.toFixed(3)}) rotate(${orbTiltDeg.toFixed(1)}deg)`;
     }
   };
 
@@ -516,10 +524,14 @@ function LiquidNotchNavInner({
                 data-no-glass="true"
                 data-nav-pill="true"
                 onClick={() => {
-                  if (idx !== visualIndex) {
-                    setVisualIndex(idx);
+                  if (idx === visualIndex) {
+                    item.onClick();
+                    return;
                   }
-                  item.onClick();
+                  setVisualIndex(idx);
+                  requestAnimationFrame(() => {
+                    item.onClick();
+                  });
                 }}
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}

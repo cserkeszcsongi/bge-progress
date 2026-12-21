@@ -11582,7 +11582,7 @@ export default function App() {
  const totalItemScore = hasScore ? +(Number(eff) + bonusVal).toFixed(2) : null;
  const itemPct = hasMax ? formatPct(totalItemScore, item.max) : null;
  const isRewrittenExamAttempt = Boolean(st.isExamCourse && (rowIdx > 0 || item.isRewrittenExamAttempt));
- const isDimmed = Boolean(capMeta?.isExceedingCap || isRewrittenExamAttempt);
+ const isDimmed = Boolean(capMeta?.isExceedingCap);
  const isPartial = capMeta?.isPartialCap;
  const showRewriteExamCourseBtn = Boolean(
  st.isExamCourse &&
@@ -11598,7 +11598,9 @@ export default function App() {
  );
 
  let rowBorderBg = '';
- if (isDimmed) {
+ if (isRewrittenExamAttempt) {
+ rowBorderBg = darkMode ? 'border-rose-500/55 bg-rose-950/35' : 'border-rose-300 bg-rose-50/85';
+ } else if (isDimmed) {
  rowBorderBg = darkMode ? 'border-slate-800/80 bg-slate-900/40' : 'border-slate-200 bg-slate-100/80';
  } else if (item.isJokerRewritten) {
  rowBorderBg = darkMode ? 'border-violet-500/60 bg-violet-950/25' : 'border-violet-300 bg-violet-50/40';
@@ -11618,7 +11620,11 @@ export default function App() {
  (st.needsAutoExam || st.autoFailedByNoSignature || isDimmed) ? 'opacity-45 grayscale' : ''
  }`}>
  <div className="flex items-center gap-1.5 flex-wrap">
- <p className={`text-sm font-semibold break-words ${isDimmed ? textMuted : textStrong}`}>
+ <p className={`text-sm font-semibold break-words ${
+ isRewrittenExamAttempt
+ ? (darkMode ? 'text-rose-200' : 'text-rose-900')
+ : isDimmed ? textMuted : textStrong
+ }`}>
  {item.title}
  </p>
  {bonusVal > 0 && (
@@ -11629,8 +11635,8 @@ export default function App() {
  </span>
  )}
  {isRewrittenExamAttempt ? (
- <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
+ <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+ darkMode ? 'bg-rose-500/25 text-rose-200 border-rose-500/50' : 'bg-rose-100 text-rose-800 border-rose-300'
  }`}>
  Korábbi sikertelen vizsga (újraírva)
  </span>
@@ -11710,7 +11716,9 @@ export default function App() {
 
  <span
  className={`min-w-[3.5rem] px-2 text-center text-xs font-bold py-1.5 rounded-lg ${
- isDimmed
+ isRewrittenExamAttempt
+ ? darkMode ? 'bg-rose-500/25 text-rose-200 border border-rose-500/50' : 'bg-rose-100 text-rose-800 border border-rose-300'
+ : isDimmed
  ? darkMode ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-500'
  : itemPct !== null
  ? itemPct >= 50
@@ -12687,38 +12695,33 @@ export default function App() {
  return (
  <div
  key={prevAttempt.id || `prev_auto_exam_${idx}`}
- className={`flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl border opacity-55 grayscale ${
+ className={`flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl border ${
  darkMode
- ? 'bg-slate-900/55 border-slate-700/70'
- : 'bg-white/60 border-slate-300/80'
+ ? 'bg-rose-950/35 border-rose-500/55'
+ : 'bg-rose-50/85 border-rose-300'
  }`}
  >
  <div className="min-w-0">
  <div className="flex items-center gap-2 flex-wrap">
- <p className={`text-xs sm:text-sm font-semibold ${textMuted}`}>
+ <p className={`text-xs sm:text-sm font-bold ${darkMode ? 'text-rose-200' : 'text-rose-900'}`}>
  {prevAttempt.title || `${attemptNum}. vizsga`}
  </p>
- <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
- darkMode ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-slate-200 text-slate-600'
+ <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+ darkMode ? 'bg-rose-500/25 text-rose-200 border-rose-500/50' : 'bg-rose-100 text-rose-800 border-rose-300'
  }`}>
  Korábbi sikertelen vizsga (újraírva)
  </span>
  </div>
  {(prevAttempt.date || prevAttempt.time) && (
- <p className={`text-[11px] mt-0.5 flex items-center gap-1 ${textMuted}`}>
+ <p className={`text-[11px] mt-0.5 flex items-center gap-1 ${darkMode ? 'text-rose-300/80' : 'text-rose-700/80'}`}>
  {prevAttempt.date || ''}{prevAttempt.date && prevAttempt.time ? ' • ' : ''}{prevAttempt.time || ''}
  </p>
  )}
  </div>
 
  <div className="flex items-center gap-2 ml-auto">
- <span className={`min-w-[4.5rem] text-right border rounded-lg px-2 py-1 text-xs font-bold ${
- darkMode ? 'bg-slate-900 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
- }`}>
- {formatHu(prevAttempt.achieved)} <span className="font-normal">/ {formatHu(prevAttempt.max || 100)} p</span>
- </span>
- <span className={`min-w-[3.25rem] px-2 text-center text-xs font-bold py-1 rounded-lg ${
- darkMode ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600'
+ <span className={`min-w-[3.5rem] px-2.5 text-center text-xs font-extrabold py-1 rounded-lg border ${
+ darkMode ? 'bg-rose-500/25 text-rose-200 border-rose-500/50' : 'bg-rose-100 text-rose-800 border-rose-300'
  }`}>
  {prevPct !== null ? `${formatHu(prevPct)}%` : '—'}
  </span>

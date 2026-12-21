@@ -1124,6 +1124,8 @@ export default function App() {
  const [isItemUnsavedWarningOpen, setIsItemUnsavedWarningOpen] = useState(false);
  const itemModalInitialRef = useRef(null);
  const [bucketModal, setBucketModal] = useState(null);
+ const [rewriteExamModal, setRewriteExamModal] = useState(null);
+ const [isSavingRewriteExam, setIsSavingRewriteExam] = useState(false);
 
  const APPLIED_UPDATE_KEY_STORAGE = 'bge_applied_update_key_v1';
  const [isNewVersionAvailable, setIsNewVersionAvailable] = useState(false);
@@ -6326,6 +6328,7 @@ export default function App() {
  );
 
  const isAnyModalOpen = Boolean(
+ rewriteExamModal ||
  bucketModal ||
  itemModal ||
  isSemesterModalOpen ||
@@ -6392,6 +6395,7 @@ export default function App() {
  if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
  if (isItemUnsavedWarningOpen) { setIsItemUnsavedWarningOpen(false); return; }
  if (itemModal) { requestCloseItemModal(); return; }
+ if (rewriteExamModal && !isSavingRewriteExam) { setRewriteExamModal(null); return; }
  if (bucketModal) { setBucketModal(null); return; }
  if (isSubjectModalOpen) {
  setIsSubjectModalOpen(false);
@@ -6533,6 +6537,7 @@ export default function App() {
   if (isSemesterStatsOpen) depth += 1;
   if (isSubjectModalOpen) depth += 1;
   if (itemModal) depth += 1;
+  if (rewriteExamModal) depth += 1;
   if (bucketModal) depth += 1;
   if (itemCustomSortModal) depth += 1;
   if (isCustomSortModalOpen) depth += 1;
@@ -6606,7 +6611,8 @@ export default function App() {
     closeItemModalForce();
     return;
    }
-   if (bucketModal) { setBucketModal(null); return; }
+   if (rewriteExamModal && !isSavingRewriteExam) { setRewriteExamModal(null); return; }
+ if (bucketModal) { setBucketModal(null); return; }
    if (isSubjectModalOpen) {
     if (!editingSubject?.id) {
      if (subjectModalMode === 'wizard') {
@@ -7056,11 +7062,9 @@ export default function App() {
  }
  };
 
- const handleRewriteExam = async (subj) => {
+ const handleRewriteExam = (subj) => {
  if (!user || !subj) return;
  const st = subjectStatsMap[subj.id] || calcStats(subj);
- const now = Date.now();
- const rand = () => Math.random().toString(36).slice(2, 6);
 
  if (subj.courseKind === 'exam') {
   const existing = toArraySafe(subj.assessments);
@@ -7070,92 +7074,122 @@ export default function App() {
    showToast('A BGE szabályzata szerint maximum 3 alkalommal lehet vizsgázni.');
    return;
   }
-
   const effScore = getEffectiveScore(currentActive);
   const hasScore = effScore !== null && effScore !== undefined && effScore !== '' && !isNaN(Number(effScore));
   if (!hasScore || Number(effScore) >= 59.5) return;
-
-  const nextAttemptNum = existing.length + 1;
-  const archivedCurrent = {
-   ...currentActive,
-   achieved: Number(effScore),
-   isRewrittenExamAttempt: true,
-   attemptNumber: existing.length === 1 ? 1 : (currentActive.attemptNumber || 1)
-  };
-
-  const newExamAttempt = {
-   id: `exam_${now}_${rand()}`,
-   category: 'ZH',
-   title: `${nextAttemptNum}. vizsga`,
-   date: '',
-   time: '',
-   max: 100,
-   achieved: null,
-   attemptNumber: nextAttemptNum
-  };
-
-  const updatedAssessments = [newExamAttempt, archivedCurrent, ...existing.slice(1)];
-
   if (isSim) {
-   setSimScores(prev => {
-    const next = { ...prev };
-    delete next[currentActive.id];
-    delete next[newExamAttempt.id];
-    return next;
-   });
    showToast('Szimulátor módban a vizsga újraírása csak valós adatbázis-mentéssel rögzíthető.');
    return;
   }
-
-  await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
-   assessments: updatedAssessments,
-   isFailed: false
+  captureScrollBeforeOverlay();
+  setRewriteExamModal({
+   subject: subj,
+   nextAttemptNum: existing.length + 1,
+   date: '',
+   time: ''
   });
-
-  showToast(`${nextAttemptNum}. vizsgaalkalom létrehozva! Add meg az új vizsga dátumát és időpontját.`);
   return;
  }
 
- // Automatic exam mode ('needsAutoExam') on regular courses
  if (!st.needsAutoExam || !st.canRewriteAutoExam) return;
  const history = Array.isArray(subj.autoExamHistory) ? subj.autoExamHistory : [];
  if (history.length >= 2) {
   showToast('A BGE szabályzata szerint maximum 3 alkalommal lehet vizsgázni.');
   return;
  }
-
- const currentAttemptNum = history.length + 1;
- const nextAttemptNum = currentAttemptNum + 1;
- const effAutoScore = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
- const archivedEntry = {
-  id: `auto_exam_hist_${now}_${rand()}`,
-  attemptNumber: currentAttemptNum,
-  title: `${currentAttemptNum}. vizsga`,
-  achieved: Number(effAutoScore),
-  max: st.autoExamMax || 100,
-  date: subj.autoExamDate || '',
-  time: subj.autoExamTime || ''
+ captureScrollBeforeOverlay();
+ setRewriteExamModal({
+  subject: subj,
+  nextAttemptNum: history.length + 2,
+  date: '',
+  time: ''
+ });
  };
 
- const updatedHistory = [archivedEntry, ...history];
+ const handleConfirmRewriteExam = async (e) => {
+ if (e && e.preventDefault) e.preventDefault();
+ if (!user || !rewriteExamModal || isSavingRewriteExam) return;
 
- if (isSim) {
-  setSimScores(prev => {
-   const next = { ...prev };
-   delete next[`auto_exam_${subj.id}`];
-   return next;
-  });
+ const { subject: subj, nextAttemptNum, date, time } = rewriteExamModal;
+ const normDate = normalizeDateToIso(date) || String(date || '').trim();
+ const normTime = time ? (parseKeyboardAttendanceTime(time) || normalizeTimeHHMM(time, '')) : '';
+ if (!normDate) {
+  showToast('Add meg a következő vizsga dátumát!');
+  return;
  }
 
- await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
-  autoExamHistory: updatedHistory,
-  autoExamScore: null,
-  autoExamDate: '',
-  autoExamTime: '',
-  isFailed: false
- });
+ setIsSavingRewriteExam(true);
+ try {
+  const st = subjectStatsMap[subj.id] || calcStats(subj);
+  const now = Date.now();
+  const rand = () => Math.random().toString(36).slice(2, 6);
 
- showToast(`${nextAttemptNum}. vizsgaalkalom létrehozva! Válaszd ki az új vizsga dátumát és időpontját.`);
+  if (subj.courseKind === 'exam') {
+   const existing = toArraySafe(subj.assessments);
+   const currentActive = existing[0] || null;
+   if (!currentActive || existing.length >= 3) return;
+   const effScore = getEffectiveScore(currentActive);
+   const archivedCurrent = {
+    ...currentActive,
+    achieved: Number(effScore),
+    isRewrittenExamAttempt: true,
+    attemptNumber: existing.length === 1 ? 1 : (currentActive.attemptNumber || 1)
+   };
+   const newExamAttempt = {
+    id: `exam_${now}_${rand()}`,
+    category: 'ZH',
+    title: `${nextAttemptNum}. vizsga`,
+    date: normDate,
+    time: normTime,
+    max: 100,
+    achieved: null,
+    attemptNumber: nextAttemptNum
+   };
+   const updatedAssessments = [newExamAttempt, archivedCurrent, ...existing.slice(1)];
+   await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
+    assessments: updatedAssessments,
+    isFailed: false
+   });
+   setRewriteExamModal(null);
+   showToast(`${nextAttemptNum}. vizsgaalkalom rögzítve: ${normDate}${normTime ? ` • ${normTime}` : ''}`);
+   return;
+  }
+
+  const history = Array.isArray(subj.autoExamHistory) ? subj.autoExamHistory : [];
+  if (history.length >= 2) return;
+  const currentAttemptNum = history.length + 1;
+  const effAutoScore = getEffectiveScore({ id: `auto_exam_${subj.id}`, achieved: subj.autoExamScore });
+  const archivedEntry = {
+   id: `auto_exam_hist_${now}_${rand()}`,
+   attemptNumber: currentAttemptNum,
+   title: `${currentAttemptNum}. vizsga`,
+   achieved: Number(effAutoScore),
+   max: st.autoExamMax || 100,
+   date: subj.autoExamDate || '',
+   time: subj.autoExamTime || ''
+  };
+  const updatedHistory = [archivedEntry, ...history];
+  if (isSim) {
+   setSimScores(prev => {
+    const next = { ...prev };
+    delete next[`auto_exam_${subj.id}`];
+    return next;
+   });
+  }
+  await updateDoc(doc(db, 'users', user.uid, 'subjects', subj.id), {
+   autoExamHistory: updatedHistory,
+   autoExamScore: null,
+   autoExamDate: normDate,
+   autoExamTime: normTime,
+   isFailed: false
+  });
+  setRewriteExamModal(null);
+  showToast(`${nextAttemptNum}. vizsgaalkalom rögzítve: ${normDate}${normTime ? ` • ${normTime}` : ''}`);
+ } catch (err) {
+  alert('Hiba a következő vizsga rögzítésekor: ' + err.message);
+ } finally {
+  setIsSavingRewriteExam(false);
+ }
  };
 
  const handleUndoRewriteExam = async (subj) => {
@@ -26620,6 +26654,92 @@ export default function App() {
   </div>
  </div>
 )}
+
+ {rewriteExamModal && (
+ <div
+ data-top-modal="true"
+ onClick={() => { if (!isSavingRewriteExam) setRewriteExamModal(null); }}
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+ >
+ <div
+ onClick={(e) => e.stopPropagation()}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-md md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ >
+ <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
+ <div className="min-w-0">
+ <h2 className="font-extrabold text-sm sm:text-base leading-tight">
+ {rewriteExamModal.nextAttemptNum}. vizsga időpontja
+ </h2>
+ <p className={`text-[11px] truncate ${modalHeaderSubtext}`}>
+ {rewriteExamModal.subject?.name} • {rewriteExamModal.nextAttemptNum}. / 3 alkalom
+ </p>
+ </div>
+ <button
+ data-no-glass="true"
+ type="button"
+ disabled={isSavingRewriteExam}
+ onClick={() => setRewriteExamModal(null)}
+ className={`p-1.5 cursor-pointer shrink-0 ${modalCloseBtn}`}
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </div>
+
+ <form onSubmit={handleConfirmRewriteExam} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+ <p className={`text-xs leading-relaxed ${textMuted}`}>
+ Add meg a következő vizsgaalkalom dátumát és időpontját! Az előző sikertelen eredmény megmarad előzményként, és az új vizsga automatikusan bekerül a naptárba is.
+ </p>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
+ Dátum *
+ </label>
+ <input
+ type="date"
+ required
+ autoFocus
+ value={rewriteExamModal.date}
+ onChange={(e) => setRewriteExamModal(prev => prev ? { ...prev, date: e.target.value } : prev)}
+ className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+
+ <div>
+ <label className={`block text-xs font-semibold mb-1 ${textMuted}`}>
+ Kezdési időpont (opcionális)
+ </label>
+ <input
+ type="time"
+ value={rewriteExamModal.time}
+ onChange={(e) => setRewriteExamModal(prev => prev ? { ...prev, time: e.target.value } : prev)}
+ className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 font-bold focus:outline-none ${inputStyle}`}
+ />
+ </div>
+ </div>
+
+ <div className="flex justify-end gap-2 pt-2">
+ <button
+ data-no-glass="true"
+ type="button"
+ disabled={isSavingRewriteExam}
+ onClick={() => setRewriteExamModal(null)}
+ className={`px-4 py-2 text-sm rounded-lg cursor-pointer ${textMuted}`}
+ >
+ Mégse
+ </button>
+ <button
+ type="submit"
+ disabled={isSavingRewriteExam || !rewriteExamModal.date}
+ className="px-4 py-2 text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg cursor-pointer disabled:opacity-50"
+ >
+ {isSavingRewriteExam ? 'Mentés...' : 'Vizsga rögzítése'}
+ </button>
+ </div>
+ </form>
+ </div>
+ </div>
+ )}
 
  </div>
  </>

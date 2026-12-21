@@ -157,6 +157,30 @@ import { LiquidNotchNav } from './components/LiquidNotchNav';
 import { QuickScoreForm } from './components/QuickScoreForm';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 
+const KeepAlivePane = memo(
+  function KeepAlivePane({ isActive, slideClass, prewarmKey, render }) {
+    const contentRef = useRef(null);
+    const lastPrewarmRef = useRef(prewarmKey);
+    if (isActive || contentRef.current === null || lastPrewarmRef.current !== prewarmKey) {
+      lastPrewarmRef.current = prewarmKey;
+      contentRef.current = render();
+    }
+    return (
+      <div
+        className={isActive ? slideClass : 'hidden'}
+        aria-hidden={!isActive ? 'true' : undefined}
+      >
+        {contentRef.current}
+      </div>
+    );
+  },
+  (prev, next) => {
+    if (prev.prewarmKey !== next.prewarmKey) return false;
+    if (!prev.isActive && !next.isActive) return true;
+    return false;
+  }
+);
+
 export default function App() {
  const [themeMode, setThemeMode] = useState(() => {
  const saved = localStorage.getItem('bge_theme');
@@ -3784,13 +3808,21 @@ export default function App() {
  };
 
  const navigateWithSlide = (targetView, targetSem = null, options = {}) => {
- if (!options.preserveNicknameEdit) {
+ if (!options.preserveNicknameEdit && isEditingNickname) {
  setIsEditingNickname(false);
  }
+ if (isHomePlusMenuOpen) {
  closeHomePlusMenuAnimated();
+ }
+ if (isCollectorMenuOpen) {
  closeCollectorMenuAnimated();
+ }
+ if (openItemSortMenuKey !== null) {
  setOpenItemSortMenuKey(null);
+ }
+ if (openItemSortMenuPos !== null) {
  setOpenItemSortMenuPos(null);
+ }
 
  const viewOrder = { home: 0, semester: 1, subject: 2, calendar: 3, menu: 4 };
  const currentIdx = viewOrder[activeView] ?? 0;
@@ -9765,9 +9797,6 @@ export default function App() {
  }, [activeView, isAnyModalOpen, calendarWeekStartIso]);
 
  const weeklyCalendarData = useMemo(() => {
-  if (activeView !== 'calendar' && !isCalendarSyncModalOpen) {
-   return { days: [], startIso: '', endIso: '', rangeLabel: '', isCurrentWeek: false, totalEvents: 0, countsByType: {} };
-  }
   const baseIso = normalizeDateToIso(calendarWeekStartIso) || getTodayIsoLocal();
   const [by, bm, bd] = baseIso.split('-').map(Number);
   const startDate = new Date(by, bm - 1, bd);
@@ -10056,8 +10085,6 @@ export default function App() {
   jokerPendingBySem,
   subjectStatsMap,
   visibleCountdowns,
-  activeView,
-  isCalendarSyncModalOpen,
   isSim,
   simScores
  ]);
@@ -10456,13 +10483,7 @@ export default function App() {
    : (weeklyCalendarData.countsByType[calendarTypeFilter] || 0);
 
   return (
-   <div
-    key="view-calendar"
-    onAnimationEnd={(e) => {
-     if (e.target === e.currentTarget && viewSlideDir !== 'none') setViewSlideDir('none');
-    }}
-    className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
-   >
+   <div>
     <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
      isOledMode
       ? 'bg-black text-white border-white/12'
@@ -10884,7 +10905,15 @@ export default function App() {
   );
  };
 
- if (!splashHidden) {
+ const shouldPreRenderAppUnderSplash = Boolean(
+ !splashHidden &&
+ user &&
+ !authLoading &&
+ !(isMaintenanceMode && !isAdmin) &&
+ !(showMaintenanceFinishedRefresh && !isAdmin)
+ );
+
+ if (!splashHidden && !shouldPreRenderAppUnderSplash) {
  return (
  <WavyLogoSplashScreen
  darkMode={darkMode}
@@ -13638,19 +13667,7 @@ export default function App() {
 
 
  const renderMenuPage = () => (
- <div
- key="view-menu"
- onAnimationEnd={() => {
-  if (viewSlideDir !== 'none') setViewSlideDir('none');
- }}
- className={
-  viewSlideDir === 'left'
-   ? 'bge-view-slide-left'
-   : viewSlideDir === 'right'
-   ? 'bge-view-slide-right'
-   : ''
- }
- >
+ <div>
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
  darkMode
  ? 'bg-slate-900/48 text-white border-white/15'
@@ -14590,6 +14607,17 @@ export default function App() {
 
 
  return (
+ <>
+ {!splashHidden && (
+ <WavyLogoSplashScreen
+ darkMode={darkMode}
+ isOledMode={isOledMode}
+ targetProgress={loadingTargetProgress}
+ isDataReady={isDataReady}
+ reduceAnimations={reduceAnimations}
+ onComplete={() => setSplashHidden(true)}
+ />
+ )}
  <div className={`bge-fluid-app ${reduceAnimations ? 'bge-reduce-motion' : ''} relative z-0 min-h-screen pb-32 sm:pb-28 transition-colors duration-300 ${bgPage}`}>
  <style>{`
  html, body {
@@ -14784,16 +14812,14 @@ export default function App() {
  }
  }
  .bge-view-slide-left {
- animation: bgeSlideFromRight 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
- will-change: transform, opacity;
+ animation: bgeSlideFromRight 180ms cubic-bezier(0.22, 1, 0.36, 1);
  }
  .bge-view-slide-right {
- animation: bgeSlideFromLeft 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
- will-change: transform, opacity;
+ animation: bgeSlideFromLeft 180ms cubic-bezier(0.22, 1, 0.36, 1);
  }
  @media (max-width: 767px) {
  .bge-view-slide-left {
- animation: bgeMobileSlideFromRight 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+ animation: bgeMobileSlideFromRight 160ms cubic-bezier(0.22, 1, 0.36, 1);
  }
  .bge-view-slide-right {
  animation: bgeMobileSlideFromLeft 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -15432,14 +15458,12 @@ export default function App() {
  )}
  </AnimatedPresence>
 
- {!isAnyModalOpen && (activeView === 'home' ? (
- <div
- key="view-home"
- onAnimationEnd={() => {
-  if (viewSlideDir !== 'none') setViewSlideDir('none');
- }}
- className={viewSlideDir === 'right' ? 'bge-view-slide-right' : viewSlideDir === 'left' ? 'bge-view-slide-left' : ''}
- >
+ <KeepAlivePane
+ isActive={!isAnyModalOpen && activeView === 'home'}
+ slideClass={viewSlideDir === 'right' ? 'bge-view-slide-right' : viewSlideDir === 'left' ? 'bge-view-slide-left' : ''}
+ prewarmKey={userDataLoaded ? 1 : 0}
+ render={() => (
+ <div>
  {isAdmin && isMaintenanceMode && (
  <div className="bg-amber-400 text-slate-950 text-xs font-bold px-3 sm:px-4 py-2 text-center flex flex-wrap items-center justify-center gap-2 shadow-sm">
  <Wrench className="w-4 h-4 shrink-0" />
@@ -16194,20 +16218,31 @@ export default function App() {
  </main>
 
  </div>
- ) : activeView === 'calendar' ? (
- renderCalendarPage()
- ) : activeView === 'menu' ? (
- renderMenuPage()
- ) : activeView === 'subject' && activeSubject ? (
- renderSubjectPage()
- ) : (
- <div
- key={`view-semester-${selectedSemester}`}
- onAnimationEnd={() => {
-  if (viewSlideDir !== 'none') setViewSlideDir('none');
- }}
- className={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
- >
+ )}
+ />
+
+ <KeepAlivePane
+ isActive={!isAnyModalOpen && activeView === 'calendar'}
+ slideClass={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+ prewarmKey={userDataLoaded ? 1 : 0}
+ render={renderCalendarPage}
+ />
+
+ <KeepAlivePane
+ isActive={!isAnyModalOpen && activeView === 'menu'}
+ slideClass={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+ prewarmKey={userDataLoaded ? 1 : 0}
+ render={renderMenuPage}
+ />
+
+ {!isAnyModalOpen && activeView === 'subject' && activeSubject && renderSubjectPage()}
+
+ <KeepAlivePane
+ isActive={!isAnyModalOpen && activeView === 'semester'}
+ slideClass={viewSlideDir === 'left' ? 'bge-view-slide-left' : viewSlideDir === 'right' ? 'bge-view-slide-right' : ''}
+ prewarmKey={userDataLoaded ? 1 : 0}
+ render={() => (
+ <div>
  <header className={`bge-dashboard-header sticky top-0 z-30 shadow-md border-b backdrop-blur-2xl transition-colors duration-200 ${
  darkMode
  ? 'bg-slate-900/48 text-white border-white/15'
@@ -17020,7 +17055,8 @@ export default function App() {
  </main>
 
  </div>
- ))}
+ )}
+ />
 
  {/* FIX POZÍCIÓJÚ LEBEGŐ GYŰJTŐ GOMBOK AZ ALSÓ NAVIGÁCIÓS SÁV FELETT */}
  {!isAnyModalOpen && (activeView === 'home' ? (
@@ -26605,5 +26641,6 @@ export default function App() {
 )}
 
  </div>
+ </>
  );
 }

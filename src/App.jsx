@@ -17326,7 +17326,7 @@ export default function App() {
  </div>
  ) : activeView === 'semester' ? (
  <>
- <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-3 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
+ <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-8 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
  {(isCollectorMenuOpen || isCollectorClosing) && (() => {
  const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
  return (
@@ -17407,37 +17407,31 @@ export default function App() {
  aria-expanded={isCollectorMenuOpen && !isCollectorClosing}
  title="Új tantárgy, Átlagszámoló, Joker ZH"
  aria-label="Eszközök kapszula"
- className={`w-12 sm:w-14 py-2.5 sm:py-3 lg:w-auto lg:h-[60px] lg:py-0 lg:px-4 rounded-full flex flex-col lg:flex-row items-center justify-center gap-1.5 lg:gap-2.5 transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
+ className={`w-12 sm:w-14 lg:w-[68px] py-2.5 sm:py-3 lg:py-4 rounded-full flex flex-col items-center justify-center gap-1.5 lg:gap-2.5 transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
  isCollectorMenuOpen
  ? 'bg-slate-900 text-amber-400 border-2 border-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.75)]'
  : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_26px_rgba(251,191,36,0.75)] hover:shadow-[0_0_34px_rgba(251,191,36,0.95)]'
  }`}
  >
  {isCollectorMenuOpen ? (
- <>
- <X className="w-6 h-6 stroke-[2.75] my-2 lg:my-0" />
- <span className="hidden lg:inline text-sm font-extrabold pr-0.5">Bezárás</span>
- </>
+ <X className="w-6 h-6 lg:w-7 lg:h-7 stroke-[2.75] my-2 lg:my-3" />
  ) : (
  <>
- <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <JokerIcon className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] text-slate-950" />
+ <span className="w-6 h-6 lg:w-9 lg:h-9 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <JokerIcon className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-slate-950" />
  </span>
- <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Calculator className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] stroke-[2.3] text-slate-950" />
+ <span className="w-6 h-6 lg:w-9 lg:h-9 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Calculator className="w-3.5 h-3.5 lg:w-5 lg:h-5 stroke-[2.3] text-slate-950" />
  </span>
- <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Plus className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] stroke-[2.75] text-slate-950" />
- </span>
- <span className="hidden lg:inline text-xs font-extrabold tracking-tight pl-0.5 pr-1 text-slate-950">
- Eszközök
+ <span className="w-6 h-6 lg:w-9 lg:h-9 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Plus className="w-3.5 h-3.5 lg:w-5 lg:h-5 stroke-[2.75] text-slate-950" />
  </span>
  </>
  )}
  {!isCollectorMenuOpen && pendingJokerInfo && (
- <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5">
+ <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 lg:h-4 lg:w-4">
  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-85" />
- <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-violet-600 border-2 border-white" />
+ <span className="relative inline-flex rounded-full h-3.5 w-3.5 lg:h-4 lg:w-4 bg-violet-600 border-2 border-white" />
  </span>
  )}
  </button>

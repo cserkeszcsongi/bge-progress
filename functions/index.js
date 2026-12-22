@@ -949,6 +949,52 @@ exports.onCountdownConfigWritten = onDocumentWritten(
   }
 );
 
+// 5. Új vagy aktivált kérdőív (appSurveys) azonnali push értesítés kiküldése minden felhasználónak (bezárt és nyitott appnál is)
+exports.onSurveyPublished = onDocumentWritten(
+  {
+    document: 'appSurveys/{surveyId}',
+    region: 'europe-west1'
+  },
+  async (event) => {
+    const afterSnap = event.data?.after;
+    if (!afterSnap || !afterSnap.exists) return;
+
+    const beforeData = event.data?.before?.exists ? (event.data.before.data() || {}) : {};
+    const afterData = afterSnap.data() || {};
+    const surveyId = event.params.surveyId;
+
+    // Csak akkor küldünk értesítést, ha a kérdőív most lett aktív (újként vagy aktiválással), és még nem ment ki rá push
+    const becameActive = afterData.active === true && beforeData.active !== true;
+    if (!becameActive || afterData.pushSentAtMs) return;
+
+    const tokens = await getTokensForAudience('all');
+    const nowMs = Date.now();
+
+    const tasks = [
+      afterSnap.ref.set({ pushSentAtMs: nowMs }, { merge: true })
+    ];
+
+    if (tokens.length > 0) {
+      const titleText = afterData.title ? `📋 Új kérdőív: ${afterData.title}` : '📋 Új kérdőív érkezett!';
+      const bodyText = String(
+        afterData.description ||
+        'Osztályozd a BGE Progress alkalmazást 1–5 skálán és írd meg a véleményed!'
+      ).slice(0, 180);
+
+      tasks.push(
+        sendMulticastWithCleanup(tokens, {
+          tag: `bge_survey_${surveyId}`,
+          title: titleText,
+          body: bodyText,
+          url: '/'
+        })
+      );
+    }
+
+    await Promise.all(tasks);
+  }
+);
+
 // Segédfüggvény: aktív tokenek lekérése célközönség ('all' | 'gazdinfo') alapján
 async function getTokensForAudience(audience = 'all') {
   let tokensQuery = db.collection('fcmTokens').where('enabled', '==', true);

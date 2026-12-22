@@ -160,10 +160,11 @@ function LiquidNotchNavInner({
 
   // Imperatively apply notch SVG path, clipPath, and orb transform straight to DOM nodes
   const applyGeometryToDom = (width, cx, orbOffsetY, orbScaleX, orbScaleY, orbTiltDeg, notchDepth, notchHalfW) => {
-    const roundedW = Math.round(width * 2) / 2;
-    const roundedCx = Math.round(cx * 2) / 2;
-    const roundedDepth = Math.round(notchDepth * 2) / 2;
-    const roundedHalfW = Math.round(notchHalfW * 2) / 2;
+    // 1px quantization on the clip-path avoids redundant backdrop-filter mask rebuilds while keeping motion smooth
+    const roundedW = Math.round(width);
+    const roundedCx = Math.round(cx);
+    const roundedDepth = Math.round(notchDepth);
+    const roundedHalfW = Math.round(notchHalfW);
     const lp = lastPathParamsRef.current;
 
     if (
@@ -387,54 +388,68 @@ function LiquidNotchNavInner({
   const initialPath = buildLiquidNotchPath(barWidth, BAR_HEIGHT, BAR_RADIUS, physRef.current.cx);
   const initialOrbTransform = `translate3d(${(physRef.current.cx - ORB_SIZE / 2).toFixed(1)}px, 0px, 0)`;
 
-  // Frosted Glass tokens matched to the app's header while staying GPU-friendly on mobile
+  // Consistent Frosted Glass tokens across Light, Dark, and OLED modes
   const barFillBg = isOledMode
-    ? '#000000'
+    ? 'rgba(6, 6, 8, 0.54)'
     : darkMode
-    ? 'rgba(15, 23, 42, 0.56)'
-    : 'rgba(255, 255, 255, 0.56)';
+    ? 'rgba(15, 23, 42, 0.48)'
+    : 'rgba(255, 255, 255, 0.52)';
+
+  const barGlassSheen = isOledMode
+    ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(251, 191, 36, 0.08) 100%)'
+    : darkMode
+    ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(251, 191, 36, 0.09) 100%)'
+    : 'linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0.18) 48%, rgba(251, 191, 36, 0.10) 100%)';
 
   const barAmbientShadow = isOledMode
-    ? '0 12px 24px rgba(0, 0, 0, 0.94)'
+    ? '0 12px 26px rgba(0, 0, 0, 0.92)'
     : darkMode
     ? '0 12px 28px rgba(2, 6, 23, 0.52)'
     : '0 10px 24px rgba(15, 23, 42, 0.14)';
 
   const strokeStart = isOledMode
-    ? 'rgba(255, 255, 255, 0.22)'
+    ? 'rgba(255, 255, 255, 0.26)'
     : darkMode
     ? 'rgba(255, 255, 255, 0.28)'
-    : 'rgba(255, 255, 255, 0.92)';
+    : 'rgba(255, 255, 255, 0.94)';
 
   const strokeMid = isOledMode
-    ? 'rgba(255, 255, 255, 0.12)'
+    ? 'rgba(251, 191, 36, 0.24)'
     : darkMode
     ? 'rgba(251, 191, 36, 0.24)'
-    : 'rgba(255, 255, 255, 0.65)';
+    : 'rgba(255, 255, 255, 0.68)';
 
   const strokeEnd = isOledMode
     ? 'rgba(255, 255, 255, 0.14)'
     : darkMode
     ? 'rgba(255, 255, 255, 0.12)'
-    : 'rgba(255, 255, 255, 0.78)';
+    : 'rgba(255, 255, 255, 0.80)';
 
-  // Pure GPU-composited orb styling (no nested moving backdrop-filter blur)
+  const glassBlurFilter = 'blur(18px) saturate(180%)';
+
+  // True Frosted Glass orb across Light, Dark, and OLED modes
   const orbStyle = isOledMode
     ? {
-        background: 'radial-gradient(circle at 32% 24%, rgba(251, 191, 36, 0.28), rgba(10, 10, 10, 0.96) 72%)',
-        border: '1px solid rgba(251, 191, 36, 0.58)',
-        boxShadow: '0 8px 20px rgba(0, 0, 0, 0.94), 0 0 16px rgba(251, 191, 36, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.24)'
+        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.22), rgba(251, 191, 36, 0.18) 44%, rgba(6, 6, 8, 0.62) 100%)',
+        border: '1px solid rgba(251, 191, 36, 0.55)',
+        boxShadow: '0 8px 20px rgba(0, 0, 0, 0.90), 0 0 18px rgba(251, 191, 36, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.34)',
+        backdropFilter: glassBlurFilter,
+        WebkitBackdropFilter: glassBlurFilter
       }
     : darkMode
     ? {
-        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.28), rgba(251, 191, 36, 0.22) 42%, rgba(15, 23, 42, 0.88) 100%)',
-        border: '1px solid rgba(251, 191, 36, 0.54)',
-        boxShadow: '0 8px 20px rgba(2, 6, 23, 0.48), 0 0 18px rgba(251, 191, 36, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.42)'
+        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.24), rgba(251, 191, 36, 0.18) 44%, rgba(15, 23, 42, 0.56) 100%)',
+        border: '1px solid rgba(251, 191, 36, 0.52)',
+        boxShadow: '0 8px 20px rgba(2, 6, 23, 0.48), 0 0 18px rgba(251, 191, 36, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.42)',
+        backdropFilter: glassBlurFilter,
+        WebkitBackdropFilter: glassBlurFilter
       }
     : {
-        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.96), rgba(254, 243, 199, 0.90) 56%, rgba(253, 230, 138, 0.82) 100%)',
+        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.86), rgba(254, 243, 199, 0.72) 55%, rgba(253, 230, 138, 0.52) 100%)',
         border: '1px solid rgba(245, 158, 11, 0.54)',
-        boxShadow: '0 8px 20px rgba(15, 23, 42, 0.14), 0 0 16px rgba(245, 158, 11, 0.20), inset 0 1px 1.5px rgba(255, 255, 255, 0.98)'
+        boxShadow: '0 8px 20px rgba(15, 23, 42, 0.14), 0 0 16px rgba(245, 158, 11, 0.20), inset 0 1px 1.5px rgba(255, 255, 255, 0.96)',
+        backdropFilter: glassBlurFilter,
+        WebkitBackdropFilter: glassBlurFilter
       };
 
   return (
@@ -448,11 +463,11 @@ function LiquidNotchNavInner({
     >
       <StaticNotchStyles />
 
-      {/* NOTE: No CSS `filter` on this wrapper so native backdrop-filter Frosted Glass blur remains active. */}
+      {/* NOTE: No CSS `filter` or `contain` on this wrapper so native backdrop-filter Frosted Glass blur samples the page behind cleanly. */}
       <div
         ref={barRef}
         className="bge-liquid-notch-nav pointer-events-auto relative w-full select-none"
-        style={{ height: `${BAR_HEIGHT}px`, contain: 'layout style' }}
+        style={{ height: `${BAR_HEIGHT}px` }}
       >
         {/* 0. Static GPU-friendly ambient shadow layer (replaces expensive per-frame SVG drop-shadow filter) */}
         <div
@@ -473,22 +488,14 @@ function LiquidNotchNavInner({
             clipPath: `path("${initialPath}")`,
             WebkitClipPath: `path("${initialPath}")`,
             backgroundColor: barFillBg,
-            backdropFilter: isOledMode ? 'none' : 'blur(16px) saturate(165%)',
-            WebkitBackdropFilter: isOledMode ? 'none' : 'blur(16px) saturate(165%)',
-            transform: 'translate3d(0, 0, 0)',
-            contain: 'layout paint style'
+            backdropFilter: glassBlurFilter,
+            WebkitBackdropFilter: glassBlurFilter
           }}
         >
-          {!isOledMode && (
-            <div
-              className="absolute inset-0"
-              style={{
-                background: darkMode
-                  ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(251, 191, 36, 0.09) 100%)'
-                  : 'linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(251, 191, 36, 0.10) 100%)'
-              }}
-            />
-          )}
+          <div
+            className="absolute inset-0"
+            style={{ background: barGlassSheen }}
+          />
         </div>
 
         {/* 2. Precision SVG specular rim following the concave Liquid Notch */}
@@ -516,7 +523,7 @@ function LiquidNotchNavInner({
           />
         </svg>
 
-        {/* 3. Floating Glass Orb driven imperatively via orbRef (100% GPU transform) */}
+        {/* 3. Floating Frosted Glass Orb driven imperatively via orbRef */}
         <div
           ref={orbRef}
           aria-hidden="true"
@@ -529,7 +536,6 @@ function LiquidNotchNavInner({
             transform: initialOrbTransform,
             transformOrigin: 'center center',
             willChange: 'transform',
-            backfaceVisibility: 'hidden',
             ...orbStyle
           }}
         >

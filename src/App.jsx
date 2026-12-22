@@ -14,7 +14,7 @@ import {
  Menu, Palette, ChevronDown, SlidersHorizontal, RefreshCw, Lightbulb, CheckCircle2,
  LayoutList, ArrowUpDown, GripVertical, ArrowUp, ArrowDown, Calculator,
  BarChart3, Users, FastForward, FileSpreadsheet, HelpCircle, Upload,
- Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays, Info, Eye
+ Download, Smartphone, Share, ShieldCheck, Lock, Database, Bell, BellRing, BellOff, Wrench, Home, Clock, CalendarDays, Info, Eye, ClipboardList
 } from 'lucide-react';
 import { getMessaging, getToken, onMessage, isSupported as isMessagingSupported } from 'firebase/messaging';
 import { auth, googleProvider, db } from './firebase';
@@ -156,6 +156,7 @@ import { SubjectCardItem } from './components/SubjectCardItem';
 import { LiquidNotchNav } from './components/LiquidNotchNav';
 import { QuickScoreForm } from './components/QuickScoreForm';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
+import { SurveyModal } from './components/SurveyModal';
 
 const KeepAlivePane = memo(
   function KeepAlivePane({ isActive, slideClass, prewarmKey, render }) {
@@ -206,6 +207,18 @@ export default function App() {
  const [statsLoading, setStatsLoading] = useState(true);
  const [isStatsMajorsExpanded, setIsStatsMajorsExpanded] = useState(false);
  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
+
+ const [surveysList, setSurveysList] = useState([]);
+ const [surveyModalMode, setSurveyModalMode] = useState(null); // null | 'admin' | 'fill'
+ const [surveyDismissedSession, setSurveyDismissedSession] = useState(false);
+ const [completedSurveyIds, setCompletedSurveyIds] = useState(() => {
+  try {
+   const raw = localStorage.getItem('bge_completed_surveys_v1');
+   return raw ? JSON.parse(raw) : [];
+  } catch {
+   return [];
+  }
+ });
 
  const [sortMode, setSortMode] = useState(() => localStorage.getItem('bge_subject_sort_mode') || 'custom');
  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
@@ -2118,6 +2131,84 @@ export default function App() {
    readByUids: arrayUnion(user.uid)
   }).catch(() => {});
  });
+ };
+
+ const activeSurvey = useMemo(
+  () => (surveysList || []).find(s => s && s.active === true) || null,
+  [surveysList]
+ );
+
+ useEffect(() => {
+  if (!user) {
+   setSurveysList([]);
+   return;
+  }
+  const unsubSurveys = onSnapshot(
+   collection(db, 'appSurveys'),
+   (snap) => {
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+    setSurveysList(list);
+   },
+   (err) => {
+    console.warn('Kérdőívek betöltési hiba:', err?.code || err?.message);
+   }
+  );
+  return () => unsubSurveys();
+ }, [user]);
+
+ useEffect(() => {
+  if (!user || !activeSurvey?.id) return;
+  if (completedSurveyIds.includes(activeSurvey.id)) return;
+  getDoc(doc(db, 'appSurveys', activeSurvey.id, 'responses', user.uid))
+   .then((snap) => {
+    if (snap.exists()) {
+     setCompletedSurveyIds(prev => {
+      if (prev.includes(activeSurvey.id)) return prev;
+      const next = [...prev, activeSurvey.id];
+      try { localStorage.setItem('bge_completed_surveys_v1', JSON.stringify(next)); } catch {}
+      return next;
+     });
+    }
+   })
+   .catch(() => {});
+ }, [user, activeSurvey?.id]);
+
+ useEffect(() => {
+  if (!user || !userDataLoaded || mustAcceptGdpr || mustSelectMajor) return;
+  if (isPastSemestersPromptOpen || isPastSemestersWizardMandatory || isGazdinfoOnboardingOpen || isWelcomeOpen || isTutorialOpen || isChangelogOpen || activeNoticePopup) return;
+  if (!activeSurvey?.id || surveyDismissedSession || surveyModalMode) return;
+  if (completedSurveyIds.includes(activeSurvey.id)) return;
+  const timer = setTimeout(() => {
+   setSurveyModalMode('fill');
+  }, 900);
+  return () => clearTimeout(timer);
+ }, [
+  user,
+  userDataLoaded,
+  mustAcceptGdpr,
+  mustSelectMajor,
+  isPastSemestersPromptOpen,
+  isPastSemestersWizardMandatory,
+  isGazdinfoOnboardingOpen,
+  isWelcomeOpen,
+  isTutorialOpen,
+  isChangelogOpen,
+  activeNoticePopup,
+  activeSurvey?.id,
+  surveyDismissedSession,
+  surveyModalMode,
+  completedSurveyIds
+ ]);
+
+ const handleSurveySubmitted = (surveyId) => {
+  if (!surveyId) return;
+  setCompletedSurveyIds(prev => {
+   if (prev.includes(surveyId)) return prev;
+   const next = [...prev, surveyId];
+   try { localStorage.setItem('bge_completed_surveys_v1', JSON.stringify(next)); } catch {}
+   return next;
+  });
  };
 
  const handleMarkNoticeAsRead = (noticeId) => {
@@ -6355,6 +6446,7 @@ export default function App() {
  isSemesterCompletedModalOpen ||
  isStatsModalOpen ||
  isAdminDashboardOpen ||
+ Boolean(surveyModalMode) ||
  isInstallGuideOpen ||
  mustAcceptGdpr ||
  isGdprModalOpen ||
@@ -6425,6 +6517,7 @@ export default function App() {
  if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
  if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
  if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
+ if (surveyModalMode) { if (surveyModalMode === 'fill') setSurveyDismissedSession(true); setSurveyModalMode(null); return; }
  if (isAdminDashboardOpen) { setIsAdminDashboardOpen(false); return; }
  if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
  if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
@@ -6558,6 +6651,7 @@ export default function App() {
   if (isCountdownModalOpen) depth += 1;
   if (isNotifSettingsModalOpen) depth += 1;
   if (isAdminDashboardOpen) depth += 1;
+  if (surveyModalMode) depth += 1;
   if (isStatsModalOpen) depth += 1;
   if (isFeedbackOpen) depth += 1;
   if (isTutorialOpen) depth += 1;
@@ -6694,6 +6788,7 @@ export default function App() {
    if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
    if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
    if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
+   if (surveyModalMode) { if (surveyModalMode === 'fill') setSurveyDismissedSession(true); setSurveyModalMode(null); return; }
    if (isAdminDashboardOpen) { setIsAdminDashboardOpen(false); return; }
    if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
    if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
@@ -14588,6 +14683,80 @@ export default function App() {
  </span>
  </button>
  )}
+ {activeSurvey && (
+ <button
+ type="button"
+ onClick={() => { captureScrollBeforeOverlay(); setSurveyModalMode('fill'); }}
+ className={`sm:col-span-2 w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+ !completedSurveyIds.includes(activeSurvey.id)
+  ? darkMode
+   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/50 shadow-sm'
+   : 'bg-emerald-50 hover:bg-emerald-100/80 text-emerald-900 border-emerald-400/70 shadow-sm'
+  : darkMode
+   ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
+   : 'bg-white/65 hover:bg-slate-100/80 text-slate-800 border-slate-200/90'
+ }`}
+ >
+ <span className="flex items-center gap-2.5 min-w-0">
+ <ClipboardList className="w-4 h-4 shrink-0 text-emerald-500" />
+ <span className="min-w-0">
+ <span className="block whitespace-normal break-words">{activeSurvey.title || 'App értékelése (Kérdőív)'}</span>
+ <span className={`block text-[11px] font-semibold ${textMuted}`}>
+ {completedSurveyIds.includes(activeSurvey.id) ? 'Már kitöltötted — köszönjük!' : '1–5 skálás értékelés + vélemény'}
+ </span>
+ </span>
+ </span>
+ <span className="flex items-center gap-2 shrink-0">
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+ !completedSurveyIds.includes(activeSurvey.id)
+  ? 'bg-emerald-500 text-white'
+  : darkMode
+   ? 'bg-slate-700 text-slate-300'
+   : 'bg-slate-200 text-slate-700'
+ }`}>
+ {completedSurveyIds.includes(activeSurvey.id) ? 'Kitöltve' : 'ÚJ'}
+ </span>
+ <ChevronRight className={`w-4 h-4 shrink-0 ${textMuted}`} />
+ </span>
+ </button>
+ )}
+ {isAdmin && (
+ <button
+ type="button"
+ onClick={() => { captureScrollBeforeOverlay(); setSurveyModalMode('admin'); }}
+ className={`sm:col-span-2 w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-extrabold border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+ activeSurvey
+  ? darkMode
+   ? 'bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border-amber-400/50 shadow-sm'
+   : 'bg-amber-50 hover:bg-amber-100/80 text-amber-900 border-amber-400/70 shadow-sm'
+  : darkMode
+   ? 'bg-slate-800/65 hover:bg-slate-800 text-slate-100 border-white/12'
+   : 'bg-white/65 hover:bg-slate-100/80 text-slate-800 border-slate-200/90'
+ }`}
+ >
+ <span className="flex items-center gap-2.5 min-w-0">
+ <ClipboardList className="w-4 h-4 shrink-0 text-amber-500" />
+ <span className="min-w-0">
+ <span className="block whitespace-normal break-words">Kérdőívek / Survey (Admin)</span>
+ <span className={`block text-[11px] font-semibold ${textMuted}`}>
+ {activeSurvey ? `Aktív: ${activeSurvey.title}` : '1–5 skálás + kifejtős kérdőívek létrehozása és eredmények'}
+ </span>
+ </span>
+ </span>
+ <span className="flex items-center gap-2 shrink-0">
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+ activeSurvey
+  ? 'bg-emerald-500 text-white'
+  : darkMode
+   ? 'bg-slate-700 text-slate-300'
+   : 'bg-slate-200 text-slate-700'
+ }`}>
+ {surveysList.length} db
+ </span>
+ <ChevronRight className={`w-4 h-4 shrink-0 ${textMuted}`} />
+ </span>
+ </button>
+ )}
  </div>
  </div>
 
@@ -18570,6 +18739,35 @@ export default function App() {
  modalCloseBtn={modalCloseBtn}
  />
  </AnimatedPresence>
+
+ {/* SURVEY / KÉRDŐÍV MODAL (ADMIN + KITÖLTÉS) */}
+ <SurveyModal
+ isOpen={Boolean(surveyModalMode)}
+ mode={surveyModalMode}
+ onClose={() => setSurveyModalMode(null)}
+ onDismissForSession={() => {
+  setSurveyDismissedSession(true);
+  setSurveyModalMode(null);
+ }}
+ user={user}
+ isAdmin={isAdmin}
+ userMajorLabel={userMajorObj?.label || ''}
+ surveys={surveysList}
+ activeSurvey={activeSurvey}
+ completedSurveyIds={completedSurveyIds}
+ onSurveySubmitted={handleSurveySubmitted}
+ showToast={showToast}
+ darkMode={darkMode}
+ isOledMode={isOledMode}
+ modalBackdrop={modalBackdrop}
+ modalCard={modalCard}
+ modalHeader={modalHeader}
+ modalCloseBtn={modalCloseBtn}
+ modalHeaderSubtext={modalHeaderSubtext}
+ textStrong={textStrong}
+ textMuted={textMuted}
+ inputStyle={inputStyle}
+ />
 
  {/* ÁTLAGSZÁMOLÓ MODAL */}
  <AnimatedPresence show={Boolean(isSemesterStatsOpen)} variant="modal" duration={240}>

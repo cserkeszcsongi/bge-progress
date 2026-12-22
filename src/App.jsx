@@ -6352,6 +6352,7 @@ export default function App() {
  Boolean(itemCustomSortModal) ||
  isAvgCalcOpen ||
  isSemesterStatsOpen ||
+ isSemesterCompletedModalOpen ||
  isStatsModalOpen ||
  isAdminDashboardOpen ||
  isInstallGuideOpen ||
@@ -6408,6 +6409,7 @@ export default function App() {
  if (isJokerModalOpen && !isSavingJoker) { requestCloseJokerModal(); return; }
  if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
+ if (isSemesterCompletedModalOpen) { setIsSemesterCompletedModalOpen(false); return; }
  if (isSemesterStatsOpen) { setIsSemesterStatsOpen(false); return; }
  if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
  if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
@@ -6535,6 +6537,7 @@ export default function App() {
   if (isJokerModalOpen) depth += 1;
   if (isAvgCalcOpen) depth += 1;
   if (isSemesterStatsOpen) depth += 1;
+  if (isSemesterCompletedModalOpen) depth += 1;
   if (isSubjectModalOpen) depth += 1;
   if (itemModal) depth += 1;
   if (rewriteExamModal) depth += 1;
@@ -6680,6 +6683,7 @@ export default function App() {
    if (isGdprModalOpen) { setIsGdprModalOpen(false); return; }
    if (isCustomSortModalOpen) { setIsCustomSortModalOpen(false); return; }
    if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
+ if (isSemesterCompletedModalOpen) { setIsSemesterCompletedModalOpen(false); return; }
  if (isSemesterStatsOpen) { setIsSemesterStatsOpen(false); return; }
    if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
    if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
@@ -8653,6 +8657,7 @@ export default function App() {
     setIsSemesterCompletedModalOpen(true);
    }
   } else {
+   lastCelebratedSemVisitRef.current = null;
    setIsSemesterCompletedModalOpen(false);
   }
  }, [activeView, user, userDataLoaded, selectedSemester, subjectsBySemesterMap, subjectStatsMap, jokerPendingBySem]);
@@ -15063,22 +15068,26 @@ export default function App() {
 
  @keyframes bgeConfettiFall {
  0% {
- transform: translate3d(0, -18px, 0) rotate(0deg);
- opacity: 1;
+ transform: translate3d(0, -24px, 0) rotate(0deg);
+ opacity: 0;
  }
- 75% {
- opacity: 1;
+ 10% {
+ opacity: 0.85;
+ }
+ 82% {
+ opacity: 0.85;
  }
  100% {
- transform: translate3d(var(--bge-drift, 18px), 280px, 0) rotate(var(--bge-rot, 540deg));
+ transform: translate3d(var(--bge-drift, 18px), 480px, 0) rotate(var(--bge-rot, 540deg));
  opacity: 0;
  }
  }
  .bge-confetti-piece {
  position: absolute;
- top: -12px;
+ top: -16px;
  border-radius: 2px;
- animation: bgeConfettiFall var(--bge-dur, 2.8s) cubic-bezier(0.22, 0.61, 0.36, 1) var(--bge-delay, 0s) infinite;
+ opacity: 0;
+ animation: bgeConfettiFall var(--bge-dur, 3.4s) linear var(--bge-delay, 0s) infinite both;
  will-change: transform, opacity;
  pointer-events: none;
  }
@@ -26523,8 +26532,10 @@ export default function App() {
  }
  `}</style>
  )}
+<AnimatedPresence show={Boolean(isSemesterCompletedModalOpen)} variant="modal" duration={220}>
 {isSemesterCompletedModalOpen && (
  <div
+  data-top-modal="true"
   className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
   onClick={() => setIsSemesterCompletedModalOpen(false)}
  >
@@ -26539,15 +26550,15 @@ export default function App() {
    }`}
   >
    {/* Confetti layer */}
-   <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 overflow-hidden">
-    {Array.from({ length: 28 }, (_, i) => {
+   <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden opacity-75">
+    {Array.from({ length: 24 }, (_, i) => {
      const colors = ['#10b981', '#fbbf24', '#38bdf8', '#a855f7', '#f43f5e', '#34d399'];
-     const leftPct = (i * 3.7 + (i % 5) * 1.9) % 100;
-     const widthPx = 6 + (i % 4) * 2;
-     const heightPx = 10 + (i % 3) * 4;
-     const dur = (2.3 + (i % 5) * 0.35).toFixed(2);
-     const delay = ((i % 7) * 0.22).toFixed(2);
-     const drift = (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 10);
+     const leftPct = ((i * 4.2 + (i % 5) * 2.1) % 94) + 3;
+     const widthPx = 6 + (i % 3) * 2;
+     const heightPx = 10 + (i % 3) * 3;
+     const dur = (3.0 + (i % 5) * 0.4).toFixed(2);
+     const delay = (-((i * 0.37) % 3.6)).toFixed(2);
+     const drift = (i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 9);
      const rot = (i % 2 === 0 ? 1 : -1) * (360 + (i % 3) * 180);
      return (
       <span
@@ -26580,7 +26591,7 @@ export default function App() {
      Félév teljesítve!
     </p>
     <p className={`text-xs sm:text-sm mt-2 mb-6 max-w-xs ${textMuted}`}>
-     Minden tantárgyadat sikeresen teljesítetted ebben a félévben ({formatSemesterLabel(selectedSemester)}), és nincs függőben lévő Joker ZH-d.
+     Minden tantárgyadat sikeresen teljesítetted ebben a félévben ({formatSemesterLabel(selectedSemester)}).
     </p>
 
     {/* Animated patterned "Megnézem az eredményeimet" button */}
@@ -26657,6 +26668,7 @@ export default function App() {
   </div>
  </div>
 )}
+</AnimatedPresence>
 
  {rewriteExamModal && (
  <div

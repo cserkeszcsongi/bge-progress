@@ -116,6 +116,7 @@ function LiquidNotchNavInner({
   const uid = useId().replace(/:/g, '');
   const barRef = useRef(null);
   const glassSurfaceRef = useRef(null);
+  const tabsContainerRef = useRef(null);
   const rimPathRef = useRef(null);
   const orbRef = useRef(null);
 
@@ -182,10 +183,14 @@ function LiquidNotchNavInner({
       if (rimPathRef.current) {
         rimPathRef.current.setAttribute('d', path);
       }
+      const clipVal = `path("${path}")`;
       if (glassSurfaceRef.current) {
-        const clipVal = `path("${path}")`;
         glassSurfaceRef.current.style.clipPath = clipVal;
         glassSurfaceRef.current.style.webkitClipPath = clipVal;
+      }
+      if (tabsContainerRef.current) {
+        tabsContainerRef.current.style.clipPath = clipVal;
+        tabsContainerRef.current.style.webkitClipPath = clipVal;
       }
     }
 
@@ -558,10 +563,16 @@ function LiquidNotchNavInner({
           />
         </div>
 
-        {/* 4. Interactive 4-column tab buttons (constant flex layout -> zero reflow on tap) */}
+        {/* 4. Interactive 4-column tab buttons clipped to the Liquid Notch so the notch physically masks icons as it passes */}
         <div
+          ref={tabsContainerRef}
           className="relative z-10 grid grid-cols-4 h-full items-stretch"
-          style={{ paddingLeft: `${PAD_X}px`, paddingRight: `${PAD_X}px` }}
+          style={{
+            paddingLeft: `${PAD_X}px`,
+            paddingRight: `${PAD_X}px`,
+            clipPath: `path("${initialPath}")`,
+            WebkitClipPath: `path("${initialPath}")`
+          }}
         >
           {items.map((item, idx) => {
             const isActive = idx === visualIndex;
@@ -585,7 +596,7 @@ function LiquidNotchNavInner({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                className={`relative flex flex-col items-center justify-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
+                className={`relative flex flex-col items-center justify-between pt-[6px] pb-[11px] min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
                   isActive
                     ? darkMode || isOledMode
                       ? 'text-amber-300'
@@ -597,19 +608,15 @@ function LiquidNotchNavInner({
               >
                 <span
                   aria-hidden="true"
-                  className={`flex items-center justify-center mb-1 transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.34,1.45,0.64,1)] ${
-                    isActive
-                      ? 'opacity-0 -translate-y-4 scale-50 pointer-events-none'
-                      : 'opacity-100 translate-y-0 scale-100'
-                  }`}
+                  className="flex items-center justify-center pointer-events-none"
                 >
-                  <ItemIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+                  <ItemIcon className="w-[17px] h-[17px] shrink-0" strokeWidth={2} />
                 </span>
                 <span
-                  className={`text-[10px] sm:text-[11px] leading-none truncate max-w-full px-0.5 transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.34,1.45,0.64,1)] ${
+                  className={`text-[10px] sm:text-[11px] leading-none truncate max-w-full px-0.5 transition-transform duration-200 ease-out ${
                     isActive
-                      ? 'font-extrabold tracking-tight translate-y-0.5 scale-[1.04]'
-                      : 'font-semibold opacity-90 translate-y-0 scale-100'
+                      ? 'font-extrabold tracking-tight scale-[1.04]'
+                      : 'font-semibold opacity-90 scale-100'
                   }`}
                 >
                   {item.label}

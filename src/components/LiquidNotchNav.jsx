@@ -9,6 +9,45 @@ const ORB_TOP = -21; // resting orb center at y = -1px, bottom at +19px
 const BASE_NOTCH_DEPTH = 25; // 6px liquid gap below resting orb
 const BASE_NOTCH_HALF_W = 38;
 
+const LIQUID_NOTCH_KEYFRAMES_CSS = `
+@keyframes bgeLiquidNotchRipple {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(0.76);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.48);
+  }
+}
+@keyframes bgeLiquidNotchIconSpring {
+  0% {
+    opacity: 0.2;
+    transform: translate3d(0, 0, 0) scale(0.58) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.14) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+.bge-liquid-notch-ripple {
+  animation: bgeLiquidNotchRipple 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.bge-liquid-notch-icon-spring {
+  animation: bgeLiquidNotchIconSpring 320ms cubic-bezier(0.34, 1.44, 0.64, 1) both;
+  will-change: transform, opacity;
+}
+`;
+
+const StaticNotchStyles = memo(function StaticNotchStyles() {
+  return <style>{LIQUID_NOTCH_KEYFRAMES_CSS}</style>;
+});
+
 /**
  * Generates an SVG path for a pill-shaped bar with a smooth, C1-continuous
  * concave "Liquid Notch" carved into the top edge centered at `cx`.
@@ -33,18 +72,18 @@ function buildLiquidNotchPath(width, height, radius, cx, depth = BASE_NOTCH_DEPT
   const c4x = rightX - dxR * 0.34;
 
   return [
-    `M ${r.toFixed(2)} 0`,
-    `L ${leftX.toFixed(2)} 0`,
-    `C ${c1x.toFixed(2)} 0, ${c2x.toFixed(2)} ${clampedDepth.toFixed(2)}, ${clampedCx.toFixed(2)} ${clampedDepth.toFixed(2)}`,
-    `C ${c3x.toFixed(2)} ${clampedDepth.toFixed(2)}, ${c4x.toFixed(2)} 0, ${rightX.toFixed(2)} 0`,
-    `L ${(w - r).toFixed(2)} 0`,
-    `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${w.toFixed(2)} ${r.toFixed(2)}`,
-    `L ${w.toFixed(2)} ${(h - r).toFixed(2)}`,
-    `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${(w - r).toFixed(2)} ${h.toFixed(2)}`,
-    `L ${r.toFixed(2)} ${h.toFixed(2)}`,
-    `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 0 ${(h - r).toFixed(2)}`,
-    `L 0 ${r.toFixed(2)}`,
-    `A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${r.toFixed(2)} 0`,
+    `M ${r.toFixed(1)} 0`,
+    `L ${leftX.toFixed(1)} 0`,
+    `C ${c1x.toFixed(1)} 0, ${c2x.toFixed(1)} ${clampedDepth.toFixed(1)}, ${clampedCx.toFixed(1)} ${clampedDepth.toFixed(1)}`,
+    `C ${c3x.toFixed(1)} ${clampedDepth.toFixed(1)}, ${c4x.toFixed(1)} 0, ${rightX.toFixed(1)} 0`,
+    `L ${(w - r).toFixed(1)} 0`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${w.toFixed(1)} ${r.toFixed(1)}`,
+    `L ${w.toFixed(1)} ${(h - r).toFixed(1)}`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${(w - r).toFixed(1)} ${h.toFixed(1)}`,
+    `L ${r.toFixed(1)} ${h.toFixed(1)}`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 0 ${(h - r).toFixed(1)}`,
+    `L 0 ${r.toFixed(1)}`,
+    `A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${r.toFixed(1)} 0`,
     'Z'
   ].join(' ');
 }
@@ -66,6 +105,7 @@ function LiquidNotchNavInner({
   activeView,
   darkMode,
   isOledMode,
+  hidden = false,
   navSemLabel,
   semesterTitle,
   onNavigateHome,
@@ -75,7 +115,6 @@ function LiquidNotchNavInner({
 }) {
   const uid = useId().replace(/:/g, '');
   const barRef = useRef(null);
-  const shadowPathRef = useRef(null);
   const glassSurfaceRef = useRef(null);
   const rimPathRef = useRef(null);
   const orbRef = useRef(null);
@@ -117,20 +156,28 @@ function LiquidNotchNavInner({
     vy: 0
   });
 
-  const lastAppliedPathRef = useRef('');
+  const lastPathParamsRef = useRef({ w: 0, cx: -1, depth: -1, halfW: -1 });
 
   // Imperatively apply notch SVG path, clipPath, and orb transform straight to DOM nodes
   const applyGeometryToDom = (width, cx, orbOffsetY, orbScaleX, orbScaleY, orbTiltDeg, notchDepth, notchHalfW) => {
+    const roundedW = Math.round(width * 2) / 2;
     const roundedCx = Math.round(cx * 2) / 2;
     const roundedDepth = Math.round(notchDepth * 2) / 2;
     const roundedHalfW = Math.round(notchHalfW * 2) / 2;
-    const path = buildLiquidNotchPath(width, BAR_HEIGHT, BAR_RADIUS, roundedCx, roundedDepth, roundedHalfW);
+    const lp = lastPathParamsRef.current;
 
-    if (path !== lastAppliedPathRef.current) {
-      lastAppliedPathRef.current = path;
-      if (shadowPathRef.current) {
-        shadowPathRef.current.setAttribute('d', path);
-      }
+    if (
+      lp.w !== roundedW ||
+      lp.cx !== roundedCx ||
+      lp.depth !== roundedDepth ||
+      lp.halfW !== roundedHalfW
+    ) {
+      lp.w = roundedW;
+      lp.cx = roundedCx;
+      lp.depth = roundedDepth;
+      lp.halfW = roundedHalfW;
+      const path = buildLiquidNotchPath(roundedW, BAR_HEIGHT, BAR_RADIUS, roundedCx, roundedDepth, roundedHalfW);
+
       if (rimPathRef.current) {
         rimPathRef.current.setAttribute('d', path);
       }
@@ -140,30 +187,38 @@ function LiquidNotchNavInner({
         glassSurfaceRef.current.style.webkitClipPath = clipVal;
       }
     }
+
     if (orbRef.current) {
       orbRef.current.style.transform = `translate3d(${(cx - ORB_SIZE / 2).toFixed(1)}px, ${orbOffsetY.toFixed(1)}px, 0) scale(${orbScaleX.toFixed(3)}, ${orbScaleY.toFixed(3)}) rotate(${orbTiltDeg.toFixed(1)}deg)`;
     }
   };
 
-  // Track responsive bar width via ResizeObserver
+  // Track responsive bar width via ResizeObserver (only snaps when width genuinely changes)
   useLayoutEffect(() => {
     const el = barRef.current;
     if (!el) return;
 
     const updateWidth = () => {
       const rect = el.getBoundingClientRect();
-      if (rect.width > 0) {
-        const nextW = rect.width;
-        barWidthRef.current = nextW;
-        setBarWidth((prev) => (Math.abs(prev - nextW) > 0.5 ? nextW : prev));
-        const snappedCx = getSlotCenterX(nextW, prevVisualIndexRef.current, 4);
-        hasMeasuredRef.current = true;
-        physRef.current.cx = snappedCx;
-        physRef.current.vx = 0;
-        physRef.current.bounceY = 0;
-        physRef.current.vy = 0;
-        applyGeometryToDom(nextW, snappedCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
+      if (rect.width <= 0) return;
+
+      const nextW = rect.width;
+      const widthChanged = Math.abs(barWidthRef.current - nextW) > 0.5;
+      if (hasMeasuredRef.current && !widthChanged) {
+        return;
       }
+
+      barWidthRef.current = nextW;
+      if (widthChanged) {
+        setBarWidth(nextW);
+      }
+      const snappedCx = getSlotCenterX(nextW, prevVisualIndexRef.current, 4);
+      hasMeasuredRef.current = true;
+      physRef.current.cx = snappedCx;
+      physRef.current.vx = 0;
+      physRef.current.bounceY = 0;
+      physRef.current.vy = 0;
+      applyGeometryToDom(nextW, snappedCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
     };
 
     updateWidth();
@@ -177,18 +232,38 @@ function LiquidNotchNavInner({
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
 
+  // Re-measure cleanly if bar becomes visible again after being hidden
+  useLayoutEffect(() => {
+    if (hidden) return;
+    const el = barRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && Math.abs(barWidthRef.current - rect.width) > 0.5) {
+      barWidthRef.current = rect.width;
+      setBarWidth(rect.width);
+      const snappedCx = getSlotCenterX(rect.width, prevVisualIndexRef.current, 4);
+      hasMeasuredRef.current = true;
+      physRef.current.cx = snappedCx;
+      physRef.current.vx = 0;
+      physRef.current.bounceY = 0;
+      physRef.current.vy = 0;
+      applyGeometryToDom(rect.width, snappedCx, 0, 1, 1, 0, BASE_NOTCH_DEPTH, BASE_NOTCH_HALF_W);
+    }
+  }, [hidden]);
+
   // Trigger liquid hop impulse + specular pulse when switching tabs
   useEffect(() => {
     if (prevVisualIndexRef.current !== visualIndex) {
       const tabJumpDist = Math.abs(visualIndex - prevVisualIndexRef.current);
       prevVisualIndexRef.current = visualIndex;
-      physRef.current.vy = -(165 + Math.min(tabJumpDist, 3) * 32);
+      physRef.current.vy = -(155 + Math.min(tabJumpDist, 3) * 28);
       setPulseCount((c) => c + 1);
     }
   }, [visualIndex]);
 
-  // Coupled underdamped spring loop running purely on DOM refs (0 React re-renders/frame)
+  // Coupled spring loop running purely on DOM refs (0 React re-renders/frame)
   useEffect(() => {
+    if (hidden) return;
     const widthNow = barWidthRef.current;
     const prefersReducedMotion =
       (typeof window !== 'undefined' &&
@@ -209,14 +284,16 @@ function LiquidNotchNavInner({
     let rafId = null;
     let lastTime = performance.now();
 
-    const stiffnessX = 245;
-    const dampingX = 19;
-    const stiffnessY = 310;
-    const dampingY = 17.5;
+    const stiffnessX = 330;
+    const dampingX = 27;
+    const stiffnessY = 360;
+    const dampingY = 23;
 
     const step = (now) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.036);
+      const rawDt = (now - lastTime) / 1000;
       lastTime = now;
+      // Guard against main-thread hitch spikes during React view transitions
+      const dt = rawDt > 0.048 ? 0.0167 : Math.max(0.004, Math.min(rawDt, 0.025));
 
       const p = physRef.current;
       const w = barWidthRef.current;
@@ -233,24 +310,24 @@ function LiquidNotchNavInner({
       p.bounceY += p.vy * dt;
 
       const speedX = Math.abs(p.vx);
-      const normSpeed = Math.min(1, speedX / 780);
+      const normSpeed = Math.min(1, speedX / 860);
 
-      const arcLift = -normSpeed * 6.5;
-      const orbOffsetY = Math.max(-13, Math.min(5, p.bounceY * 0.55 + arcLift));
+      const arcLift = -normSpeed * 6.0;
+      const orbOffsetY = Math.max(-12, Math.min(4.5, p.bounceY * 0.5 + arcLift));
 
-      const landingSquash = Math.max(0, p.bounceY) * 0.018;
-      const orbScaleX = 1 + normSpeed * 0.17 + landingSquash;
-      const orbScaleY = 1 - normSpeed * 0.11 - landingSquash * 0.75;
-      const orbTiltDeg = Math.max(-10, Math.min(10, p.vx * 0.014));
+      const landingSquash = Math.max(0, p.bounceY) * 0.016;
+      const orbScaleX = 1 + normSpeed * 0.14 + landingSquash;
+      const orbScaleY = 1 - normSpeed * 0.10 - landingSquash * 0.7;
+      const orbTiltDeg = Math.max(-9, Math.min(9, p.vx * 0.012));
 
-      const notchDepth = BASE_NOTCH_DEPTH + orbOffsetY * 0.45 - normSpeed * 2.2;
-      const notchHalfW = BASE_NOTCH_HALF_W + normSpeed * 6.5;
+      const notchDepth = BASE_NOTCH_DEPTH + orbOffsetY * 0.42 - normSpeed * 2.0;
+      const notchHalfW = BASE_NOTCH_HALF_W + normSpeed * 5.5;
 
       const isSettled =
-        Math.abs(dx) < 0.08 &&
-        Math.abs(p.vx) < 0.35 &&
-        Math.abs(p.bounceY) < 0.08 &&
-        Math.abs(p.vy) < 0.35;
+        Math.abs(dx) < 0.2 &&
+        Math.abs(p.vx) < 1.0 &&
+        Math.abs(p.bounceY) < 0.2 &&
+        Math.abs(p.vy) < 1.0;
 
       if (isSettled) {
         p.cx = targetCx;
@@ -269,7 +346,7 @@ function LiquidNotchNavInner({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [targetCx, visualIndex]);
+  }, [targetCx, visualIndex, hidden]);
 
   const items = [
     {
@@ -308,20 +385,20 @@ function LiquidNotchNavInner({
 
   const ActiveIcon = items[visualIndex]?.Icon || Home;
   const initialPath = buildLiquidNotchPath(barWidth, BAR_HEIGHT, BAR_RADIUS, physRef.current.cx);
-  const initialOrbTransform = `translate3d(${(physRef.current.cx - ORB_SIZE / 2).toFixed(2)}px, 0px, 0)`;
+  const initialOrbTransform = `translate3d(${(physRef.current.cx - ORB_SIZE / 2).toFixed(1)}px, 0px, 0)`;
 
-  // Frosted Glass tokens matched directly to the app's top header (.bge-dashboard-header)
+  // Frosted Glass tokens matched to the app's header while staying GPU-friendly on mobile
   const barFillBg = isOledMode
     ? '#000000'
     : darkMode
-    ? 'rgba(15, 23, 42, 0.48)'
-    : 'rgba(255, 255, 255, 0.44)';
+    ? 'rgba(15, 23, 42, 0.56)'
+    : 'rgba(255, 255, 255, 0.56)';
 
-  const siblingShadowFilter = isOledMode
-    ? 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.96))'
+  const barAmbientShadow = isOledMode
+    ? '0 12px 24px rgba(0, 0, 0, 0.94)'
     : darkMode
-    ? 'drop-shadow(0 12px 28px rgba(2, 6, 23, 0.52))'
-    : 'drop-shadow(0 10px 24px rgba(15, 23, 42, 0.14))';
+    ? '0 12px 28px rgba(2, 6, 23, 0.52)'
+    : '0 10px 24px rgba(15, 23, 42, 0.14)';
 
   const strokeStart = isOledMode
     ? 'rgba(255, 255, 255, 0.22)'
@@ -341,88 +418,51 @@ function LiquidNotchNavInner({
     ? 'rgba(255, 255, 255, 0.12)'
     : 'rgba(255, 255, 255, 0.78)';
 
+  // Pure GPU-composited orb styling (no nested moving backdrop-filter blur)
   const orbStyle = isOledMode
     ? {
-        background: 'radial-gradient(circle at 32% 24%, rgba(251, 191, 36, 0.26), rgba(10, 10, 10, 0.95) 70%)',
+        background: 'radial-gradient(circle at 32% 24%, rgba(251, 191, 36, 0.28), rgba(10, 10, 10, 0.96) 72%)',
         border: '1px solid rgba(251, 191, 36, 0.58)',
-        boxShadow: '0 8px 22px rgba(0, 0, 0, 0.95), 0 0 18px rgba(251, 191, 36, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.24)'
+        boxShadow: '0 8px 20px rgba(0, 0, 0, 0.94), 0 0 16px rgba(251, 191, 36, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.24)'
       }
     : darkMode
     ? {
-        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.24), rgba(251, 191, 36, 0.18) 44%, rgba(15, 23, 42, 0.54) 100%)',
-        border: '1px solid rgba(251, 191, 36, 0.52)',
-        boxShadow: '0 10px 24px rgba(2, 6, 23, 0.50), 0 0 22px rgba(251, 191, 36, 0.24), inset 0 1px 1.5px rgba(255, 255, 255, 0.42)',
-        backdropFilter: 'blur(26px) saturate(195%)',
-        WebkitBackdropFilter: 'blur(26px) saturate(195%)'
+        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.28), rgba(251, 191, 36, 0.22) 42%, rgba(15, 23, 42, 0.88) 100%)',
+        border: '1px solid rgba(251, 191, 36, 0.54)',
+        boxShadow: '0 8px 20px rgba(2, 6, 23, 0.48), 0 0 18px rgba(251, 191, 36, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.42)'
       }
     : {
-        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.86), rgba(254, 243, 199, 0.74) 55%, rgba(253, 230, 138, 0.56) 100%)',
+        background: 'radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.96), rgba(254, 243, 199, 0.90) 56%, rgba(253, 230, 138, 0.82) 100%)',
         border: '1px solid rgba(245, 158, 11, 0.54)',
-        boxShadow: '0 10px 24px rgba(15, 23, 42, 0.14), 0 0 18px rgba(245, 158, 11, 0.22), inset 0 1px 1.5px rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(26px) saturate(195%)',
-        WebkitBackdropFilter: 'blur(26px) saturate(195%)'
+        boxShadow: '0 8px 20px rgba(15, 23, 42, 0.14), 0 0 16px rgba(245, 158, 11, 0.20), inset 0 1px 1.5px rgba(255, 255, 255, 0.98)'
       };
 
   return (
     <nav
       data-bottom-nav-root="true"
       aria-label="Alsó navigációs sáv"
-      className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 pointer-events-none"
+      aria-hidden={hidden ? 'true' : undefined}
+      className={`fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 pointer-events-none ${
+        hidden ? 'hidden' : ''
+      }`}
     >
-      <style>{`
-        @keyframes bgeLiquidNotchRipple {
-          0% {
-            opacity: 0.72;
-            transform: scale(0.76);
-          }
-          100% {
-            opacity: 0;
-            transform: scale(1.48);
-          }
-        }
-        @keyframes bgeLiquidNotchIconSpring {
-          0% {
-            opacity: 0.2;
-            transform: scale(0.58) rotate(-14deg);
-          }
-          60% {
-            opacity: 1;
-            transform: scale(1.16) rotate(4deg);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1) rotate(0deg);
-          }
-        }
-        .bge-liquid-notch-ripple {
-          animation: bgeLiquidNotchRipple 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .bge-liquid-notch-icon-spring {
-          animation: bgeLiquidNotchIconSpring 360ms cubic-bezier(0.34, 1.48, 0.64, 1) both;
-        }
-      `}</style>
+      <StaticNotchStyles />
 
       {/* NOTE: No CSS `filter` on this wrapper so native backdrop-filter Frosted Glass blur remains active. */}
       <div
         ref={barRef}
         className="bge-liquid-notch-nav pointer-events-auto relative w-full select-none"
-        style={{ height: `${BAR_HEIGHT}px` }}
+        style={{ height: `${BAR_HEIGHT}px`, contain: 'layout style' }}
       >
-        {/* 0. Sibling ambient shadow layer */}
-        <svg
+        {/* 0. Static GPU-friendly ambient shadow layer (replaces expensive per-frame SVG drop-shadow filter) */}
+        <div
           aria-hidden="true"
-          width={barWidth}
-          height={BAR_HEIGHT}
-          viewBox={`0 0 ${barWidth} ${BAR_HEIGHT}`}
-          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-0"
-          style={{ filter: siblingShadowFilter }}
-        >
-          <path
-            ref={shadowPathRef}
-            d={initialPath}
-            fill={isOledMode ? '#000000' : darkMode ? 'rgba(2, 6, 23, 0.22)' : 'rgba(15, 23, 42, 0.06)'}
-          />
-        </svg>
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            borderRadius: `${BAR_RADIUS}px`,
+            boxShadow: barAmbientShadow
+          }}
+        />
 
         {/* 1. True Frosted Glass surface clipped to the concave Liquid Notch */}
         <div
@@ -433,8 +473,10 @@ function LiquidNotchNavInner({
             clipPath: `path("${initialPath}")`,
             WebkitClipPath: `path("${initialPath}")`,
             backgroundColor: barFillBg,
-            backdropFilter: isOledMode ? 'none' : 'blur(26px) saturate(190%)',
-            WebkitBackdropFilter: isOledMode ? 'none' : 'blur(26px) saturate(190%)'
+            backdropFilter: isOledMode ? 'none' : 'blur(16px) saturate(165%)',
+            WebkitBackdropFilter: isOledMode ? 'none' : 'blur(16px) saturate(165%)',
+            transform: 'translate3d(0, 0, 0)',
+            contain: 'layout paint style'
           }}
         >
           {!isOledMode && (
@@ -474,7 +516,7 @@ function LiquidNotchNavInner({
           />
         </svg>
 
-        {/* 3. Floating Frosted Glass Orb driven imperatively via orbRef */}
+        {/* 3. Floating Glass Orb driven imperatively via orbRef (100% GPU transform) */}
         <div
           ref={orbRef}
           aria-hidden="true"
@@ -487,6 +529,7 @@ function LiquidNotchNavInner({
             transform: initialOrbTransform,
             transformOrigin: 'center center',
             willChange: 'transform',
+            backfaceVisibility: 'hidden',
             ...orbStyle
           }}
         >
@@ -502,14 +545,14 @@ function LiquidNotchNavInner({
             key={items[visualIndex]?.key}
             className={`w-[19px] h-[19px] bge-liquid-notch-icon-spring ${
               darkMode || isOledMode
-                ? 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.58)]'
-                : 'text-amber-600 drop-shadow-[0_1px_4px_rgba(245,158,11,0.35)]'
+                ? 'text-amber-300'
+                : 'text-amber-600'
             }`}
             strokeWidth={2.35}
           />
         </div>
 
-        {/* 4. Interactive 4-column tab buttons */}
+        {/* 4. Interactive 4-column tab buttons (constant flex layout -> zero reflow on tap) */}
         <div
           className="relative z-10 grid grid-cols-4 h-full items-stretch"
           style={{ paddingLeft: `${PAD_X}px`, paddingRight: `${PAD_X}px` }}
@@ -536,9 +579,7 @@ function LiquidNotchNavInner({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                className={`relative flex flex-col items-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
-                  isActive ? 'justify-end pb-3' : 'justify-center'
-                } ${
+                className={`relative flex flex-col items-center justify-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 ${
                   isActive
                     ? darkMode || isOledMode
                       ? 'text-amber-300'
@@ -550,7 +591,7 @@ function LiquidNotchNavInner({
               >
                 <span
                   aria-hidden="true"
-                  className={`flex items-center justify-center mb-1 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  className={`flex items-center justify-center mb-1 transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.34,1.45,0.64,1)] ${
                     isActive
                       ? 'opacity-0 -translate-y-4 scale-50 pointer-events-none'
                       : 'opacity-100 translate-y-0 scale-100'
@@ -559,9 +600,9 @@ function LiquidNotchNavInner({
                   <ItemIcon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
                 </span>
                 <span
-                  className={`text-[10px] sm:text-[11px] leading-none truncate max-w-full px-0.5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  className={`text-[10px] sm:text-[11px] leading-none truncate max-w-full px-0.5 transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.34,1.45,0.64,1)] ${
                     isActive
-                      ? 'font-extrabold tracking-tight -translate-y-0.5 scale-[1.04]'
+                      ? 'font-extrabold tracking-tight translate-y-0.5 scale-[1.04]'
                       : 'font-semibold opacity-90 translate-y-0 scale-100'
                   }`}
                 >
@@ -582,6 +623,7 @@ export const LiquidNotchNav = memo(
     prev.activeView === next.activeView &&
     prev.darkMode === next.darkMode &&
     prev.isOledMode === next.isOledMode &&
+    prev.hidden === next.hidden &&
     prev.navSemLabel === next.navSemLabel &&
     prev.semesterTitle === next.semesterTitle
 );

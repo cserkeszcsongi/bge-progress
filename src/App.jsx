@@ -17248,7 +17248,7 @@ export default function App() {
 
  {/* FIX POZÍCIÓJÚ LEBEGŐ GYŰJTŐ GOMBOK AZ ALSÓ NAVIGÁCIÓS SÁV FELETT */}
  {!isAnyModalOpen && (activeView === 'home' ? (
- <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-4 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
+ <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-8 lg:right-[max(1.75rem,calc((100vw-72rem)/4-2rem))] z-30 flex flex-col items-end gap-3">
  {(isHomePlusMenuOpen || isHomePlusMenuClosing) && (
  <div className={`bge-liquid-glass-panel ${isHomePlusMenuClosing ? 'bge-liquid-glass-closing' : 'bge-liquid-glass-open'} w-72 sm:w-80 rounded-3xl border p-2.5 sm:p-3 shadow-2xl flex flex-col items-stretch gap-2 ${
  darkMode
@@ -17326,7 +17326,7 @@ export default function App() {
  </div>
  ) : activeView === 'semester' ? (
  <>
- <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-8 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
+ <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-8 lg:right-[max(1.75rem,calc((100vw-80rem)/4-2.125rem))] z-30 flex flex-col items-end gap-3">
  {(isCollectorMenuOpen || isCollectorClosing) && (() => {
  const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
  return (

@@ -76,40 +76,51 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // Frosted Glass Island container styling (Light, Dark, OLED)
+  // BGE Progress Frosted Glass Island styling matched to Light, Dark, and OLED modes
   const islandStyle = isOledMode
     ? {
-        backgroundColor: 'rgba(8, 8, 10, 0.72)',
-        border: '1px solid rgba(255, 255, 255, 0.14)',
-        boxShadow: '0 14px 32px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.10)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)'
+        backgroundColor: 'rgba(0, 0, 0, 0.78)',
+        backgroundImage:
+          'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 48%, rgba(251, 191, 36, 0.07) 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
+        boxShadow: '0 14px 34px rgba(0, 0, 0, 0.96), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+        backdropFilter: 'blur(22px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(180%)'
       }
     : darkMode
     ? {
-        backgroundColor: 'rgba(15, 23, 42, 0.64)',
-        border: '1px solid rgba(255, 255, 255, 0.14)',
-        boxShadow: '0 14px 32px rgba(2, 6, 23, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)'
+        backgroundColor: 'rgba(15, 23, 42, 0.56)',
+        backgroundImage:
+          'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(251, 191, 36, 0.08) 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.15)',
+        boxShadow: '0 14px 32px rgba(2, 6, 23, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+        backdropFilter: 'blur(22px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(190%)'
       }
     : {
-        backgroundColor: 'rgba(255, 255, 255, 0.74)',
-        border: '1px solid rgba(15, 23, 42, 0.08)',
-        boxShadow: '0 12px 30px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)'
+        backgroundColor: 'rgba(255, 255, 255, 0.64)',
+        backgroundImage:
+          'linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.24) 50%, rgba(251, 191, 36, 0.10) 100%)',
+        border: '1px solid rgba(255, 255, 255, 0.88)',
+        boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+        backdropFilter: 'blur(22px) saturate(190%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(190%)'
       };
 
-  // High-contrast Morphing Pill indicator styling
-  const pillStyle = darkMode || isOledMode
+  // BGE Progress signature Amber Morphing Pill indicator
+  const pillStyle = isOledMode
     ? {
-        backgroundColor: '#ffffff',
-        boxShadow: '0 4px 16px rgba(255, 255, 255, 0.20), 0 2px 8px rgba(0, 0, 0, 0.45)'
+        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+        boxShadow: '0 4px 18px rgba(251, 191, 36, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.36)'
+      }
+    : darkMode
+    ? {
+        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+        boxShadow: '0 4px 18px rgba(251, 191, 36, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38)'
       }
     : {
-        backgroundColor: '#0f172a',
-        boxShadow: '0 6px 18px rgba(15, 23, 42, 0.28)'
+        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+        boxShadow: '0 4px 14px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45)'
       };
 
   return (
@@ -167,12 +178,10 @@ function LiquidNotchNavInner({
                 }}
                 className={`relative z-10 h-full rounded-full flex items-center justify-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none overflow-hidden px-1 ${
                   isActive
-                    ? darkMode || isOledMode
-                      ? 'text-slate-950'
-                      : 'text-white'
+                    ? 'text-slate-950'
                     : darkMode || isOledMode
-                    ? 'text-slate-400 hover:text-slate-100'
-                    : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-slate-400 hover:text-amber-300'
+                    : 'text-slate-600 hover:text-slate-950'
                 }`}
               >
                 <ItemIcon

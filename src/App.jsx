@@ -15153,7 +15153,7 @@ export default function App() {
  className="hidden"
  />
  {/* ALSÓ 03 LIQUID NOTCH (LIQUID GLASS) NAVIGÁCIÓS SÁV */}
- {!isAnyModalOpen && (() => {
+ {(() => {
  const displayedSem =
   (activeView === 'semester' || activeView === 'subject')
    ? (selectedSemester || currentTargetSemester)
@@ -15164,6 +15164,7 @@ export default function App() {
  activeView={activeView}
  darkMode={darkMode}
  isOledMode={isOledMode}
+ hidden={isAnyModalOpen}
  navSemLabel={navSemLabel}
  semesterTitle={`${formatSemesterLabel(displayedSem)} megnyitása`}
  onNavigateHome={() => navigateWithSlide('home')}

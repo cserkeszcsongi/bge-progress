@@ -17248,7 +17248,7 @@ export default function App() {
 
  {/* FIX POZÍCIÓJÚ LEBEGŐ GYŰJTŐ GOMBOK AZ ALSÓ NAVIGÁCIÓS SÁV FELETT */}
  {!isAnyModalOpen && (activeView === 'home' ? (
- <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
+ <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-4 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
  {(isHomePlusMenuOpen || isHomePlusMenuClosing) && (
  <div className={`bge-liquid-glass-panel ${isHomePlusMenuClosing ? 'bge-liquid-glass-closing' : 'bge-liquid-glass-open'} w-72 sm:w-80 rounded-3xl border p-2.5 sm:p-3 shadow-2xl flex flex-col items-stretch gap-2 ${
  darkMode
@@ -17326,7 +17326,7 @@ export default function App() {
  </div>
  ) : activeView === 'semester' ? (
  <>
- <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
+ <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 lg:bottom-3 lg:right-[max(2.5rem,calc((100vw-80rem)/2+1rem))] z-30 flex flex-col items-end gap-3">
  {(isCollectorMenuOpen || isCollectorClosing) && (() => {
  const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
  return (
@@ -17407,24 +17407,30 @@ export default function App() {
  aria-expanded={isCollectorMenuOpen && !isCollectorClosing}
  title="Új tantárgy, Átlagszámoló, Joker ZH"
  aria-label="Eszközök kapszula"
- className={`w-12 sm:w-14 py-2.5 sm:py-3 rounded-full flex flex-col items-center justify-center gap-1.5 transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
+ className={`w-12 sm:w-14 py-2.5 sm:py-3 lg:w-auto lg:h-[60px] lg:py-0 lg:px-4 rounded-full flex flex-col lg:flex-row items-center justify-center gap-1.5 lg:gap-2.5 transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
  isCollectorMenuOpen
  ? 'bg-slate-900 text-amber-400 border-2 border-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.75)]'
  : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_26px_rgba(251,191,36,0.75)] hover:shadow-[0_0_34px_rgba(251,191,36,0.95)]'
  }`}
  >
  {isCollectorMenuOpen ? (
- <X className="w-6 h-6 stroke-[2.75] my-2" />
+ <>
+ <X className="w-6 h-6 stroke-[2.75] my-2 lg:my-0" />
+ <span className="hidden lg:inline text-sm font-extrabold pr-0.5">Bezárás</span>
+ </>
  ) : (
  <>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <JokerIcon className="w-3.5 h-3.5 text-slate-950" />
+ <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <JokerIcon className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] text-slate-950" />
  </span>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Calculator className="w-3.5 h-3.5 stroke-[2.3] text-slate-950" />
+ <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Calculator className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] stroke-[2.3] text-slate-950" />
  </span>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Plus className="w-3.5 h-3.5 stroke-[2.75] text-slate-950" />
+ <span className="w-6 h-6 lg:w-8 lg:h-8 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
+ <Plus className="w-3.5 h-3.5 lg:w-[17px] lg:h-[17px] stroke-[2.75] text-slate-950" />
+ </span>
+ <span className="hidden lg:inline text-xs font-extrabold tracking-tight pl-0.5 pr-1 text-slate-950">
+ Eszközök
  </span>
  </>
  )}

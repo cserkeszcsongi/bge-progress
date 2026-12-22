@@ -346,6 +346,8 @@ export default function App() {
  const [isSavingNotifPrefs, setIsSavingNotifPrefs] = useState(false);
  const initialNoticeIdsLoadedRef = useRef(false);
  const knownNoticeIdsRef = useRef(new Set());
+ const initialActiveSurveyIdsLoadedRef = useRef(false);
+ const knownActiveSurveyIdsRef = useRef(new Set());
  const firedNotifTagsRef = useRef(new Set());
 
  const isAdmin = useMemo(
@@ -2141,6 +2143,8 @@ export default function App() {
  useEffect(() => {
   if (!user) {
    setSurveysList([]);
+   initialActiveSurveyIdsLoadedRef.current = false;
+   knownActiveSurveyIdsRef.current = new Set();
    return;
   }
   const unsubSurveys = onSnapshot(
@@ -2149,12 +2153,38 @@ export default function App() {
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
     setSurveysList(list);
+
+    if (!initialActiveSurveyIdsLoadedRef.current) {
+     initialActiveSurveyIdsLoadedRef.current = true;
+     list.forEach(item => {
+      if (item?.id && item.active === true) knownActiveSurveyIdsRef.current.add(item.id);
+     });
+    } else {
+     list.forEach(item => {
+      if (!item?.id || item.active !== true || knownActiveSurveyIdsRef.current.has(item.id)) return;
+      knownActiveSurveyIdsRef.current.add(item.id);
+      const titleText = item.title ? `📋 Új kérdőív: ${item.title}` : '📋 Új kérdőív érkezett!';
+      const bodyText = String(
+       item.description ||
+       'Osztályozd a BGE Progress alkalmazást 1–5 skálán és írd meg a véleményed!'
+      ).slice(0, 180);
+      dispatchSystemNotification({
+       tag: `bge_survey_${item.id}`,
+       title: titleText,
+       body: bodyText
+      });
+     });
+    }
    },
    (err) => {
     console.warn('Kérdőívek betöltési hiba:', err?.code || err?.message);
    }
   );
-  return () => unsubSurveys();
+  return () => {
+   initialActiveSurveyIdsLoadedRef.current = false;
+   knownActiveSurveyIdsRef.current = new Set();
+   unsubSurveys();
+  };
  }, [user]);
 
  useEffect(() => {

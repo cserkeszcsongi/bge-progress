@@ -4,10 +4,10 @@ export const APP_RELEASES = [
     date: '2026. 12. 25.',
     time: '00:12',
     changes: [
-      'Teljes v4.0.0 „Nordic Academic Studio” újratervezés: hűvös elefántcsont (#F4F5F8) világos mód, mély obszidián (#090A0F) sötét mód, valódi OLED mód, Indigo + Smaragd arculat, Plus Jakarta Sans + JetBrains Mono tipográfia és 2-oszlopos Bento főoldali parancsközpont kördiagramos kreditgyűrűvel',
-      'Újratervezett Bento tantárgykártyák kör alakú SVG eredménygyűrűvel: minden kártyán 1 pillantással látszik a jegy/pontszám, a ZH és többletpont bontás, az egyetlen fókuszált következő mérföldkő és a jelenlét állapota',
+      'Teljes v4.0.0 „Editorial Academic Bento” arculat könnyű Tactile Layered Depth mélységhatással: a nehéz Frosted/Liquid Glass (backdrop-blur) effektek kikerültek, helyettük letisztult, többrétegű árnyékos, gyors 120 Hz-es felületek, meleg papírfehér (#F7F6F2) világos mód, mély grafit (#0C0D10) sötét mód, valódi OLED mód és Plus Jakarta Sans + JetBrains Mono tipográfia',
+      'Újratervezett Editorial tantárgykártyák felső 3px-es státuszcsíkkal: egységes, hangsúlyos pontszám-kijelzés finom bontással, egyetlen fókuszált következő mérföldkő-sor, letisztult jegyjelvények és kompakt jelenlét-lábléc',
       'Féléves dashboard átalakítása: egyesített „Ma esedékes / Eredményre vár” kétfüles teendőkártya, kattintható kompakt KPI-szalag (Aláírások, Teljesítve, KKI, Súlyozott átlag), 1-kattintásos Szimulátor kapcsoló a fejlécben, valamint közvetlen gyors-eszköztár (+ Új tárgy, Átlagszámoló, Joker ZH) a kártyák felett a lebegő takaró gomb helyett',
-      'Új, élénk indígó-fehér nagy kontrasztú alsó navigációs dokk (világos, sötét és OLED módban is garantált láthatósággal), mobil 7 napos napválasztó naptárszalag és egymás alatti kompakt visszaszámláló lista',
+      'Új, mélységhatású alsó navigációs dokk az arculathoz illeszkedő, nagy kontrasztú borostyán (#F59E0B / #FBBF24) aktív gombbal (világos, sötét és OLED módban is tökéletesen látható), mobil 7 napos napválasztó naptárszalag és egymás alatti kompakt visszaszámláló lista',
       'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, valamint többszínű szegmentált képzési kreditsáv és kompaktabb főoldal'
     ]
   },

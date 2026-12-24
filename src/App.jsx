@@ -1239,7 +1239,7 @@ export default function App() {
  localStorage.setItem('bge_theme', themeMode);
  if (typeof document !== 'undefined') {
  document.documentElement.dataset.bgeTheme = themeMode;
- document.body.style.backgroundColor = themeMode === 'oled' ? '#000000' : themeMode === 'dark' ? '#020617' : '#f1f5f9';
+ document.body.style.backgroundColor = themeMode === 'oled' ? '#000000' : themeMode === 'dark' ? '#0C0D10' : '#F7F6F2';
  }
  }, [themeMode]);
 
@@ -9794,35 +9794,35 @@ export default function App() {
  );
 
  const bgPage = isOledMode
- ? 'bg-black text-slate-100 bge-glass-dark bge-oled-mode'
+ ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-slate-950 text-slate-100 bge-glass-dark'
- : 'bg-slate-100 text-slate-800 bge-glass-light';
+ ? 'bg-[#0C0D10] text-[#F4F5F7]'
+ : 'bg-[#F7F6F2] text-[#121417]';
  const bgCard = isOledMode
- ? 'bg-black border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+ ? 'bg-[#0A0A0C] border-[#1F2028] shadow-none'
  : darkMode
- ? 'bg-slate-900/82 border-white/14 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_26px_rgba(0,0,0,0.34)]'
- : 'bg-white/88 border-slate-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.06)]';
+ ? 'bg-[#15171C] border-[#262A34] shadow-[0_2px_10px_rgba(0,0,0,0.28)]'
+ : 'bg-white border-[#E6E3DA] shadow-[0_1px_3px_rgba(18,20,23,0.04)]';
  const bgSubCard = isOledMode
- ? 'bg-neutral-950 border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+ ? 'bg-[#121216] border-[#1F2028]'
  : darkMode
- ? 'bg-slate-800/72 border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
- : 'bg-slate-50/90 border-slate-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]';
+ ? 'bg-[#1C1F26] border-[#2B303B]'
+ : 'bg-[#F2F0E9] border-[#E6E3DA]';
  const modalBackdrop = isOledMode
- ? 'bg-black text-slate-100 bge-glass-dark bge-oled-mode'
+ ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-slate-950 text-slate-100 bge-glass-dark'
- : 'bg-slate-100 text-slate-800 bge-glass-light';
+ ? 'bg-[#0C0D10] text-[#F4F5F7]'
+ : 'bg-[#F7F6F2] text-[#121417]';
  const modalCard = isOledMode
- ? 'bg-black md:bg-black md:border-white/15 md:shadow-[0_24px_70px_rgba(0,0,0,0.95)] text-slate-100'
+ ? 'bg-[#0A0A0C] md:border-[#1F2028] text-[#F8FAFC]'
  : darkMode
- ? 'bg-slate-950 md:bg-slate-900/72 md:border-white/15 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_70px_rgba(0,0,0,0.65)] text-slate-100'
- : 'bg-slate-100 md:bg-white/78 md:border-white/85 md:backdrop-blur-2xl md:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_24px_60px_rgba(15,23,42,0.14)] text-slate-800';
+ ? 'bg-[#15171C] md:border-[#262A34] md:shadow-[0_24px_60px_rgba(0,0,0,0.65)] text-[#F4F5F7]'
+ : 'bg-white md:border-[#E6E3DA] md:shadow-[0_20px_50px_rgba(18,20,23,0.10)] text-[#121417]';
  const modalHeader = isOledMode
- ? 'bg-black text-white border-b border-white/12'
+ ? 'bg-[#0A0A0C] text-white border-b border-[#1F2028]'
  : darkMode
- ? 'bg-slate-900/58 text-white border-b border-white/12 backdrop-blur-xl'
- : 'bg-white/58 text-slate-900 border-b border-slate-200/80 backdrop-blur-xl';
+ ? 'bg-[#15171C] text-[#F4F5F7] border-b border-[#262A34]'
+ : 'bg-white text-[#121417] border-b border-[#E6E3DA]';
  const modalCloseBtn = darkMode
  ? 'bg-transparent text-slate-400 hover:text-white'
  : 'bg-transparent text-slate-500 hover:text-slate-900';
@@ -9833,10 +9833,10 @@ export default function App() {
  const textMuted = darkMode ? 'text-slate-400' : 'text-slate-500';
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
  const inputStyle = isOledMode
- ? 'bg-neutral-950 border-white/15 text-white placeholder-slate-500 focus:border-amber-400 text-base sm:text-sm'
+ ? 'bg-[#121216] border-[#262833] text-white placeholder-[#6B7280] focus:border-[#F5B731] text-base sm:text-sm'
  : darkMode
- ? 'bg-slate-900/80 border-white/15 text-white placeholder-slate-400 focus:border-amber-400 text-base sm:text-sm'
- : 'bg-white/90 border-slate-300/85 text-slate-900 placeholder-slate-400 focus:border-amber-400 text-base sm:text-sm';
+ ? 'bg-[#1C1F26] border-[#2D323E] text-[#F4F5F7] placeholder-[#7B8291] focus:border-[#F5B731] text-base sm:text-sm'
+ : 'bg-white border-[#D8D4C8] text-[#121417] placeholder-[#8A8F99] focus:border-[#121417] text-base sm:text-sm';
 
 
  const renderMobileNexusBanner = (extraMarginClass = 'mb-3') => {

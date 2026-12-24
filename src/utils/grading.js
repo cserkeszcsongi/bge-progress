@@ -48,6 +48,12 @@ export function deriveAttendancePct(minCount, totalClasses) {
  return Math.min(100, Math.max(0, Math.round((count / total) * 100)));
 }
 
+export function getEffectiveThreshold(rawValue) {
+ const num = Number(rawValue);
+ if (!isFinite(num) || num <= 0) return 0;
+ return Number.isInteger(num) ? Math.max(0, +(num - 0.5).toFixed(2)) : num;
+}
+
 export function getGradeFromScore(score) {
  if (score >= 89.5) return 5;
  if (score >= 79.5) return 4;
@@ -56,8 +62,11 @@ export function getGradeFromScore(score) {
  return 2;
 }
 
-export function getNextOfferedGradeMilestone(currentScore, baseOfferedMin = 60) {
- const min2 = Math.max(0, Number(baseOfferedMin) || 60);
+export function getNextOfferedGradeMilestone(currentScore, baseOfferedMin = 59.5) {
+ const rawMin2 = (baseOfferedMin !== undefined && baseOfferedMin !== null && baseOfferedMin !== '')
+  ? Number(baseOfferedMin)
+  : 59.5;
+ const min2 = getEffectiveThreshold(rawMin2);
  const steps = [
  { grade: 2, threshold: min2 },
  { grade: 3, threshold: Math.max(min2, 69.5) },
@@ -377,7 +386,7 @@ export function mergeSubjectWithTemplate(subj, tpl, tplUpdatedMs) {
  ? 59.5
  : (tpl.megajanlottMin !== undefined && tpl.megajanlottMin !== null && tpl.megajanlottMin !== ''
  ? Number(tpl.megajanlottMin)
- : 60),
+ : 59.5),
  megajanlottMinZH: isExam ? 0 : (Number(tpl.megajanlottMinZH) || 0),
  totalClasses: finalTotalClasses,
  minAttendanceAlairas: isExam

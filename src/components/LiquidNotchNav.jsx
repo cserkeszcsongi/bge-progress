@@ -75,16 +75,41 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // Editorial Academic Bento Dock (Crisp solid surface, hairline border, high-contrast active pill)
-  const dockClasses = isOledMode
-    ? 'bg-[#0A0A0C]/95 border-[#22242C] shadow-[0_12px_36px_rgba(0,0,0,0.95)]'
+  // Explicit inline styles guarantee crisp contrast across Light, Dark, and OLED modes
+  const dockStyle = isOledMode
+    ? {
+        backgroundColor: 'rgba(12, 13, 18, 0.96)',
+        border: '1px solid rgba(99, 102, 241, 0.28)',
+        boxShadow: '0 12px 36px rgba(0, 0, 0, 0.96)'
+      }
     : darkMode
-    ? 'bg-[#15171C]/95 border-[#262A34] shadow-[0_12px_32px_rgba(0,0,0,0.55)]'
-    : 'bg-white/95 border-[#E6E3DA] shadow-[0_10px_30px_rgba(18,20,23,0.08)]';
+    ? {
+        backgroundColor: 'rgba(19, 22, 31, 0.96)',
+        border: '1px solid rgba(148, 163, 184, 0.20)',
+        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55)'
+      }
+    : {
+        backgroundColor: 'rgba(255, 255, 255, 0.97)',
+        border: '1px solid rgba(203, 213, 225, 0.85)',
+        boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)'
+      };
 
-  const activePillClasses = isOledMode || darkMode
-    ? 'bg-[#F5B731] text-[#0C0D10] shadow-xs'
-    : 'bg-[#121417] text-[#F7F6F2] shadow-xs';
+  const activeBtnStyle = isOledMode || darkMode
+    ? {
+        background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+        color: '#FFFFFF',
+        boxShadow: '0 4px 16px rgba(99, 102, 241, 0.45)'
+      }
+    : {
+        background: 'linear-gradient(135deg, #4F46E5 0%, #4338CA 100%)',
+        color: '#FFFFFF',
+        boxShadow: '0 4px 14px rgba(79, 70, 229, 0.35)'
+      };
+
+  const inactiveBtnStyle = {
+    backgroundColor: 'transparent',
+    color: isOledMode || darkMode ? '#94A3B8' : '#475569'
+  };
 
   return (
     <nav
@@ -96,9 +121,10 @@ function LiquidNotchNavInner({
       }`}
     >
       <div
-        className={`pointer-events-auto relative w-full h-[58px] rounded-2xl border p-1.5 backdrop-blur-md select-none ${dockClasses}`}
+        className="pointer-events-auto relative w-full h-[60px] rounded-2xl p-1.5 backdrop-blur-md select-none"
+        style={dockStyle}
       >
-        <div className="relative w-full h-full grid grid-cols-4 gap-1 items-stretch">
+        <div className="relative w-full h-full grid grid-cols-4 gap-1.5 items-stretch">
           {items.map((item, idx) => {
             const isActive = idx === visualIndex;
             const ItemIcon = item.Icon;
@@ -121,13 +147,8 @@ function LiquidNotchNavInner({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                className={`relative z-10 h-full rounded-xl flex flex-col items-center justify-center gap-0.5 min-w-0 outline-none cursor-pointer touch-manipulation select-none transition-all duration-200 px-1 ${
-                  isActive
-                    ? activePillClasses
-                    : darkMode || isOledMode
-                    ? 'text-[#8E95A2] hover:text-white hover:bg-white/5'
-                    : 'text-[#646A73] hover:text-[#121417] hover:bg-[#F2F0E9]'
-                }`}
+                style={isActive ? activeBtnStyle : inactiveBtnStyle}
+                className="relative z-10 h-full rounded-xl flex flex-col items-center justify-center gap-0.5 min-w-0 outline-none cursor-pointer touch-manipulation select-none transition-all duration-200 px-1"
               >
                 <ItemIcon
                   className="w-[18px] h-[18px] shrink-0"

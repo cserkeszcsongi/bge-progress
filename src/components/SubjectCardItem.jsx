@@ -267,12 +267,13 @@ export const SubjectCardItem = memo(function SubjectCardItem({
   );
  }
 
- // === DETAILED VIEW (Redesigned 1-Glance Hierarchy) ===
+ // === DETAILED VIEW (Editorial Academic Bento Card) ===
  return (
   <div
    onClick={() => onOpenSubject(subj.id, 'points')}
-   className={`bge-card-cv min-w-0 rounded-2xl border p-4 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3 cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
+   className={`bge-card-cv min-w-0 rounded-2xl border p-4 pt-4.5 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3 cursor-pointer relative overflow-hidden ${cardSurfaceClass}`}
   >
+   <span aria-hidden="true" className={`absolute top-0 left-0 right-0 h-[3px] ${barColorClass}`} />
    {/* 1. Header: Name + 1-line Meta + Single Status/Grade Pill */}
    <div className="flex items-start justify-between gap-3">
     <div className="min-w-0 flex-1">

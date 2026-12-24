@@ -36,7 +36,6 @@ function LiquidNotchNavInner({
   const derivedIndex = getIndexFromView(activeView);
   const [visualIndex, setVisualIndex] = useState(derivedIndex);
 
-  // Sync visualIndex whenever activeView changes externally (e.g. back button / deep link)
   useEffect(() => {
     setVisualIndex(derivedIndex);
   }, [derivedIndex]);
@@ -76,52 +75,16 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // BGE Progress Frosted Glass Island styling matched to Light, Dark, and OLED modes
-  const islandStyle = isOledMode
-    ? {
-        backgroundColor: 'rgba(0, 0, 0, 0.78)',
-        backgroundImage:
-          'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 48%, rgba(251, 191, 36, 0.07) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.16)',
-        boxShadow: '0 14px 34px rgba(0, 0, 0, 0.96), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
-        backdropFilter: 'blur(22px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(22px) saturate(180%)'
-      }
+  // Editorial Academic Bento Dock (Crisp solid surface, hairline border, high-contrast active pill)
+  const dockClasses = isOledMode
+    ? 'bg-[#0A0A0C]/95 border-[#22242C] shadow-[0_12px_36px_rgba(0,0,0,0.95)]'
     : darkMode
-    ? {
-        backgroundColor: 'rgba(15, 23, 42, 0.56)',
-        backgroundImage:
-          'linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(251, 191, 36, 0.08) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.15)',
-        boxShadow: '0 14px 32px rgba(2, 6, 23, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
-        backdropFilter: 'blur(22px) saturate(190%)',
-        WebkitBackdropFilter: 'blur(22px) saturate(190%)'
-      }
-    : {
-        backgroundColor: 'rgba(255, 255, 255, 0.64)',
-        backgroundImage:
-          'linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.24) 50%, rgba(251, 191, 36, 0.10) 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.88)',
-        boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(148, 163, 184, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
-        backdropFilter: 'blur(22px) saturate(190%)',
-        WebkitBackdropFilter: 'blur(22px) saturate(190%)'
-      };
+    ? 'bg-[#15171C]/95 border-[#262A34] shadow-[0_12px_32px_rgba(0,0,0,0.55)]'
+    : 'bg-white/95 border-[#E6E3DA] shadow-[0_10px_30px_rgba(18,20,23,0.08)]';
 
-  // BGE Progress signature Amber Morphing Pill indicator
-  const pillStyle = isOledMode
-    ? {
-        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
-        boxShadow: '0 4px 18px rgba(251, 191, 36, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.36)'
-      }
-    : darkMode
-    ? {
-        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
-        boxShadow: '0 4px 18px rgba(251, 191, 36, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38)'
-      }
-    : {
-        background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
-        boxShadow: '0 4px 14px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45)'
-      };
+  const activePillClasses = isOledMode || darkMode
+    ? 'bg-[#F5B731] text-[#0C0D10] shadow-xs'
+    : 'bg-[#121417] text-[#F7F6F2] shadow-xs';
 
   return (
     <nav
@@ -133,23 +96,9 @@ function LiquidNotchNavInner({
       }`}
     >
       <div
-        className="pointer-events-auto relative w-full h-[60px] rounded-full p-[6px] select-none"
-        style={islandStyle}
+        className={`pointer-events-auto relative w-full h-[58px] rounded-2xl border p-1.5 backdrop-blur-md select-none ${dockClasses}`}
       >
-        {/* Inner track: active tab = 40%, 3 inactive tabs = 20% each -> pill shifts by 50% of its own width per step */}
-        <div className="relative w-full h-full flex items-center">
-          {/* Morphing Pill Indicator (100% GPU translate3d) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full will-change-transform"
-            style={{
-              width: '40%',
-              transform: `translate3d(${visualIndex * 50}%, 0, 0)`,
-              transition: 'transform 340ms cubic-bezier(0.32, 1.18, 0.44, 1)',
-              ...pillStyle
-            }}
-          />
-
+        <div className="relative w-full h-full grid grid-cols-4 gap-1 items-stretch">
           {items.map((item, idx) => {
             const isActive = idx === visualIndex;
             const ItemIcon = item.Icon;
@@ -172,29 +121,21 @@ function LiquidNotchNavInner({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                style={{
-                  width: isActive ? '40%' : '20%',
-                  transition: 'width 340ms cubic-bezier(0.32, 1.18, 0.44, 1), color 220ms ease'
-                }}
-                className={`relative z-10 h-full rounded-full flex items-center justify-center min-w-0 bg-transparent border-0 outline-none cursor-pointer touch-manipulation select-none overflow-hidden px-1 ${
+                className={`relative z-10 h-full rounded-xl flex flex-col items-center justify-center gap-0.5 min-w-0 outline-none cursor-pointer touch-manipulation select-none transition-all duration-200 px-1 ${
                   isActive
-                    ? 'text-slate-950'
+                    ? activePillClasses
                     : darkMode || isOledMode
-                    ? 'text-slate-400 hover:text-amber-300'
-                    : 'text-slate-600 hover:text-slate-950'
+                    ? 'text-[#8E95A2] hover:text-white hover:bg-white/5'
+                    : 'text-[#646A73] hover:text-[#121417] hover:bg-[#F2F0E9]'
                 }`}
               >
                 <ItemIcon
-                  className={`w-[20px] h-[20px] shrink-0 transition-transform duration-300 ease-out ${
-                    isActive ? 'scale-100' : 'scale-[0.96]'
-                  }`}
-                  strokeWidth={isActive ? 2.4 : 2}
+                  className="w-[18px] h-[18px] shrink-0"
+                  strokeWidth={isActive ? 2.4 : 1.9}
                 />
                 <span
-                  className={`text-xs sm:text-[13px] font-extrabold tracking-tight whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-out ${
-                    isActive
-                      ? 'max-w-[96px] opacity-100 ml-2'
-                      : 'max-w-0 opacity-0 ml-0'
+                  className={`text-[10px] leading-none truncate max-w-full tracking-tight ${
+                    isActive ? 'font-extrabold' : 'font-semibold'
                   }`}
                 >
                   {item.label}

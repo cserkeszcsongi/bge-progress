@@ -699,6 +699,8 @@ export default function App() {
   return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
  });
  const [calendarTypeFilter, setCalendarTypeFilter] = useState('all');
+ const [mobileCalendarDayIso, setMobileCalendarDayIso] = useState(() => getTodayIsoLocal());
+ const [todayActionTab, setTodayActionTab] = useState('today');
  const [isCalendarSyncModalOpen, setIsCalendarSyncModalOpen] = useState(false);
  const [calendarSyncPlatform, setCalendarSyncPlatform] = useState(() => (mobilePlatform.isIOS ? 'ios' : 'google'));
  const [calendarSyncSelectedTypes, setCalendarSyncSelectedTypes] = useState(() => {
@@ -10877,8 +10879,152 @@ export default function App() {
       </div>
      </section>
 
-     {/* HETI NAPTÁR RÁCS (HÉTFŐ - VASÁRNAP) */}
-     <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+     {/* MOBIL 7 NAPOS NAPVÁLASZTÓ SZALAG + KIVÁLASZTOTT NAP ESEMÉNYEI */}
+     {(() => {
+      const activeDayObj =
+       weeklyCalendarData.days.find(d => d.iso === mobileCalendarDayIso) ||
+       weeklyCalendarData.days.find(d => d.isToday) ||
+       weeklyCalendarData.days[0];
+      const activeMobileEvents = activeDayObj
+       ? (calendarTypeFilter === 'all'
+          ? activeDayObj.events
+          : activeDayObj.events.filter(ev => ev.typeKey === calendarTypeFilter))
+       : [];
+      return (
+       <section className="lg:hidden space-y-3">
+        <div className={`rounded-2xl border p-2 grid grid-cols-7 gap-1 ${bgCard}`}>
+         {weeklyCalendarData.days.map((day) => {
+          const dayFiltered = calendarTypeFilter === 'all'
+           ? day.events
+           : day.events.filter(ev => ev.typeKey === calendarTypeFilter);
+          const isSelected = activeDayObj && day.iso === activeDayObj.iso;
+          const uniqueDots = Array.from(new Set(dayFiltered.map(e => e.typeKey))).slice(0, 3);
+          return (
+           <button
+            key={`mob_strip_${day.iso}`}
+            type="button"
+            data-no-glass="true"
+            onClick={() => setMobileCalendarDayIso(day.iso)}
+            className={`py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+             isSelected
+              ? 'bg-amber-400 text-slate-950 shadow-sm'
+              : day.isToday
+               ? darkMode
+                ? 'bg-amber-400/15 text-amber-300 border border-amber-400/40'
+                : 'bg-amber-50 text-amber-800 border border-amber-300'
+               : darkMode
+                ? 'text-slate-300 hover:bg-slate-800/80'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+           >
+            <span className="text-[10px] font-extrabold uppercase leading-none opacity-85">
+             {day.shortName.slice(0, 2)}
+            </span>
+            <span className="text-sm font-black leading-none tabular-nums">
+             {day.dayNum}
+            </span>
+            <span className="flex items-center justify-center gap-0.5 h-1.5">
+             {uniqueDots.map(tk => (
+              <span
+               key={tk}
+               className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-slate-950/75' : (CALENDAR_TYPE_META[tk]?.dot || 'bg-amber-400')}`}
+              />
+             ))}
+            </span>
+           </button>
+          );
+         })}
+        </div>
+
+        {activeDayObj && (
+         <div className={`rounded-2xl border overflow-hidden ${bgCard}`}>
+          <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
+           activeDayObj.isToday
+            ? darkMode ? 'bg-amber-400/15 border-amber-400/35' : 'bg-amber-50 border-amber-200'
+            : darkMode ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50/70 border-slate-200/70'
+          }`}>
+           <div className="flex items-center gap-2">
+            <span className={`text-sm font-extrabold ${activeDayObj.isToday ? 'text-amber-500' : textStrong}`}>
+             {activeDayObj.fullName}
+            </span>
+            <span className={`text-xs font-semibold ${textMuted}`}>
+             {activeDayObj.monthShort} {activeDayObj.dayNum}.
+            </span>
+            {activeDayObj.isToday && (
+             <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-400 text-slate-950">
+              Ma
+             </span>
+            )}
+           </div>
+           <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+            darkMode ? 'bg-white/10 text-slate-200' : 'bg-slate-200/80 text-slate-700'
+           }`}>
+            {activeMobileEvents.length} esemény
+           </span>
+          </div>
+
+          <div className="p-3 space-y-2">
+           {activeMobileEvents.length === 0 ? (
+            <p className={`text-xs text-center py-6 font-medium ${textMuted}`}>
+             Erre a napra nincs rögzített teendő.
+            </p>
+           ) : (
+            activeMobileEvents.map((ev) => {
+             const meta = CALENDAR_TYPE_META[ev.typeKey] || CALENDAR_TYPE_META.other;
+             return (
+              <button
+               key={`mob_ev_${ev.id}`}
+               type="button"
+               data-no-glass="true"
+               onClick={() => {
+                if (ev.targetTab === 'countdown') {
+                 navigateWithSlide('home');
+                } else if (ev.targetTab === 'joker') {
+                 handleOpenJokerModal();
+                } else {
+                 openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab, ev.targetAnchorId || null);
+                }
+               }}
+               className={`relative w-full text-left rounded-xl border p-3 pl-3.5 transition cursor-pointer overflow-hidden ${
+                darkMode ? meta.cardDark : meta.cardLight
+               }`}
+              >
+               <span aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${meta.accentBar}`} />
+               <div className="flex items-center justify-between gap-2 mb-1">
+                <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
+                 darkMode ? meta.pillDark : meta.pillLight
+                }`}>
+                 {ev.typeLabel}
+                </span>
+                {ev.time && (
+                 <span className={`text-xs font-mono font-extrabold inline-flex items-center gap-1 ${textStrong}`}>
+                  <Clock className="w-3 h-3 text-amber-500" />
+                  {ev.time}
+                 </span>
+                )}
+               </div>
+               <p className={`text-sm font-extrabold leading-snug ${textStrong}`}>{ev.subjectName}</p>
+               <p className={`text-xs font-semibold mt-0.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>{ev.title}</p>
+               {ev.scoreText && (
+                <p className={`text-[11px] font-bold mt-1 ${
+                 ev.attendanceStatus === 'absent' ? 'text-rose-500' : ev.isCompleted ? 'text-emerald-500' : textMuted
+                }`}>
+                 {ev.scoreText}
+                </p>
+               )}
+              </button>
+             );
+            })
+           )}
+          </div>
+         </div>
+        )}
+       </section>
+      );
+     })()}
+
+     {/* ASZTALI HETI NAPTÁR RÁCS (HÉTFŐ - VASÁRNAP) */}
+     <section className="hidden lg:grid lg:grid-cols-7 gap-3">
       {weeklyCalendarData.days.map((day) => {
        const dayEvents = calendarTypeFilter === 'all'
         ? day.events
@@ -11997,6 +12143,45 @@ export default function App() {
  >
  Kikapcsolás most
  </button>
+ </div>
+ )}
+
+ {!st.disablePointCalc && (
+ <div className={`border-t px-3 sm:px-4 py-1.5 ${
+  darkMode ? 'border-white/10 bg-slate-950/45' : 'border-slate-200/70 bg-slate-50/75'
+ }`}>
+ <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold overflow-x-auto no-scrollbar">
+ <div className="flex items-center gap-2 shrink-0">
+ <span className={textStrong}>
+  {(st.isExamCourse || st.needsAutoExam)
+   ? `${formatHu(st.osszElert)}%`
+   : `${formatHu(st.regularOsszElert)}${st.regularOsszMax > 0 ? ` / ${formatHu(st.regularOsszMax)}` : ''} p`}
+ </span>
+ {st.progressLabel && (
+ <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+  st.isFailed
+   ? 'bg-rose-500 text-white'
+   : st.megajanlottTeljesul
+    ? 'bg-emerald-500/20 text-emerald-500'
+    : 'bg-amber-400/20 text-amber-500'
+ }`}>
+  {st.progressLabel}
+ </span>
+ )}
+ </div>
+ <div className="flex items-center gap-2.5 shrink-0">
+ {!st.isExamCourse && !st.isIntensiveCourse && st.totalClasses > 0 && (
+ <span className={!st.attendanceAlairasPossible ? 'text-rose-500' : st.presentCount >= st.minAttAlairas ? 'text-emerald-500' : textMuted}>
+  Gyak: {st.presentCount}/{st.totalClasses}
+ </span>
+ )}
+ {!st.isFailed && !st.nextOfferedMilestone.allMaxed && (
+ <span className={textMuted}>
+  Következő jegy: +{formatHu(st.nextOfferedMilestone.needed)}{(st.isExamCourse || st.needsAutoExam) ? '%' : ' p'}
+ </span>
+ )}
+ </div>
+ </div>
  </div>
  )}
 
@@ -15785,17 +15970,17 @@ export default function App() {
  )}
  </div>
 
- <div className="flex flex-col items-center text-center mb-8 sm:mb-10">
+ <div className="flex flex-col items-center text-center mb-5 sm:mb-7">
  <img
  src="/logo.png"
  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png'; }}
  alt="BGE Logó"
- className="h-28 sm:h-40 md:h-48 w-auto mx-auto object-contain"
+ className="h-16 sm:h-24 w-auto mx-auto object-contain"
  />
- <h1 className={`text-2xl sm:text-4xl font-extrabold tracking-tight mt-2 ${textStrong}`}>
+ <h1 className={`text-xl sm:text-3xl font-extrabold tracking-tight mt-1.5 ${textStrong}`}>
  BGE Progress
  </h1>
- <p className={`text-xs sm:text-sm font-semibold mt-1 px-2 ${textMuted}`}>
+ <p className={`text-xs sm:text-sm font-medium mt-0.5 px-2 ${textMuted}`}>
  Féléveid, kreditjeid, ZH-id és tanulmányi átlagod egyetlen átlátható felületen
  </p>
  {latestRelease && (
@@ -15877,10 +16062,21 @@ export default function App() {
  </p>
  </div>
 
- <div className={`w-full h-3 sm:h-3.5 rounded-full overflow-hidden ${darkMode ? 'bg-slate-800' : 'bg-emerald-100'}`}>
+ <div className={`w-full h-3 sm:h-3.5 rounded-full overflow-hidden flex ${darkMode ? 'bg-slate-800' : 'bg-emerald-100'}`}>
  <div
- className="h-full bg-emerald-500 transition-all duration-300 rounded-full"
- style={{ width: `${totalCreditPct}%` }}
+ title={`Kötelező: ${degreeCreditSummary.mandatoryCompleted} kr`}
+ className="h-full bg-emerald-500 transition-all duration-300"
+ style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.mandatoryCompleted / degreeTotalCredits) * 100) : 0}%` }}
+ />
+ <div
+ title={`Kötelezően választott: ${degreeCreditSummary.mandatoryElectiveCompleted} kr`}
+ className="h-full bg-violet-500 transition-all duration-300"
+ style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.mandatoryElectiveCompleted / degreeTotalCredits) * 100) : 0}%` }}
+ />
+ <div
+ title={`Szabadon választott: ${degreeCreditSummary.electiveCompleted} kr`}
+ className="h-full bg-sky-500 transition-all duration-300"
+ style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.electiveCompleted / degreeTotalCredits) * 100) : 0}%` }}
  />
  </div>
  </div>
@@ -16499,6 +16695,22 @@ export default function App() {
  </button>
 
  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+ <button
+ type="button"
+ onClick={() => (isSim ? handleResetAndExitSimulator() : setIsSim(true))}
+ title={isSim ? 'Szimulátor kikapcsolása és visszaállítás' : '„Mi lenne, ha?” szimulátor mód bekapcsolása'}
+ aria-label="Szimulátor mód"
+ className={`h-9 sm:h-8 px-2.5 rounded-lg border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 ${
+ isSim
+  ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-xs'
+  : darkMode
+   ? 'bg-slate-800/60 hover:bg-slate-700/75 text-slate-200 border-white/15'
+   : 'bg-white/60 hover:bg-amber-50 text-slate-800 border-white/80 shadow-2xs'
+ }`}
+ >
+ <FlaskConical className={`w-3.5 h-3.5 shrink-0 ${isSim ? 'text-slate-950' : 'text-amber-500'}`} />
+ <span className="hidden sm:inline">{isSim ? 'Szimulátor BE' : 'Szimulátor'}</span>
+ </button>
  {renderTopFeedbackButton(darkMode)}
  {renderNoticeboardBellButton(darkMode)}
  </div>
@@ -16544,16 +16756,64 @@ export default function App() {
  <div className={`border rounded-2xl p-6 sm:p-8 text-center max-w-xl mx-auto my-8 shadow-sm space-y-3 ${bgCard}`}>
  <h2 className={`text-base font-bold ${textStrong}`}>Ebben a félévben még nincs felvett tárgy</h2>
  <p className={`text-xs sm:text-sm ${textMuted}`}>
- Kattints a jobb alsó sarokban lévő lebegő <strong>„+”</strong> gombra új tantárgy felvételéhez!
+ Kattints az alábbi <strong>„+ Új tárgy”</strong> gombra az első tantárgyad felvételéhez!
  </p>
  </div>
  )}
 
  {semesterSubjects.length > 0 && (() => {
  const hasAnyTodayOrAwaiting = strictlyTodayDueItems.length > 0 || awaitingGradingItems.length > 0;
+ const effectiveActionTab =
+  todayActionTab === 'awaiting' && awaitingGradingItems.length > 0
+   ? 'awaiting'
+   : strictlyTodayDueItems.length === 0 && awaitingGradingItems.length > 0
+    ? 'awaiting'
+    : todayActionTab;
  return (
- <div className="mb-4 sm:mb-5 grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
+ <div className="mb-4 sm:mb-5 space-y-2.5">
+ {hasAnyTodayOrAwaiting && (
+  <div className={`inline-flex p-1 rounded-xl border gap-1 ${bgCard}`}>
+   <button
+    type="button"
+    data-no-glass="true"
+    onClick={() => { setTodayActionTab('today'); setIsTodayBoxCollapsed(false); }}
+    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+     effectiveActionTab === 'today'
+      ? 'bg-amber-400 text-slate-950 shadow-2xs'
+      : darkMode ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
+    }`}
+   >
+    <Calendar className="w-3.5 h-3.5" />
+    <span>Ma esedékes</span>
+    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+     effectiveActionTab === 'today' ? 'bg-slate-950/15 text-slate-950' : darkMode ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'
+    }`}>
+     {strictlyTodayDueItems.length}
+    </span>
+   </button>
+   <button
+    type="button"
+    data-no-glass="true"
+    onClick={() => { setTodayActionTab('awaiting'); setIsAwaitingBoxCollapsed(false); }}
+    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+     effectiveActionTab === 'awaiting'
+      ? 'bg-orange-500 text-white shadow-2xs'
+      : darkMode ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
+    }`}
+   >
+    <Clock className="w-3.5 h-3.5" />
+    <span>Eredményre vár</span>
+    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+     effectiveActionTab === 'awaiting' ? 'bg-white/20 text-white' : darkMode ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'
+    }`}>
+     {awaitingGradingItems.length}
+    </span>
+   </button>
+  </div>
+ )}
+ <div className="grid grid-cols-1 gap-3 items-stretch">
  {/* MA ESEDÉKES TEENDŐK ABLAK */}
+ {(!hasAnyTodayOrAwaiting || effectiveActionTab === 'today') && (
  <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    strictlyTodayDueItems.length > 0
@@ -16839,8 +17099,10 @@ export default function App() {
 
   </div>
  </section>
+ )}
 
  {/* EREDMÉNYRE VÁR ABLAK (korábbi napok pontozatlan tételei) */}
+ {hasAnyTodayOrAwaiting && effectiveActionTab === 'awaiting' && (
  <section className="min-w-0">
   <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
    awaitingGradingItems.length > 0
@@ -16984,6 +17246,8 @@ export default function App() {
 
   </div>
  </section>
+ )}
+ </div>
  </div>
  );
  })()}
@@ -17152,14 +17416,97 @@ export default function App() {
   );
  })()}
 
- <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
- <div className="flex items-center gap-2">
- <h2 className={`text-base sm:text-lg font-bold ${textStrong}`}>
+ {/* KOMPAKT KPI SZALAG (Kattintásra Félév statisztikái) */}
+ {semesterSubjects.length > 0 && (
+  <button
+   type="button"
+   onClick={() => setIsSemesterStatsOpen(true)}
+   title="Kattints a részletes Félév statisztikái megnyitásához"
+   className={`w-full mb-4 rounded-2xl border p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left transition hover:border-amber-400/70 cursor-pointer ${bgCard}`}
+  >
+   <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Aláírások</span>
+    <span className={`text-sm sm:text-base font-black tabular-nums ${textStrong}`}>
+     {kpis.alairtDb} <span className={`text-xs font-semibold ${textMuted}`}>/ {kpis.osszesTargy}</span>
+    </span>
+   </div>
+   <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Teljesítve</span>
+    <span className="text-sm sm:text-base font-black tabular-nums text-emerald-500">
+     {kpis.teljesitettTargyDb} <span className={`text-xs font-semibold ${textMuted}`}>/ {kpis.osszesTargy}</span>
+    </span>
+   </div>
+   <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>KKI (Ösztöndíj)</span>
+    <span className={`text-sm sm:text-base font-black tabular-nums ${textStrong}`}>{kpis.kki}</span>
+   </div>
+   <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Súlyozott átlag</span>
+    <span className={`text-sm sm:text-base font-black tabular-nums ${kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500'}`}>
+     {kpis.atlag}
+    </span>
+   </div>
+  </button>
+ )}
+
+ {/* GYORS-ESZKÖZTÁR A TANTÁRGYAK FELETT */}
+ <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+ <div className="flex items-center justify-between gap-2">
+ <h2 className={`text-base sm:text-lg font-extrabold ${textStrong}`}>
  Tantárgyak ({semesterSubjects.length})
  </h2>
+ <button
+  type="button"
+  onClick={handleOpenCreateNewSubjectModal}
+  className="sm:hidden px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 inline-flex items-center gap-1 shadow-xs transition cursor-pointer"
+ >
+  <Plus className="w-3.5 h-3.5 stroke-[2.75]" /> Új tárgy
+ </button>
  </div>
 
- <div className="flex items-center gap-2 flex-wrap">
+ <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+ <button
+  type="button"
+  onClick={handleOpenCreateNewSubjectModal}
+  className="hidden sm:inline-flex px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 items-center gap-1.5 shadow-xs transition cursor-pointer"
+ >
+  <Plus className="w-3.5 h-3.5 stroke-[2.75]" /> Új tárgy
+ </button>
+
+ {semesterSubjects.length > 0 && (
+  <>
+   <button
+    type="button"
+    onClick={handleOpenAvgCalcModal}
+    className={`px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+     darkMode
+      ? 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-400/35'
+      : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border-cyan-300 shadow-2xs'
+    }`}
+   >
+    <Calculator className="w-3.5 h-3.5 shrink-0" />
+    <span>Átlagszámoló</span>
+   </button>
+
+   <button
+    type="button"
+    onClick={handleOpenJokerModal}
+    className={`px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer relative ${
+     pendingJokerInfo
+      ? 'bg-violet-600 text-white border-violet-400 shadow-sm'
+      : darkMode
+       ? 'bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border-violet-400/35'
+       : 'bg-violet-50 hover:bg-violet-100 text-violet-900 border-violet-300 shadow-2xs'
+    }`}
+   >
+    <JokerIcon className="w-3.5 h-3.5 shrink-0" />
+    <span>Joker ZH</span>
+    {pendingJokerInfo && (
+     <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse shrink-0" />
+    )}
+   </button>
+  </>
+ )}
  {hasMissingAttendanceDates && (
  <button
  type="button"
@@ -17357,119 +17704,6 @@ export default function App() {
  <Plus className={`w-8 h-8 stroke-[2.75] transition-transform duration-200 ${isHomePlusMenuOpen ? 'rotate-45' : ''}`} />
  </button>
  </div>
- ) : activeView === 'semester' ? (
- <>
- <div data-collector-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
- {(isCollectorMenuOpen || isCollectorClosing) && (() => {
- const selectedJokerForCapsule = pendingJokerInfo || activeJokerInfo;
- return (
- <div className={`bge-liquid-glass-panel ${isCollectorClosing ? 'bge-liquid-glass-closing' : 'bge-liquid-glass-open'} rounded-3xl border p-2.5 sm:p-3 shadow-2xl flex flex-col items-stretch gap-2 min-w-[225px] max-w-[280px] sm:min-w-[245px] ${
- darkMode
- ? 'bg-slate-900/52 border-white/20 ring-1 ring-amber-400/35 text-slate-100 shadow-black/75'
- : 'bg-white/50 border-white/80 ring-1 ring-amber-400/40 text-slate-900 shadow-slate-900/18'
- }`}>
- <button
- type="button"
- onClick={() => {
- closeCollectorMenuAnimated(() => handleOpenJokerModal());
- }}
- disabled={semesterSubjects.length === 0}
- title={
- selectedJokerForCapsule
- ? `Kiválasztott Joker ZH: ${selectedJokerForCapsule.subject.name} — ${selectedJokerForCapsule.assessment.title}`
- : 'Tetszőleges tantárgy egyik ZH-jának javítása Joker ZH-val'
- }
- className={`bge-liquid-item-1 w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold disabled:opacity-45 disabled:cursor-not-allowed text-white flex flex-col items-stretch gap-1.5 cursor-pointer ${
- pendingJokerInfo
- ? 'bg-gradient-to-r from-violet-600/90 via-fuchsia-600/90 to-amber-500/90 ring-2 ring-amber-300/80 shadow-md'
- : 'bg-violet-600/88 hover:bg-violet-500/95 shadow-md'
- }`}
- >
- <span className="flex items-center justify-between gap-2 w-full">
- <span className="flex items-center gap-2 min-w-0">
- <JokerIcon className="w-4 h-4 shrink-0" />
- <span className="whitespace-normal break-words ">JOKER ZH</span>
- </span>
- {selectedJokerForCapsule && (
- <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0" />
- )}
- </span>
- {selectedJokerForCapsule && (
- <span className="w-full pt-1.5 border-t border-white/25 text-[10px] sm:text-[11px] font-semibold text-white/95 leading-snug text-left whitespace-normal break-words block">
- {selectedJokerForCapsule.subject.name} — {selectedJokerForCapsule.assessment.title}
- {pendingJokerInfo ? ' (várakozik)' : ' (felhasználva)'}
- </span>
- )}
- </button>
-
- <button
- type="button"
- onClick={() => {
- closeCollectorMenuAnimated(() => handleOpenAvgCalcModal());
- }}
- disabled={semesterSubjects.length === 0}
- title="Átlagszámoló (1–5 skálás tervező a félév tárgyaival)"
- className="bge-liquid-item-2 w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-cyan-400/88 hover:bg-cyan-300/95 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 shadow-md flex items-center justify-between gap-2 cursor-pointer"
- >
- <span className="flex items-center gap-2">
- <Calculator className="w-4 h-4 shrink-0" />
- <span>Átlagszámoló</span>
- </span>
- </button>
-
- <button
- type="button"
- onClick={() => {
- closeCollectorMenuAnimated(() => handleOpenCreateNewSubjectModal());
- }}
- title="Új tantárgy felvétele"
- className="bge-liquid-item-3 w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-amber-400/90 hover:bg-amber-300/95 text-slate-950 shadow-md flex items-center justify-between gap-2 cursor-pointer"
- >
- <span className="flex items-center gap-2">
- <Plus className="w-4 h-4 stroke-[2.75] shrink-0" />
- <span>Új tantárgy (+)</span>
- </span>
- </button>
- </div>
- );
- })()}
-
- <button
- type="button"
- onClick={toggleCollectorMenu}
- aria-expanded={isCollectorMenuOpen && !isCollectorClosing}
- title="Új tantárgy, Átlagszámoló, Joker ZH"
- aria-label="Eszközök kapszula"
- className={`w-12 sm:w-14 py-2.5 sm:py-3 rounded-full flex flex-col items-center justify-center gap-1.5 transition transform hover:scale-105 active:scale-95 cursor-pointer relative ${
- isCollectorMenuOpen
- ? 'bg-slate-900 text-amber-400 border-2 border-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.75)]'
- : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_26px_rgba(251,191,36,0.75)] hover:shadow-[0_0_34px_rgba(251,191,36,0.95)]'
- }`}
- >
- {isCollectorMenuOpen ? (
- <X className="w-6 h-6 stroke-[2.75] my-2" />
- ) : (
- <>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <JokerIcon className="w-3.5 h-3.5 text-slate-950" />
- </span>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Calculator className="w-3.5 h-3.5 stroke-[2.3] text-slate-950" />
- </span>
- <span className="w-6 h-6 rounded-full bg-black/15 text-slate-950 flex items-center justify-center">
- <Plus className="w-3.5 h-3.5 stroke-[2.75] text-slate-950" />
- </span>
- </>
- )}
- {!isCollectorMenuOpen && pendingJokerInfo && (
- <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5">
- <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-85" />
- <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-violet-600 border-2 border-white" />
- </span>
- )}
- </button>
- </div>
- </>
  ) : null)}
 
  {/* MÚLTBÉLI FÉLÉVEK FELTÖLTÉSE VARÁZSLÓ MODAL */}

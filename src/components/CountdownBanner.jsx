@@ -17,9 +17,16 @@ export const CountdownBanner = memo(function CountdownBanner({
  if (!hasItems) return null;
 
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
+ const isMultiple = visibleCountdowns.length > 1;
 
  return (
-  <section className={`${extraMarginClass} grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 items-stretch`}>
+  <section
+   className={`${extraMarginClass} ${
+    isMultiple
+     ? 'flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 -mx-1 px-1 no-scrollbar md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible'
+     : 'grid grid-cols-1 gap-2.5'
+   } items-stretch`}
+  >
    {visibleCountdowns.map((cfg) => {
     const cId = cfg.id;
     const isDurationMode = cfg.mode === 'duration';
@@ -40,32 +47,32 @@ export const CountdownBanner = memo(function CountdownBanner({
 
     const borderTone = isNotStarted
      ? isOledMode
-      ? 'border-slate-500/65 shadow-[0_8px_22px_rgba(148,163,184,0.1)]'
+      ? 'border-slate-600/60'
       : darkMode
-       ? 'border-slate-500/55 shadow-[0_8px_24px_rgba(15,23,42,0.3)]'
-       : 'border-slate-400/80 shadow-[0_6px_20px_rgba(100,116,139,0.1)]'
+       ? 'border-slate-600/50'
+       : 'border-slate-300'
      : isExpired
       ? darkMode
-       ? 'border-emerald-400/60 shadow-[0_8px_24px_rgba(16,185,129,0.18)]'
-       : 'border-emerald-400/80 shadow-[0_6px_20px_rgba(16,185,129,0.14)]'
+       ? 'border-emerald-400/55'
+       : 'border-emerald-400/80'
       : isDurationMode
        ? isOledMode
-        ? 'border-emerald-600/85 shadow-[0_8px_24px_rgba(6,95,70,0.24)]'
+        ? 'border-emerald-600/80'
         : darkMode
-         ? 'border-emerald-600/75 shadow-[0_8px_24px_rgba(6,95,70,0.2)]'
-         : 'border-emerald-700/75 shadow-[0_6px_20px_rgba(4,120,87,0.12)]'
+         ? 'border-emerald-600/65'
+         : 'border-emerald-600/70'
        : isOledMode
-        ? 'border-blue-500/75 shadow-[0_8px_24px_rgba(37,99,235,0.2)]'
+        ? 'border-blue-500/70'
         : darkMode
-         ? 'border-blue-500/65 shadow-[0_8px_24px_rgba(37,99,235,0.18)]'
-         : 'border-blue-500/75 shadow-[0_6px_20px_rgba(37,99,235,0.12)]';
+         ? 'border-blue-500/60'
+         : 'border-blue-400/80';
 
     const barGradient = isNotStarted
      ? 'bg-slate-400'
      : isExpired
       ? 'bg-emerald-500'
       : isDurationMode
-       ? 'bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-500'
+       ? 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-emerald-400'
        : 'bg-gradient-to-r from-blue-600 via-blue-500 to-sky-400';
 
     const barWidthPct = Math.round(elapsedPct * 100) / 100;
@@ -73,16 +80,18 @@ export const CountdownBanner = memo(function CountdownBanner({
     return (
      <div
       key={cId}
-      className={`relative rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between min-w-0 ${
-       isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/85' : 'bg-white/90'
+      className={`relative rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between ${
+       isMultiple ? 'min-w-[85%] sm:min-w-[320px] md:min-w-0 snap-start shrink-0 md:shrink' : 'min-w-0'
+      } ${
+       isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/85' : 'bg-white/92'
       } ${borderTone}`}
      >
       <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0">
-       <div className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+       <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
         <div
          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
           isNotStarted
-           ? darkMode ? 'bg-slate-600 text-slate-100' : 'bg-slate-500 text-white'
+           ? darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-500 text-white'
            : isExpired
             ? 'bg-emerald-500 text-white'
             : isDurationMode
@@ -121,16 +130,16 @@ export const CountdownBanner = memo(function CountdownBanner({
         )}
        </div>
 
-       <div className="flex items-center gap-2 shrink-0">
+       <div className="flex items-center gap-1.5 shrink-0">
         <span
          style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
-         className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
+         className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
           isNotStarted
            ? isOledMode
-            ? 'bg-slate-800 text-slate-200 border border-slate-500/60'
+            ? 'bg-slate-800 text-slate-200 border border-slate-600'
             : darkMode
              ? 'bg-slate-700/75 text-slate-200 border border-slate-500/50'
-             : 'bg-slate-200 text-slate-800 border border-slate-300'
+             : 'bg-slate-100 text-slate-800 border border-slate-300'
            : isExpired
             ? 'bg-emerald-500/20 text-emerald-500 border border-emerald-500/35'
             : isDurationMode
@@ -152,7 +161,7 @@ export const CountdownBanner = memo(function CountdownBanner({
           isDurationMode ? 'Véget ért!' : 'Lejárt!'
          ) : isDurationMode ? (
           <>
-           <span className="text-[8px] sm:text-[9px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
+           <span className="text-[8px] font-sans font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
             Folyamatban
            </span>
            <span>{formatted.compactText}</span>
@@ -160,7 +169,7 @@ export const CountdownBanner = memo(function CountdownBanner({
          ) : (
           <>
            <span>{formatted.compactText}</span>
-           <span className="text-[8px] sm:text-[9px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
+           <span className="text-[8px] font-sans font-bold tracking-wide opacity-80 leading-none mt-0.5">
             múlva
            </span>
           </>
@@ -172,9 +181,9 @@ export const CountdownBanner = memo(function CountdownBanner({
           type="button"
           disabled={isAckingThis}
           onClick={() => onAcknowledge(cId)}
-          className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
+          className="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-1 shadow-xs transition cursor-pointer"
          >
-          <Check className="w-3 h-3" /> Leokézás
+          <Check className="w-3 h-3" /> OK
          </button>
         )}
        </div>

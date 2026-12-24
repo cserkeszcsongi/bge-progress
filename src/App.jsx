@@ -128,7 +128,8 @@ import {
   calcMinAttendanceFromPct,
   deriveAttendancePct,
   getGradeFromScore,
-  getNextOfferedGradeMilestone,
+  getEffectiveThreshold,
+ getNextOfferedGradeMilestone,
   evaluateCappedItems,
   sortCollectorItems,
   mergeSubjectWithTemplate
@@ -3552,7 +3553,7 @@ export default function App() {
  alairasMin: Number(tpl.alairasMin) || 0,
  megajanlottMin: tpl.megajanlottMin !== undefined && tpl.megajanlottMin !== null && tpl.megajanlottMin !== ''
  ? Number(tpl.megajanlottMin)
- : 60,
+ : 59.5,
  megajanlottMinZH: Number(tpl.megajanlottMinZH) || 0,
  totalClasses,
  minAttendanceAlairas: tpl.minAttendanceAlairasPct !== undefined && tpl.minAttendanceAlairasPct !== null && tpl.minAttendanceAlairasPct !== ''
@@ -4231,7 +4232,7 @@ export default function App() {
  name: trimmedName,
  credits: credNum,
  alairasMin: 0,
- megajanlottMin: 60,
+ megajanlottMin: 59.5,
  megajanlottMinZH: 0,
  totalClasses: 0,
  minAttendanceAlairas: 0,
@@ -4585,7 +4586,7 @@ export default function App() {
  alairasMin: Number(subj.alairasMin) || 0,
  megajanlottMin: subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== ''
  ? Number(subj.megajanlottMin)
- : 60,
+ : 59.5,
  megajanlottMinZH: Number(subj.megajanlottMinZH) || 0,
  totalClasses,
  minAttendanceAlairas: Number(subj.minAttendanceAlairas) || 0,
@@ -4748,7 +4749,7 @@ export default function App() {
  alairasMin: Number(tpl.alairasMin) || 0,
  megajanlottMin: tpl.megajanlottMin !== undefined && tpl.megajanlottMin !== null && tpl.megajanlottMin !== ''
  ? Number(tpl.megajanlottMin)
- : 60,
+ : 59.5,
  megajanlottMinZH: Number(tpl.megajanlottMinZH) || 0,
  totalClasses,
  minAttendanceAlairas: tpl.minAttendanceAlairasPct !== undefined && tpl.minAttendanceAlairasPct !== null && tpl.minAttendanceAlairasPct !== ''
@@ -4915,7 +4916,7 @@ export default function App() {
  const maxAllowedAbsencesMegajanlott = totalClasses - minAttMegajanlott;
  const attendanceMegajanlottPossible = totalClasses === 0 || absentCount <= maxAllowedAbsencesMegajanlott;
 
- const effectiveAlairasMin = isExamCourse ? 0 : (Number(subj.alairasMin) || 0);
+ const effectiveAlairasMin = isExamCourse ? 0 : getEffectiveThreshold(subj.alairasMin);
  const firstZh = !isExamCourse ? (zhAssessments[0] || null) : null;
  const firstZhEff = firstZh ? getEffectiveScore(firstZh) : null;
  const firstZhHasScore = firstZhEff !== null && firstZhEff !== undefined && firstZhEff !== '' && !isNaN(Number(firstZhEff));
@@ -4939,15 +4940,17 @@ export default function App() {
  ? 59.5
  : (subj.megajanlottMin !== undefined && subj.megajanlottMin !== null && subj.megajanlottMin !== ''
  ? Number(subj.megajanlottMin)
- : 60);
+ : 59.5);
+ const effectiveMegajanlottMin = getEffectiveThreshold(megajanlottMin);
  const megajanlottMinZH = (isExamCourse || isIntensiveCourse) ? 0 : (Number(subj.megajanlottMinZH) || 0);
+ const effectiveMegajanlottMinZH = getEffectiveThreshold(megajanlottMinZH);
 
- const megajanlottPontOk = megajanlottMin > 0 && regularOsszElert >= megajanlottMin;
- const megajanlottZHOk = zhElert >= megajanlottMinZH;
+ const megajanlottPontOk = effectiveMegajanlottMin > 0 && regularOsszElert >= effectiveMegajanlottMin;
+ const megajanlottZHOk = zhElert >= effectiveMegajanlottMinZH;
  const megajanlottTeljesul = alairasTeljesul && megajanlottPontOk && megajanlottZHOk && attendanceMegajanlottPossible;
 
- const megajanlottHianyzik = Math.max(0, +(megajanlottMin - regularOsszElert).toFixed(2));
- const megajanlottZHHianyzik = Math.max(0, +(megajanlottMinZH - zhElert).toFixed(2));
+ const megajanlottHianyzik = Math.max(0, +(effectiveMegajanlottMin - regularOsszElert).toFixed(2));
+ const megajanlottZHHianyzik = Math.max(0, +(effectiveMegajanlottMinZH - zhElert).toFixed(2));
  const megajanlottEffectiveHianyzik = (!isExamCourse && megajanlottMinZH > 0)
  ? Math.max(megajanlottHianyzik, megajanlottZHHianyzik)
  : megajanlottHianyzik;
@@ -5093,7 +5096,7 @@ export default function App() {
  ? autoExamMax
  : regularOsszMax;
 
- const effectiveOfferMin = (isExamCourse || needsAutoExam) ? 59.5 : (megajanlottMin || 60);
+ const effectiveOfferMin = (isExamCourse || needsAutoExam) ? 59.5 : (effectiveMegajanlottMin || 59.5);
  const nextOfferedMilestone = getNextOfferedGradeMilestone(osszElert, effectiveOfferMin);
 
  const passedByExam =
@@ -5827,8 +5830,8 @@ export default function App() {
  // Compute how many extra points this subject's highlighted ZH needs for offered grade (or next better grade)
  let improvementHint = '';
  if (lowestSlot) {
- const offerMin = Number(st.megajanlottMin) || 60;
- const zhMin = Number(st.megajanlottMinZH) || 0;
+ const offerMin = getEffectiveThreshold(st.megajanlottMin || 59.5);
+ const zhMin = getEffectiveThreshold(st.megajanlottMinZH);
 
  if (!st.megajanlottTeljesul) {
  const needForTotal2 = Math.max(0, +(offerMin - st.regularOsszElert).toFixed(2));
@@ -5925,8 +5928,8 @@ export default function App() {
  isFailed: false,
  name: '',
  credits: '',
- alairasMin: 40,
- megajanlottMin: 60,
+ alairasMin: 39.5,
+ megajanlottMin: 59.5,
  megajanlottMinZH: 50,
  hasPractice: true,
  totalClasses: '',
@@ -6371,7 +6374,7 @@ export default function App() {
  megajanlottMin: (isExam || isIntensive)
  ? 59.5
  : (editingSubject.megajanlottMin === '' || editingSubject.megajanlottMin === undefined
- ? 60
+ ? 59.5
  : Number(editingSubject.megajanlottMin)),
  megajanlottMinZH: (isExam || isIntensive) ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
  totalClasses,
@@ -23498,7 +23501,7 @@ export default function App() {
  >
  {/* Progress stepper */}
  <div className="space-y-2 shrink-0">
- <div className="flex items-center gap-1.5">
+ <div className="flex items-start gap-1.5">
  {stepLabels.map((lbl, idx) => {
  const stepNum = idx + 1;
  const isActive = subjectWizardStep === stepNum;
@@ -23514,14 +23517,15 @@ export default function App() {
  ? 'bg-slate-800'
  : 'bg-slate-200'
  }`} />
- <span className={`text-[10px] font-bold whitespace-normal break-words text-center ${
+ <span className={`text-[10px] font-bold leading-tight whitespace-normal break-words text-center flex flex-col items-center ${
  isActive
  ? 'text-amber-500'
  : isDone
  ? 'text-emerald-500'
  : textMuted
  }`}>
- {stepNum}. {lbl}
+ <span>{stepNum}.</span>
+ <span>{lbl}</span>
  </span>
  </div>
  );
@@ -24043,13 +24047,13 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
  value={editingSubject.alairasMin}
  onChange={e => setEditingSubject({ ...editingSubject, alairasMin: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 40 pont</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 39,5 pont</p>
  </div>
 
  {editingSubject.hasPractice !== false && (
@@ -24125,13 +24129,13 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
- value={editingSubject.megajanlottMin ?? 60}
+ value={editingSubject.megajanlottMin ?? 59.5}
  onChange={e => setEditingSubject({ ...editingSubject, megajanlottMin: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 60 pont</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 59,5 pont</p>
  </div>
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
@@ -24140,7 +24144,7 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
  value={editingSubject.megajanlottMinZH ?? 50}
  onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}
@@ -24806,13 +24810,13 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
  value={editingSubject.alairasMin}
  onChange={e => setEditingSubject({ ...editingSubject, alairasMin: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 40 pont</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 39,5 pont</p>
  </div>
 
  {editingSubject.hasPractice !== false && (
@@ -24888,13 +24892,13 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
- value={editingSubject.megajanlottMin ?? 60}
+ value={editingSubject.megajanlottMin ?? 59.5}
  onChange={e => setEditingSubject({ ...editingSubject, megajanlottMin: e.target.value })}
  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none ${inputStyle}`}
  />
- <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 60 pont</p>
+ <p className={`text-[10px] mt-1 ${textMuted}`}>Alapértelmezett: 59,5 pont</p>
  </div>
 
  <div className={`p-3 rounded-xl border ${bgSubCard}`}>
@@ -24903,7 +24907,7 @@ export default function App() {
  </label>
  <input
  type="number"
- step="1"
+ step="any"
  min="0"
  value={editingSubject.megajanlottMinZH ?? 50}
  onChange={e => setEditingSubject({ ...editingSubject, megajanlottMinZH: e.target.value })}

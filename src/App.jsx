@@ -1239,7 +1239,7 @@ export default function App() {
  localStorage.setItem('bge_theme', themeMode);
  if (typeof document !== 'undefined') {
  document.documentElement.dataset.bgeTheme = themeMode;
- document.body.style.backgroundColor = themeMode === 'oled' ? '#000000' : themeMode === 'dark' ? '#0C0D10' : '#F7F6F2';
+ document.body.style.backgroundColor = themeMode === 'oled' ? '#000000' : themeMode === 'dark' ? '#090A0F' : '#F4F5F8';
  }
  }, [themeMode]);
 
@@ -9796,33 +9796,33 @@ export default function App() {
  const bgPage = isOledMode
  ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-[#0C0D10] text-[#F4F5F7]'
- : 'bg-[#F7F6F2] text-[#121417]';
+ ? 'bg-[#090A0F] text-[#F8FAFC]'
+ : 'bg-[#F4F5F8] text-[#0F172A]';
  const bgCard = isOledMode
- ? 'bg-[#0A0A0C] border-[#1F2028] shadow-none'
+ ? 'bg-[#0B0C10] border-[#1E2230] shadow-none'
  : darkMode
- ? 'bg-[#15171C] border-[#262A34] shadow-[0_2px_10px_rgba(0,0,0,0.28)]'
- : 'bg-white border-[#E6E3DA] shadow-[0_1px_3px_rgba(18,20,23,0.04)]';
+ ? 'bg-[#13161F] border-[#252B3B] shadow-[0_2px_12px_rgba(0,0,0,0.32)]'
+ : 'bg-white border-[#E2E5EE] shadow-[0_1px_3px_rgba(15,23,42,0.05)]';
  const bgSubCard = isOledMode
- ? 'bg-[#121216] border-[#1F2028]'
+ ? 'bg-[#12141C] border-[#1E2230]'
  : darkMode
- ? 'bg-[#1C1F26] border-[#2B303B]'
- : 'bg-[#F2F0E9] border-[#E6E3DA]';
+ ? 'bg-[#1A1E2B] border-[#293042]'
+ : 'bg-[#F1F3F9] border-[#E2E5EE]';
  const modalBackdrop = isOledMode
  ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-[#0C0D10] text-[#F4F5F7]'
- : 'bg-[#F7F6F2] text-[#121417]';
+ ? 'bg-[#090A0F] text-[#F8FAFC]'
+ : 'bg-[#F4F5F8] text-[#0F172A]';
  const modalCard = isOledMode
- ? 'bg-[#0A0A0C] md:border-[#1F2028] text-[#F8FAFC]'
+ ? 'bg-[#0B0C10] md:border-[#1E2230] text-[#F8FAFC]'
  : darkMode
- ? 'bg-[#15171C] md:border-[#262A34] md:shadow-[0_24px_60px_rgba(0,0,0,0.65)] text-[#F4F5F7]'
- : 'bg-white md:border-[#E6E3DA] md:shadow-[0_20px_50px_rgba(18,20,23,0.10)] text-[#121417]';
+ ? 'bg-[#13161F] md:border-[#252B3B] md:shadow-[0_24px_60px_rgba(0,0,0,0.65)] text-[#F8FAFC]'
+ : 'bg-white md:border-[#E2E5EE] md:shadow-[0_20px_50px_rgba(15,23,42,0.10)] text-[#0F172A]';
  const modalHeader = isOledMode
- ? 'bg-[#0A0A0C] text-white border-b border-[#1F2028]'
+ ? 'bg-[#0B0C10] text-white border-b border-[#1E2230]'
  : darkMode
- ? 'bg-[#15171C] text-[#F4F5F7] border-b border-[#262A34]'
- : 'bg-white text-[#121417] border-b border-[#E6E3DA]';
+ ? 'bg-[#13161F] text-[#F8FAFC] border-b border-[#252B3B]'
+ : 'bg-white text-[#0F172A] border-b border-[#E2E5EE]';
  const modalCloseBtn = darkMode
  ? 'bg-transparent text-slate-400 hover:text-white'
  : 'bg-transparent text-slate-500 hover:text-slate-900';
@@ -15930,296 +15930,208 @@ export default function App() {
 
  <main className="max-w-6xl w-full min-w-0 mx-auto px-3 sm:px-4 pt-4 overflow-x-clip">
  {renderCountdownBanner()}
- <div className={`mb-5 sm:mb-6 rounded-2xl border px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 shadow-xs transition-all ${
- darkMode
- ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/25 border-amber-400/35 text-slate-100'
- : 'bg-gradient-to-r from-white via-amber-50/50 to-amber-100/55 border-amber-300/80 text-slate-900'
- }`}>
- <div className="flex items-center gap-3 min-w-0">
- <span
- className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-lg sm:text-xl shrink-0 border ${
- darkMode
- ? 'bg-amber-400/15 border-amber-400/35'
- : 'bg-amber-400/20 border-amber-400/40'
- }`}
- aria-hidden="true"
- >
- {dynamicGreeting.emoji}
- </span>
- <div className="min-w-0">
- <p className={`text-sm sm:text-base font-extrabold tracking-tight whitespace-normal break-words ${textStrong}`}>
- {dynamicGreeting.headline}
- </p>
- <p className={`text-[11px] sm:text-xs leading-snug mt-0.5 ${textMuted}`}>
- {dynamicGreeting.subline}
- </p>
- </div>
- </div>
- {!dynamicGreeting.hasNickname && (
- <button
- type="button"
- onClick={() => {
- setNicknameDraft('');
- setIsEditingNickname(true);
- navigateWithSlide('menu', null, { preserveNicknameEdit: true });
- }}
- className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shrink-0 transition cursor-pointer"
- >
- Becenév
- </button>
- )}
- </div>
+ {/* v4.0.0 BENTO STUDIO HERO GRID: Command Card + Radial Degree Ring */}
+ <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 mb-7 sm:mb-8">
+  {/* Left Bento Command Card (7 cols) */}
+  <div className={`lg:col-span-7 rounded-3xl border p-5 sm:p-6 flex flex-col justify-between gap-5 relative overflow-hidden ${
+   isOledMode
+    ? 'bg-[#0B0C10] border-indigo-500/35 text-white'
+    : darkMode
+     ? 'bg-gradient-to-br from-[#161926] via-[#13161F] to-[#1A162B] border-indigo-500/30 text-white shadow-lg'
+     : 'bg-gradient-to-br from-[#1E1B4B] via-[#1E293B] to-[#0F172A] border-indigo-900/60 text-white shadow-lg'
+  }`}>
+   <div className="flex items-start justify-between gap-3">
+    <div className="flex items-center gap-3 min-w-0">
+     <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+      <img
+       src="/logo.png"
+       onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png'; }}
+       alt="BGE Logó"
+       className="w-full h-full object-contain"
+      />
+     </div>
+     <div className="min-w-0">
+      <div className="flex items-center gap-2 flex-wrap">
+       <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-300">
+        BGE Progress
+       </span>
+       {latestRelease && (
+        <button
+         type="button"
+         onClick={() => { captureScrollBeforeOverlay(); setIsChangelogOpen(true); }}
+         className="px-2 py-0.5 rounded-md bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-400/40 text-indigo-100 text-[10px] font-extrabold transition cursor-pointer"
+        >
+         {latestRelease.version} →
+        </button>
+       )}
+      </div>
+      <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white mt-0.5 leading-tight">
+       {dynamicGreeting.emoji} {dynamicGreeting.headline}
+      </h1>
+     </div>
+    </div>
 
- <div className="flex flex-col items-center text-center mb-5 sm:mb-7">
- <img
- src="/logo.png"
- onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://tudasterkep.uni-bge.hu/images/logo.png'; }}
- alt="BGE Logó"
- className="h-16 sm:h-24 w-auto mx-auto object-contain"
- />
- <h1 className={`text-xl sm:text-3xl font-extrabold tracking-tight mt-1.5 ${textStrong}`}>
- BGE Progress
- </h1>
- <p className={`text-xs sm:text-sm font-medium mt-0.5 px-2 ${textMuted}`}>
- Féléveid, kreditjeid, ZH-id és tanulmányi átlagod egyetlen átlátható felületen
- </p>
- {latestRelease && (
- <button
- type="button"
- onClick={() => { captureScrollBeforeOverlay(); setIsChangelogOpen(true); }}
- className={`mt-3.5 px-3.5 py-1.5 rounded-full border text-xs flex items-center gap-2 transition cursor-pointer ${
- darkMode
- ? 'bg-slate-900/90 hover:bg-slate-800 border-slate-800 text-slate-300'
- : 'bg-white hover:bg-amber-50 border-slate-200 text-slate-700 shadow-2xs'
- }`}
- >
- <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[11px]">
- {latestRelease.version}
- </span>
- <span>Frissítve: {formatReleaseDateTime(latestRelease)}</span>
- <span className="text-amber-500 font-semibold">Változások →</span>
- </button>
- )}
- </div>
+    {!dynamicGreeting.hasNickname && (
+     <button
+      type="button"
+      onClick={() => {
+       setNicknameDraft('');
+       setIsEditingNickname(true);
+       navigateWithSlide('menu', null, { preserveNicknameEdit: true });
+      }}
+      className="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/15 shrink-0 transition cursor-pointer"
+     >
+      Becenév
+     </button>
+    )}
+   </div>
 
- <section className="mb-8 sm:mb-9">
- <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
- <div className="flex items-start sm:items-center gap-2">
- <GraduationCap className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />
- <div>
- <h2 className={`text-base sm:text-lg font-bold leading-tight ${textStrong}`}>
- Képzési kreditelőrehaladás
- </h2>
- <p className={`text-xs mt-0.5 leading-relaxed ${textMuted}`}>
- A {degreeTotalCredits} kredites oklevélhez szükséges összes ({degreeMandatoryCredits} kötelező + {degreeMandatoryElectiveCredits} köt. választott + {degreeElectiveCredits} szab. választott) kredit állása.
- </p>
- </div>
- </div>
+   <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+    {userMajorObj?.label
+     ? `${userMajorObj.label} • Féléveid, kreditjeid, ZH-id és átlagaid egyetlen letisztult felületen.`
+     : dynamicGreeting.subline}
+   </p>
 
- <button
- type="button"
- onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
- title="Kötelező és szabadon választott kreditek számának szerkesztése"
- className={`self-start sm:self-auto px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
- darkMode
- ? 'bg-slate-900 hover:bg-slate-800 text-emerald-400 border-slate-700 hover:border-emerald-400/50'
- : 'bg-white hover:bg-emerald-50 text-slate-800 border-slate-200 hover:border-emerald-400 shadow-2xs'
- }`}
- >
- <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-500" />
- <span>Kreditek: {degreeMandatoryCredits} + {degreeMandatoryElectiveCredits} + {degreeElectiveCredits}</span>
- <Pencil className="w-3 h-3 opacity-70" />
- </button>
- </div>
+   <div className="flex flex-wrap items-center gap-2 pt-1">
+    {semesters.length > 0 && (
+     <button
+      type="button"
+      onClick={() => navigateWithSlide('semester', currentTargetSemester)}
+      style={{ backgroundColor: '#6366F1', color: '#FFFFFF' }}
+      className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-md hover:opacity-95 transition cursor-pointer"
+     >
+      <Calendar className="w-4 h-4 shrink-0" />
+      <span>Megnyitás: {formatSemesterLabel(currentTargetSemester)}</span>
+      <ChevronRight className="w-4 h-4 shrink-0" />
+     </button>
+    )}
+    <button
+     type="button"
+     onClick={() => navigateWithSlide('calendar')}
+     className="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/18 text-white border border-white/15 inline-flex items-center gap-1.5 transition cursor-pointer"
+    >
+     <CalendarDays className="w-4 h-4 text-indigo-300 shrink-0" />
+     <span>Heti naptár</span>
+    </button>
+   </div>
+  </div>
 
- <div className="space-y-3">
- <div className={`rounded-2xl border-2 p-4 sm:p-6 shadow-sm ${
- darkMode
- ? 'bg-emerald-950/25 border-emerald-500/45'
- : 'bg-emerald-50/70 border-emerald-300'
- }`}>
- <div className="flex items-start justify-between gap-3 mb-2">
- <div className="min-w-0">
- <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-emerald-500">
- Összes teljesített kredit
- </p>
- <p className={`text-3xl sm:text-4xl font-extrabold mt-0.5 leading-tight ${textStrong}`}>
- {degreeCreditSummary.totalCompleted}{' '}
- <span className={`text-base sm:text-lg font-semibold ${textMuted}`}>/ {degreeTotalCredits} kredit</span>
- </p>
- </div>
- <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-500 text-white shadow-xs shrink-0">
- {totalCreditPct}%
- </span>
- </div>
+  {/* Right Bento Degree Credits Radial Ring Card (5 cols) */}
+  <div className={`lg:col-span-5 rounded-3xl border p-5 flex flex-col justify-between gap-4 ${bgCard}`}>
+   <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center gap-2 min-w-0">
+     <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+      <GraduationCap className="w-4 h-4" />
+     </div>
+     <div className="min-w-0">
+      <h2 className={`text-sm font-extrabold leading-tight ${textStrong}`}>Oklevél kreditek</h2>
+      <p className={`text-[11px] truncate ${textMuted}`}>
+       Hátralévő: <strong className={textStrong}>{Math.max(0, degreeTotalCredits - degreeCreditSummary.totalCompleted)} kr</strong>
+      </p>
+     </div>
+    </div>
+    <button
+     type="button"
+     onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
+     title="Kreditszámok szerkesztése"
+     className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer shrink-0 ${bgSubCard} ${textStrong} hover:border-indigo-400`}
+    >
+     <SlidersHorizontal className="w-3 h-3 text-indigo-500" />
+     <span>Célok</span>
+    </button>
+   </div>
 
- <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
- <p className={`text-[11px] ${textMuted}`}>
- Automatikusan számolva: {degreeMandatoryCredits} kötelező + {degreeMandatoryElectiveCredits} köt. választott + {degreeElectiveCredits} szab. választott
- </p>
- <p className={`text-xs ${textMuted} ml-auto`}>
- Hátralévő: <strong className={textStrong}>{Math.max(0, degreeTotalCredits - degreeCreditSummary.totalCompleted)}</strong> kr.
- </p>
- </div>
+   <div className="flex items-center gap-4 sm:gap-5">
+    {/* SVG Circular Degree Ring */}
+    {(() => {
+     const sz = 104;
+     const sw = 9;
+     const r = (sz - sw) / 2;
+     const c = 2 * Math.PI * r;
+     const dashOff = c - (Math.min(100, Math.max(0, totalCreditPct)) / 100) * c;
+     return (
+      <div className="relative flex items-center justify-center shrink-0" style={{ width: sz, height: sz }}>
+       <svg width={sz} height={sz} viewBox={`0 0 ${sz} ${sz}`} className="-rotate-90">
+        <circle cx={sz / 2} cy={sz / 2} r={r} fill="none" stroke={darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'} strokeWidth={sw} />
+        <circle
+         cx={sz / 2}
+         cy={sz / 2}
+         r={r}
+         fill="none"
+         stroke="#10B981"
+         strokeWidth={sw}
+         strokeLinecap="round"
+         strokeDasharray={c}
+         strokeDashoffset={dashOff}
+         style={{ transition: 'stroke-dashoffset 400ms ease' }}
+        />
+       </svg>
+       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
+        <span className={`text-xl font-black tabular-nums ${textStrong}`}>{totalCreditPct}%</span>
+        <span className={`text-[10px] font-bold tabular-nums mt-1 ${textMuted}`}>
+         {degreeCreditSummary.totalCompleted}/{degreeTotalCredits}
+        </span>
+       </div>
+      </div>
+     );
+    })()}
 
- <div className={`w-full h-3 sm:h-3.5 rounded-full overflow-hidden flex ${darkMode ? 'bg-slate-800' : 'bg-emerald-100'}`}>
- <div
- title={`Kötelező: ${degreeCreditSummary.mandatoryCompleted} kr`}
- className="h-full bg-emerald-500 transition-all duration-300"
- style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.mandatoryCompleted / degreeTotalCredits) * 100) : 0}%` }}
- />
- <div
- title={`Kötelezően választott: ${degreeCreditSummary.mandatoryElectiveCompleted} kr`}
- className="h-full bg-violet-500 transition-all duration-300"
- style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.mandatoryElectiveCompleted / degreeTotalCredits) * 100) : 0}%` }}
- />
- <div
- title={`Szabadon választott: ${degreeCreditSummary.electiveCompleted} kr`}
- className="h-full bg-sky-500 transition-all duration-300"
- style={{ width: `${degreeTotalCredits > 0 ? Math.min(100, (degreeCreditSummary.electiveCompleted / degreeTotalCredits) * 100) : 0}%` }}
- />
- </div>
- </div>
+    {/* Compact Legend Breakdown */}
+    <div className="flex-1 min-w-0 space-y-2.5">
+     <div
+      onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
+      className="cursor-pointer group"
+     >
+      <div className="flex items-center justify-between text-xs mb-1">
+       <span className="inline-flex items-center gap-1.5 font-bold text-emerald-500">
+        <span className="w-2 h-2 rounded-full bg-emerald-500" /> Kötelező
+       </span>
+       <span className={`font-extrabold tabular-nums ${textStrong}`}>
+        {degreeCreditSummary.mandatoryCompleted}<span className={`font-semibold ${textMuted}`}>/{degreeMandatoryCredits}</span>
+       </span>
+      </div>
+      <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/8' : 'bg-slate-200'}`}>
+       <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${mandatoryCreditPct}%` }} />
+      </div>
+     </div>
 
- <div className="grid grid-cols-3 gap-2 sm:gap-3">
- <div
- onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
- title="Kattints a kötelező kreditszám szerkesztéséhez"
- className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
- darkMode
- ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
- : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
- }`}
- >
- <div className="flex items-start justify-between gap-1 mb-2">
- <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
- darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
- }`}>
- <span className="whitespace-normal break-words ">Kötelező</span>
- <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
- </p>
- <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {degreeCreditSummary.mandatoryCompleted}{' '}
- <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeMandatoryCredits}</span>
- </p>
- </div>
- <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
- darkMode
- ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
- : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
- }`}>
- {mandatoryCreditPct}%
- </span>
- </div>
- <div>
- <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
- darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
- }`}>
- <div
- className="h-full bg-[#5c7896] transition-all duration-300 rounded-full"
- style={{ width: `${mandatoryCreditPct}%` }}
- />
- </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
- Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryCredits - degreeCreditSummary.mandatoryCompleted)}</strong> kr.
- </p>
- </div>
- </div>
+     <div
+      onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
+      className="cursor-pointer group"
+     >
+      <div className="flex items-center justify-between text-xs mb-1">
+       <span className="inline-flex items-center gap-1.5 font-bold text-violet-500">
+        <span className="w-2 h-2 rounded-full bg-violet-500" /> Köt. vál.
+       </span>
+       <span className={`font-extrabold tabular-nums ${textStrong}`}>
+        {degreeCreditSummary.mandatoryElectiveCompleted}<span className={`font-semibold ${textMuted}`}>/{degreeMandatoryElectiveCredits}</span>
+       </span>
+      </div>
+      <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/8' : 'bg-slate-200'}`}>
+       <div className="h-full bg-violet-500 rounded-full" style={{ width: `${mandatoryElectiveCreditPct}%` }} />
+      </div>
+     </div>
 
- <div
- onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
- title="Kattints a kötelezően választott kreditszám szerkesztéséhez"
- className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
- darkMode
- ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
- : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
- }`}
- >
- <div className="flex items-start justify-between gap-1 mb-2">
- <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
- darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
- }`}>
- <span className="whitespace-normal break-words ">Köt. választott</span>
- <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
- </p>
- <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {degreeCreditSummary.mandatoryElectiveCompleted}{' '}
- <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeMandatoryElectiveCredits}</span>
- </p>
- </div>
- <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
- darkMode
- ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
- : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
- }`}>
- {mandatoryElectiveCreditPct}%
- </span>
- </div>
- <div>
- <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
- darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
- }`}>
- <div
- className="h-full bg-[#5c7896] transition-all duration-300 rounded-full"
- style={{ width: `${mandatoryElectiveCreditPct}%` }}
- />
- </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
- Hátralévő: <strong className={textStrong}>{Math.max(0, degreeMandatoryElectiveCredits - degreeCreditSummary.mandatoryElectiveCompleted)}</strong> kr.
- </p>
- </div>
- </div>
-
- <div
- onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
- title="Kattints a szabadon választott kreditszám szerkesztéséhez"
- className={`rounded-xl border p-2.5 sm:p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer transition group ${
- darkMode
- ? 'bg-[#1a2533]/80 border-[#4d6885]/45 hover:border-emerald-400/60'
- : 'bg-[#f1f5f9] border-[#9fb3c8]/70 hover:border-emerald-400'
- }`}
- >
- <div className="flex items-start justify-between gap-1 mb-2">
- <div className="min-w-0">
- <p className={`text-[9px] sm:text-[11px] font-bold uppercase whitespace-normal break-words flex items-center gap-1 ${
- darkMode ? 'text-[#8ea9c4]' : 'text-[#486581]'
- }`}>
- <span className="whitespace-normal break-words ">Szab. választott</span>
- <Pencil className="w-2.5 h-2.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:text-emerald-500 transition" />
- </p>
- <p className={`text-sm sm:text-lg font-extrabold mt-0.5 ${textStrong}`}>
- {degreeCreditSummary.electiveCompleted}{' '}
- <span className={`text-[10px] sm:text-xs font-semibold ${textMuted}`}>/ {degreeElectiveCredits}</span>
- </p>
- </div>
- <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-extrabold shrink-0 ${
- darkMode
- ? 'bg-[#5c7896]/25 text-[#9fb8d1] border border-[#5c7896]/40'
- : 'bg-[#5c7896]/15 text-[#334e68] border border-[#5c7896]/30'
- }`}>
- {electiveCreditPct}%
- </span>
- </div>
- <div>
- <div className={`w-full h-1.5 sm:h-2 rounded-full overflow-hidden ${
- darkMode ? 'bg-slate-800' : 'bg-[#d9e2ec]'
- }`}>
- <div
- className="h-full bg-[#5c7896] transition-all duration-300 rounded-full"
- style={{ width: `${electiveCreditPct}%` }}
- />
- </div>
- <p className={`text-[9px] sm:text-[11px] mt-1 whitespace-normal break-words ${textMuted}`}>
- Hátralévő: <strong className={textStrong}>{Math.max(0, degreeElectiveCredits - degreeCreditSummary.electiveCompleted)}</strong> kr.
- </p>
- </div>
- </div>
- </div>
- </div>
+     <div
+      onClick={() => { captureScrollBeforeOverlay(); handleOpenDegreeCreditsModal(); }}
+      className="cursor-pointer group"
+     >
+      <div className="flex items-center justify-between text-xs mb-1">
+       <span className="inline-flex items-center gap-1.5 font-bold text-sky-500">
+        <span className="w-2 h-2 rounded-full bg-sky-500" /> Szab. vál.
+       </span>
+       <span className={`font-extrabold tabular-nums ${textStrong}`}>
+        {degreeCreditSummary.electiveCompleted}<span className={`font-semibold ${textMuted}`}>/{degreeElectiveCredits}</span>
+       </span>
+      </div>
+      <div className={`w-full h-1.5 rounded-full overflow-hidden ${darkMode ? 'bg-white/8' : 'bg-slate-200'}`}>
+       <div className="h-full bg-sky-500 rounded-full" style={{ width: `${electiveCreditPct}%` }} />
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
  </section>
-
  {academicYearGroups.length > 0 && (
  <section className="mb-8 sm:mb-9">
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">

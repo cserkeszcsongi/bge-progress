@@ -1,5 +1,17 @@
 export const APP_RELEASES = [
   {
+    version: 'v4.0.0',
+    date: '2026. 12. 25.',
+    time: '00:12',
+    changes: [
+      'Teljes alkalmazásszintű UI/UX megújulás minden funkció megtartásával és letisztultabb, 1-pillantásos információs hierarchiával',
+      'Újratervezett tantárgykártyák: egységes, hangsúlyos pontszám-kijelzés finom bontással, egyetlen fókuszált következő mérföldkő-sor, letisztult státusz- és jegyjelvények, valamint kompakt jelenlét-lábléc',
+      'Féléves dashboard átalakítása: egyesített „Ma esedékes / Eredményre vár” kétfüles teendőkártya, kattintható kompakt KPI-szalag (Aláírások, Teljesítve, KKI, Súlyozott átlag), 1-kattintásos Szimulátor kapcsoló a fejlécben, valamint közvetlen gyors-eszköztár (+ Új tárgy, Átlagszámoló, Joker ZH) a kártyák felett a lebegő takaró gomb helyett',
+      'Megújult mobil Naptár és visszaszámlálók: telefonon 7 napos vízszintes napválasztó szalag színes eseménypöttyökkel, a visszaszámlálók pedig vízszintesen lapozható kártyasávba kerültek',
+      'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, valamint többszínű szegmentált képzési kreditsáv és kompaktabb főoldal'
+    ]
+  },
+  {
     version: 'v3.20.5',
     date: '2026. 12. 24.',
     time: '23:53',

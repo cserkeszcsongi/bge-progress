@@ -1,5 +1,15 @@
 export const APP_RELEASES = [
   {
+    version: 'v3.20.5',
+    date: '2026. 12. 24.',
+    time: '23:53',
+    changes: [
+      'Tárgyfelvételnél és szerkesztésnél az alapértelmezett aláírás-minimum 39,5 pontra, a megajánlott jegy minimuma pedig 59,5 pontra módosult, és a pontszámmezők mostantól tizedes tört értékeket (pl. 39,5 / 59,5) is hibamentesen elfogadnak',
+      'Egységes egyetemi kerekítési szabály: egész számként megadott ponthatárnál (pl. 40 vagy 60 pont) a fél ponttal alacsonyabb eredmény (39,5 / 59,5) is teljesítettnek számít, míg tizedes törtben megadott határnál pontosan a megadott érték elérése szükséges',
+      'Az új tárgy felvétele ablak felső folyamatjelzőjének sávjai egy szintbe kerültek, és minden lépésnél felül a sorszám, alatta pedig a lépés neve jelenik meg'
+    ]
+  },
+  {
     version: 'v3.20.4',
     date: '2026. 12. 21.',
     time: '16:31',

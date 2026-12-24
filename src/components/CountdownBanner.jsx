@@ -17,16 +17,9 @@ export const CountdownBanner = memo(function CountdownBanner({
  if (!hasItems) return null;
 
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
- const isMultiple = visibleCountdowns.length > 1;
 
  return (
-  <section
-   className={`${extraMarginClass} ${
-    isMultiple
-     ? 'flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 -mx-1 px-1 no-scrollbar md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible'
-     : 'grid grid-cols-1 gap-2.5'
-   } items-stretch`}
-  >
+  <section className={`${extraMarginClass} grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-2.5 items-stretch`}>
    {visibleCountdowns.map((cfg) => {
     const cId = cfg.id;
     const isDurationMode = cfg.mode === 'duration';
@@ -80,16 +73,14 @@ export const CountdownBanner = memo(function CountdownBanner({
     return (
      <div
       key={cId}
-      className={`relative rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between ${
-       isMultiple ? 'min-w-[85%] sm:min-w-[320px] md:min-w-0 snap-start shrink-0 md:shrink' : 'min-w-0'
-      } ${
+      className={`relative rounded-xl sm:rounded-2xl border overflow-hidden transition-colors flex flex-col justify-between min-w-0 ${
        isOledMode ? 'bg-black' : darkMode ? 'bg-slate-900/85' : 'bg-white/92'
       } ${borderTone}`}
      >
-      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0">
+      <div className="px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-2 min-w-0">
        <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
         <div
-         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+         className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${
           isNotStarted
            ? darkMode ? 'bg-slate-700 text-slate-200' : 'bg-slate-500 text-white'
            : isExpired
@@ -99,9 +90,9 @@ export const CountdownBanner = memo(function CountdownBanner({
              : 'bg-blue-600 text-white'
          }`}
         >
-         {isExpired ? <BellRing className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+         {isExpired ? <BellRing className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
         </div>
-        <span className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words leading-snug ${textStrong}`}>
+        <span className={`text-xs sm:text-sm font-extrabold whitespace-normal break-words leading-tight ${textStrong}`}>
          {cfg.title}
         </span>
         {cfg.notes && String(cfg.notes).trim() !== '' && (
@@ -114,13 +105,13 @@ export const CountdownBanner = memo(function CountdownBanner({
           })}
           title="Megjegyzések megtekintése"
           aria-label="Megjegyzések megtekintése"
-          className={`bg-transparent p-1 rounded-full transition cursor-pointer shrink-0 ${
+          className={`bg-transparent p-0.5 sm:p-1 rounded-full transition cursor-pointer shrink-0 ${
            darkMode
             ? 'text-slate-300 hover:text-amber-300 hover:bg-white/10'
             : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
           }`}
          >
-          <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Info className="w-3.5 h-3.5" />
          </button>
         )}
         {isAdmin && (
@@ -133,7 +124,7 @@ export const CountdownBanner = memo(function CountdownBanner({
        <div className="flex items-center gap-1.5 shrink-0">
         <span
          style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
-         className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
+         className={`inline-flex flex-col items-center justify-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold font-mono tabular-nums leading-tight ${
           isNotStarted
            ? isOledMode
             ? 'bg-slate-800 text-slate-200 border border-slate-600'

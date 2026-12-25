@@ -11973,7 +11973,7 @@ export default function App() {
  st.canUndoExamCourseRewrite
  );
 
- const itemTotalPts = hasScore ? (Number(effVal) + bonusPts) : null;
+ const itemTotalPts = totalItemScore;
  const itemFailedState = Boolean(
   isRewrittenExamAttempt ||
   (hasScore && st.isExamCourse && itemTotalPts < 59.5) ||
@@ -16224,7 +16224,15 @@ export default function App() {
  return (
  <div
  key={group.yearKey}
- className={`rounded-2xl border p-4 sm:p-5 shadow-sm flex flex-col justify-between ${bgCard}`}
+ className={`bge-card-cv rounded-2xl border p-4 sm:p-5 flex flex-col justify-between ${bgCard} ${
+  group.activeCount > 0
+   ? group.isSafe
+    ? 'bge-tone-completed !border-emerald-500/45'
+    : group.hasTwoActiveSemesters
+     ? 'bge-tone-failed !border-rose-500/55'
+     : 'bge-tone-pending !border-amber-400/50'
+   : ''
+ }`}
  >
  <div>
  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 sm:mb-4">
@@ -16309,14 +16317,10 @@ export default function App() {
  key={item.semName}
  type="button"
  onClick={() => navigateWithSlide('semester', item.semName)}
- className={`w-full px-3 py-2.5 sm:py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+ className={`w-full px-3 py-2.5 sm:py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${bgSubCard} ${
  item.isCurrent
- ? darkMode
- ? 'bg-amber-400/10 hover:bg-amber-400/15 border-amber-400/50'
- : 'bg-amber-50/90 hover:bg-amber-100/70 border-amber-400'
- : darkMode
- ? 'bg-slate-800/50 hover:bg-slate-800 border-slate-700/70'
- : 'bg-slate-50 hover:bg-amber-50/70 border-slate-200/80'
+ ? 'bge-tone-pending !border-amber-400/60'
+ : 'hover:!border-amber-400/50'
  }`}
  >
  <div className="min-w-0">
@@ -16427,16 +16431,12 @@ export default function App() {
  <div
  key={sem}
  onClick={() => navigateWithSlide('semester', sem)}
- className={`rounded-2xl p-5 sm:p-6 transition-all duration-200 cursor-pointer flex flex-col justify-between group ${
+ className={`bge-card-cv rounded-2xl p-5 sm:p-6 transition-all duration-200 cursor-pointer flex flex-col justify-between group ${bgCard} ${
  isCurrent
- ? isOledMode
- ? 'bg-black border-2 border-amber-400 shadow-lg shadow-amber-400/10 ring-2 ring-amber-400/20'
- : darkMode
- ? 'bg-slate-900 border-2 border-amber-400 shadow-lg shadow-amber-400/10 ring-2 ring-amber-400/20'
- : 'bg-white border-2 border-amber-400 shadow-lg shadow-amber-400/15 ring-2 ring-amber-400/25'
- : `border shadow-sm hover:shadow-lg ${bgCard} ${
- darkMode ? 'hover:border-amber-400/60' : 'hover:border-amber-400'
- }`
+ ? 'bge-tone-pending border-2 !border-amber-400 ring-2 ring-amber-400/20'
+ : semStats.osszesTargy > 0 && semStats.teljesitettTargyDb === semStats.osszesTargy
+ ? 'bge-tone-completed border !border-emerald-500/55 hover:!border-emerald-400'
+ : 'border hover:!border-amber-400/65'
  }`}
  >
  <div>

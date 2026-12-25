@@ -91,26 +91,34 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
-/* Vivid Ambient Brand Amber + Blue Mesh Backdrop so Frosted Glass shines through (Light) */
+/* Vivid Ambient Brand Amber + Blue Mesh Backdrop (GPU-safe fixed layer, no background-attachment:fixed glitch) */
 body {
   background-color: #F3F2EC;
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     radial-gradient(ellipse 85% 58% at 6% -4%, rgba(251, 191, 36, 0.42) 0%, rgba(245, 158, 11, 0.14) 46%, transparent 74%),
     radial-gradient(ellipse 82% 58% at 96% 12%, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.12) 48%, transparent 75%),
     radial-gradient(ellipse 78% 54% at 48% 104%, rgba(251, 191, 36, 0.26) 0%, rgba(59, 130, 246, 0.20) 54%, transparent 80%);
-  background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
-/* Vivid Ambient Brand Amber + Blue Mesh Backdrop (Dark) */
 html[data-bge-theme="dark"] body {
   background-color: #0B0D12;
+}
+
+html[data-bge-theme="dark"] body::before {
   background-image:
     radial-gradient(ellipse 88% 58% at 8% -4%, rgba(245, 158, 11, 0.34) 0%, rgba(217, 119, 6, 0.12) 46%, transparent 74%),
     radial-gradient(ellipse 84% 60% at 95% 14%, rgba(56, 189, 248, 0.30) 0%, rgba(37, 99, 235, 0.14) 48%, transparent 76%),
     radial-gradient(ellipse 78% 55% at 50% 104%, rgba(37, 99, 235, 0.26) 0%, rgba(245, 158, 11, 0.16) 52%, transparent 80%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
 }
 
 /* Pure OLED black canvas */
@@ -120,20 +128,20 @@ html[data-bge-theme="oled"] body {
   background-image: none !important;
 }
 
-/* Reusable Frosted Glass Card, Subcard, Modal & Semantic State Surfaces */
+html[data-bge-theme="oled"] body::before {
+  display: none !important;
+}
+
+/* Reusable Frosted Glass Card, Subcard, Modal & Semantic State Surfaces (GPU-safe: no per-row backdrop-filter overflow) */
 .bge-surface-card {
   background-image: var(--bge-card-bg);
   background-color: transparent;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-surface-sub {
   background-image: var(--bge-subcard-bg);
   background-color: transparent;
-  backdrop-filter: var(--bge-glass-blur-sm);
-  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
@@ -147,52 +155,32 @@ html[data-bge-theme="oled"] body {
 
 .bge-tone-failed {
   background-image: var(--bge-tone-failed-bg) !important;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-completed {
   background-image: var(--bge-tone-completed-bg) !important;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-joker {
   background-image: var(--bge-tone-joker-bg) !important;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-exam {
   background-image: var(--bge-tone-exam-bg) !important;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-pending {
   background-image: var(--bge-tone-pending-bg) !important;
-  backdrop-filter: var(--bge-glass-blur);
-  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
-/* Universal Frosted Glass Buttons across the entire app */
+/* Crisp Glass Specular Buttons (GPU-safe without per-button blur texture allocation) */
 button:not([data-no-glass="true"]):not([data-no-glass="ghost"]):not([data-nav-pill="true"]) {
-  backdrop-filter: var(--bge-glass-blur-sm);
-  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.14);
-}
-
-/* Frosted Glass Inputs & Selects */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-select,
-textarea {
-  backdrop-filter: var(--bge-glass-blur-sm);
-  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
 }
 
 .font-mono,

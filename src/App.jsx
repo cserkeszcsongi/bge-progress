@@ -15294,8 +15294,6 @@ export default function App() {
  }
  .bge-fluid-app button:not([data-no-glass="true"]):not([data-no-glass="ghost"]):not([data-nav-pill="true"]),
  .bge-fluid-app a[href]:not([data-no-glass="true"]):not([data-no-glass="ghost"]) {
- backdrop-filter: blur(12px) saturate(150%) !important;
- -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 2px 8px rgba(15, 23, 42, 0.14);
  }
  .bge-fluid-app button[data-no-glass="true"],

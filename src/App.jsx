@@ -20695,7 +20695,7 @@ export default function App() {
  <p className={`text-[11px] font-semibold whitespace-normal break-words ${modalHeaderEmerald}`}>
  {mustAcceptGdpr
  ? 'A folytatáshoz egyszeri elfogadás szükséges'
- : `Adatkezelési tájékoztató • ${GDPR_POLICY_VERSION} (2026. 11. 20.)`}
+ : `Adatkezelési tájékoztató • ${GDPR_POLICY_VERSION} (2026. 12. 25. — v4.0.0)`}
  </p>
  </div>
  </div>

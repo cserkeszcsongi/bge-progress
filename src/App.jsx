@@ -9816,30 +9816,30 @@ export default function App() {
  ? 'bg-transparent text-[#F4F5F7]'
  : 'bg-transparent text-[#121417]';
  const bgCard = isOledMode
- ? 'bge-surface-card bg-[#0A0A0C] border-[#242733]'
+ ? 'bge-surface-card border-white/14'
  : darkMode
- ? 'bge-surface-card bg-[#151822] border-[#293040]'
- : 'bge-surface-card bg-white border-[#E4E0D4]';
+ ? 'bge-surface-card border-white/15'
+ : 'bge-surface-card border-white/75';
  const bgSubCard = isOledMode
- ? 'bge-surface-sub bg-[#12141B] border-[#242733]'
+ ? 'bge-surface-sub border-white/12'
  : darkMode
- ? 'bge-surface-sub bg-[#1B202C] border-[#2C3344]'
- : 'bge-surface-sub bg-[#F4F3EE] border-[#E3DFD3]';
+ ? 'bge-surface-sub border-white/12'
+ : 'bge-surface-sub border-white/70';
  const modalBackdrop = isOledMode
- ? 'bg-black text-[#F8FAFC] bge-oled-mode'
+ ? 'bg-black/75 backdrop-blur-md text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-[#0C0D10] text-[#F4F5F7]'
- : 'bg-[#F7F6F2] text-[#121417]';
+ ? 'bg-[#0B0D12]/65 backdrop-blur-md text-[#F4F5F7]'
+ : 'bg-[#F3F2EC]/60 backdrop-blur-md text-[#121417]';
  const modalCard = isOledMode
- ? 'bg-[#0A0A0C] md:border-[#22242C] md:shadow-[0_24px_60px_rgba(0,0,0,0.95)] text-[#F8FAFC]'
+ ? 'bge-glass-modal md:border-white/15 text-[#F8FAFC]'
  : darkMode
- ? 'bg-[#15171C] md:border-[#262A34] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_60px_rgba(0,0,0,0.65)] text-[#F4F5F7]'
- : 'bg-white md:border-[#E5E1D6] md:shadow-[inset_0_1px_0_rgba(255,255,255,1),0_20px_50px_rgba(18,20,23,0.12)] text-[#121417]';
+ ? 'bge-glass-modal md:border-white/16 text-[#F4F5F7]'
+ : 'bge-glass-modal md:border-white/80 text-[#121417]';
  const modalHeader = isOledMode
- ? 'bg-[#0A0A0C] text-white border-b border-[#22242C]'
+ ? 'bg-black/45 backdrop-blur-xl text-white border-b border-white/12'
  : darkMode
- ? 'bg-[#15171C] text-[#F4F5F7] border-b border-[#262A34]'
- : 'bg-white text-[#121417] border-b border-[#E5E1D6]';
+ ? 'bg-slate-900/45 backdrop-blur-xl text-[#F4F5F7] border-b border-white/12'
+ : 'bg-white/55 backdrop-blur-xl text-[#121417] border-b border-white/75';
  const modalCloseBtn = darkMode
  ? 'bg-transparent text-slate-400 hover:text-white'
  : 'bg-transparent text-slate-500 hover:text-slate-900';
@@ -9850,10 +9850,10 @@ export default function App() {
  const textMuted = darkMode ? 'text-slate-400' : 'text-slate-500';
  const textStrong = darkMode ? 'text-white' : 'text-slate-900';
  const inputStyle = isOledMode
- ? 'bg-[#121216] border-[#262833] text-white placeholder-[#6B7280] focus:border-[#F5B731] text-base sm:text-sm'
+ ? 'bg-white/[0.06] border-white/15 text-white placeholder-[#7B8291] focus:border-[#F5B731] text-base sm:text-sm'
  : darkMode
- ? 'bg-[#1C1F26] border-[#2D323E] text-[#F4F5F7] placeholder-[#7B8291] focus:border-[#F5B731] text-base sm:text-sm'
- : 'bg-white border-[#D8D4C8] text-[#121417] placeholder-[#8A8F99] focus:border-[#121417] text-base sm:text-sm';
+ ? 'bg-white/[0.07] border-white/15 text-[#F4F5F7] placeholder-[#8B93A3] focus:border-[#F5B731] text-base sm:text-sm'
+ : 'bg-white/65 border-white/80 text-[#121417] placeholder-[#7A818D] focus:border-[#121417] text-base sm:text-sm';
 
 
  const renderMobileNexusBanner = (extraMarginClass = 'mb-3') => {

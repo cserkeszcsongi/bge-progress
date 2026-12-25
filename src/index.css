@@ -4,75 +4,82 @@
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --bge-canvas: #F7F6F2;
-  --bge-surface: #FFFFFF;
-  --bge-subsurface: #F2F0E9;
-  --bge-border: #E5E1D6;
+  --bge-canvas: #F5F4EF;
+  --bge-surface: rgba(255, 255, 255, 0.56);
+  --bge-subsurface: rgba(255, 255, 255, 0.42);
+  --bge-border: rgba(255, 255, 255, 0.72);
   --bge-ink: #121417;
-  --bge-muted: #646A73;
+  --bge-muted: #5A6270;
   --bge-accent: #F59E0B;
 
-  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 5px rgba(18, 20, 23, 0.06), 0 8px 20px rgba(18, 20, 23, 0.05);
-  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 4px 10px rgba(18, 20, 23, 0.08), 0 14px 30px rgba(18, 20, 23, 0.09);
+  --bge-glass-blur: blur(18px) saturate(165%);
+  --bge-glass-blur-sm: blur(12px) saturate(150%);
+  --bge-glass-blur-lg: blur(24px) saturate(180%);
 
-  /* Brand-tinted floating card & subcard gradients (Light) */
-  --bge-card-bg: linear-gradient(145deg, #FFFFFF 0%, #FFFDF8 58%, #F4F8FF 100%);
-  --bge-subcard-bg: linear-gradient(145deg, #F8F6F0 0%, #F3F5FA 100%);
+  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.06), 0 10px 26px rgba(15, 23, 42, 0.05);
+  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 22px rgba(15, 23, 42, 0.10), 0 16px 36px rgba(15, 23, 42, 0.08);
 
-  /* Intelligent semantic state gradients (Light) */
-  --bge-tone-failed-bg: linear-gradient(145deg, #FFF5F6 0%, #FFE4E8 100%);
-  --bge-tone-completed-bg: linear-gradient(145deg, #F4FDF8 0%, #E3F9EE 100%);
-  --bge-tone-joker-bg: linear-gradient(145deg, #FAF7FF 0%, #EFE8FF 100%);
-  --bge-tone-exam-bg: linear-gradient(145deg, #FFFBF0 0%, #FEF0D3 100%);
-  --bge-tone-pending-bg: linear-gradient(145deg, #FFFDF7 0%, #FFF6E0 100%);
+  /* Translucent Frosted Glass Card & Subcard Gradients (Light) */
+  --bge-card-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.68) 0%, rgba(255, 253, 248, 0.54) 55%, rgba(240, 247, 255, 0.58) 100%);
+  --bge-subcard-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.52) 0%, rgba(244, 246, 252, 0.42) 100%);
+  --bge-modal-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(250, 251, 255, 0.74) 100%);
+
+  /* Intelligent Frosted Glass State Gradients (Light) */
+  --bge-tone-failed-bg: linear-gradient(145deg, rgba(255, 232, 237, 0.72) 0%, rgba(255, 214, 224, 0.56) 100%);
+  --bge-tone-completed-bg: linear-gradient(145deg, rgba(226, 252, 239, 0.70) 0%, rgba(209, 248, 229, 0.54) 100%);
+  --bge-tone-joker-bg: linear-gradient(145deg, rgba(242, 234, 255, 0.72) 0%, rgba(232, 220, 255, 0.56) 100%);
+  --bge-tone-exam-bg: linear-gradient(145deg, rgba(255, 246, 224, 0.74) 0%, rgba(254, 235, 198, 0.56) 100%);
+  --bge-tone-pending-bg: linear-gradient(145deg, rgba(255, 250, 235, 0.70) 0%, rgba(254, 242, 210, 0.52) 100%);
 }
 
 html[data-bge-theme="dark"] {
-  --bge-canvas: #0C0D10;
-  --bge-surface: #15171C;
-  --bge-subsurface: #1C1F26;
-  --bge-border: #262A34;
+  --bge-canvas: #0B0D12;
+  --bge-surface: rgba(20, 24, 34, 0.52);
+  --bge-subsurface: rgba(28, 34, 48, 0.44);
+  --bge-border: rgba(255, 255, 255, 0.14);
   --bge-ink: #F4F5F7;
-  --bge-muted: #8E95A2;
+  --bge-muted: #98A1B2;
   --bge-accent: #FBBF24;
 
-  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.42), 0 12px 26px rgba(0, 0, 0, 0.34);
-  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 14px rgba(0, 0, 0, 0.52), 0 18px 36px rgba(0, 0, 0, 0.46);
+  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 6px 18px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.28);
+  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 26px rgba(0, 0, 0, 0.48), 0 18px 40px rgba(0, 0, 0, 0.38);
 
-  /* Brand-tinted floating card & subcard gradients (Dark — subtle amber + blue depth) */
-  --bge-card-bg: linear-gradient(145deg, #1A1D26 0%, #151822 52%, #131B29 100%);
-  --bge-subcard-bg: linear-gradient(145deg, #202430 0%, #191E2A 100%);
+  /* Translucent Frosted Glass Card & Subcard Gradients (Dark) */
+  --bge-card-bg: linear-gradient(145deg, rgba(28, 33, 46, 0.58) 0%, rgba(19, 24, 36, 0.48) 52%, rgba(17, 27, 44, 0.54) 100%);
+  --bge-subcard-bg: linear-gradient(145deg, rgba(36, 43, 60, 0.48) 0%, rgba(24, 31, 45, 0.40) 100%);
+  --bge-modal-bg: linear-gradient(155deg, rgba(22, 26, 36, 0.78) 0%, rgba(15, 20, 30, 0.72) 100%);
 
-  /* Intelligent semantic state gradients (Dark) */
-  --bge-tone-failed-bg: linear-gradient(145deg, #2A161C 0%, #1E1218 55%, #27131B 100%);
-  --bge-tone-completed-bg: linear-gradient(145deg, #132520 0%, #111D1B 58%, #132422 100%);
-  --bge-tone-joker-bg: linear-gradient(145deg, #211930 0%, #181425 60%, #1E172E 100%);
-  --bge-tone-exam-bg: linear-gradient(145deg, #261E14 0%, #1D1812 60%, #241B12 100%);
-  --bge-tone-pending-bg: linear-gradient(145deg, #211D16 0%, #181920 65%, #161C27 100%);
+  /* Intelligent Frosted Glass State Gradients (Dark) */
+  --bge-tone-failed-bg: linear-gradient(145deg, rgba(90, 26, 40, 0.52) 0%, rgba(56, 18, 28, 0.44) 55%, rgba(78, 22, 36, 0.48) 100%);
+  --bge-tone-completed-bg: linear-gradient(145deg, rgba(16, 68, 52, 0.50) 0%, rgba(14, 48, 40, 0.42) 58%, rgba(16, 64, 54, 0.48) 100%);
+  --bge-tone-joker-bg: linear-gradient(145deg, rgba(58, 34, 98, 0.52) 0%, rgba(38, 24, 68, 0.44) 60%, rgba(52, 30, 88, 0.48) 100%);
+  --bge-tone-exam-bg: linear-gradient(145deg, rgba(78, 52, 22, 0.52) 0%, rgba(52, 36, 18, 0.44) 60%, rgba(70, 46, 20, 0.48) 100%);
+  --bge-tone-pending-bg: linear-gradient(145deg, rgba(64, 50, 24, 0.46) 0%, rgba(30, 32, 44, 0.44) 65%, rgba(24, 34, 52, 0.46) 100%);
 }
 
 html[data-bge-theme="oled"] {
   --bge-canvas: #000000;
-  --bge-surface: #0A0A0C;
-  --bge-subsurface: #121216;
-  --bge-border: #22242C;
+  --bge-surface: rgba(14, 16, 22, 0.62);
+  --bge-subsurface: rgba(20, 23, 30, 0.52);
+  --bge-border: rgba(255, 255, 255, 0.14);
   --bge-ink: #F8FAFC;
   --bge-muted: #8B92A0;
   --bge-accent: #FBBF24;
 
-  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.95);
-  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.98);
+  --bge-depth-sm: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.92);
+  --bge-depth-md: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 28px rgba(0, 0, 0, 0.96);
 
-  /* OLED keeps ultra-deep black base with whisper-subtle elevation gradient */
-  --bge-card-bg: linear-gradient(145deg, #0D0F14 0%, #07080B 60%, #090C12 100%);
-  --bge-subcard-bg: linear-gradient(145deg, #13151C 0%, #0C0D12 100%);
+  /* Translucent Dark Smoked Glass (OLED) */
+  --bge-card-bg: linear-gradient(145deg, rgba(18, 21, 28, 0.62) 0%, rgba(10, 12, 16, 0.56) 60%, rgba(14, 18, 26, 0.60) 100%);
+  --bge-subcard-bg: linear-gradient(145deg, rgba(24, 28, 38, 0.52) 0%, rgba(14, 16, 22, 0.46) 100%);
+  --bge-modal-bg: linear-gradient(155deg, rgba(14, 16, 22, 0.84) 0%, rgba(8, 10, 14, 0.80) 100%);
 
-  /* Intelligent semantic state gradients (OLED) */
-  --bge-tone-failed-bg: linear-gradient(145deg, #1F0D12 0%, #0E0709 65%, #1A0B10 100%);
-  --bge-tone-completed-bg: linear-gradient(145deg, #0B1B16 0%, #070E0C 65%, #0B1915 100%);
-  --bge-tone-joker-bg: linear-gradient(145deg, #171024 0%, #0B0812 65%, #140E20 100%);
-  --bge-tone-exam-bg: linear-gradient(145deg, #1C150C 0%, #0D0A06 65%, #181109 100%);
-  --bge-tone-pending-bg: linear-gradient(145deg, #16130D 0%, #0A0A0E 65%, #0D1017 100%);
+  /* Intelligent Frosted Glass State Gradients (OLED) */
+  --bge-tone-failed-bg: linear-gradient(145deg, rgba(64, 16, 26, 0.58) 0%, rgba(28, 10, 14, 0.52) 65%, rgba(52, 14, 22, 0.56) 100%);
+  --bge-tone-completed-bg: linear-gradient(145deg, rgba(12, 50, 38, 0.56) 0%, rgba(8, 26, 20, 0.50) 65%, rgba(12, 44, 34, 0.54) 100%);
+  --bge-tone-joker-bg: linear-gradient(145deg, rgba(44, 24, 76, 0.58) 0%, rgba(20, 12, 36, 0.52) 65%, rgba(38, 20, 66, 0.56) 100%);
+  --bge-tone-exam-bg: linear-gradient(145deg, rgba(58, 38, 14, 0.58) 0%, rgba(26, 18, 8, 0.52) 65%, rgba(48, 30, 12, 0.56) 100%);
+  --bge-tone-pending-bg: linear-gradient(145deg, rgba(44, 34, 16, 0.52) 0%, rgba(16, 18, 24, 0.50) 65%, rgba(18, 24, 36, 0.52) 100%);
 }
 
 html, body {
@@ -84,69 +91,108 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
-/* Stronger, richer Brand Amber + Blue ambient background gradient (Light mode) */
+/* Vivid Ambient Brand Amber + Blue Mesh Backdrop so Frosted Glass shines through (Light) */
 body {
-  background-color: #F7F6F2;
+  background-color: #F3F2EC;
   background-image:
-    radial-gradient(ellipse 85% 55% at 8% -5%, rgba(251, 191, 36, 0.34) 0%, rgba(245, 158, 11, 0.10) 45%, transparent 72%),
-    radial-gradient(ellipse 80% 55% at 95% 10%, rgba(59, 130, 246, 0.26) 0%, rgba(37, 99, 235, 0.08) 48%, transparent 74%),
-    radial-gradient(ellipse 75% 50% at 50% 105%, rgba(251, 191, 36, 0.20) 0%, rgba(59, 130, 246, 0.14) 55%, transparent 80%);
+    radial-gradient(ellipse 85% 58% at 6% -4%, rgba(251, 191, 36, 0.42) 0%, rgba(245, 158, 11, 0.14) 46%, transparent 74%),
+    radial-gradient(ellipse 82% 58% at 96% 12%, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.12) 48%, transparent 75%),
+    radial-gradient(ellipse 78% 54% at 48% 104%, rgba(251, 191, 36, 0.26) 0%, rgba(59, 130, 246, 0.20) 54%, transparent 80%);
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
-/* Stronger, richer Brand Amber + Blue ambient background gradient (Dark mode) */
+/* Vivid Ambient Brand Amber + Blue Mesh Backdrop (Dark) */
 html[data-bge-theme="dark"] body {
-  background-color: #0C0D10;
+  background-color: #0B0D12;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% -6%, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 6, 0.09) 46%, transparent 72%),
-    radial-gradient(ellipse 80% 58% at 94% 12%, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.10) 48%, transparent 74%),
-    radial-gradient(ellipse 75% 52% at 50% 104%, rgba(37, 99, 235, 0.20) 0%, rgba(245, 158, 11, 0.12) 52%, transparent 78%);
+    radial-gradient(ellipse 88% 58% at 8% -4%, rgba(245, 158, 11, 0.34) 0%, rgba(217, 119, 6, 0.12) 46%, transparent 74%),
+    radial-gradient(ellipse 84% 60% at 95% 14%, rgba(56, 189, 248, 0.30) 0%, rgba(37, 99, 235, 0.14) 48%, transparent 76%),
+    radial-gradient(ellipse 78% 55% at 50% 104%, rgba(37, 99, 235, 0.26) 0%, rgba(245, 158, 11, 0.16) 52%, transparent 80%);
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
 
-/* Pure OLED black — ZERO background gradient for maximum contrast */
+/* Pure OLED black canvas */
 html[data-bge-theme="oled"],
 html[data-bge-theme="oled"] body {
   background-color: #000000 !important;
   background-image: none !important;
 }
 
-/* Reusable Floating Gradient Card & Semantic State Surfaces */
+/* Reusable Frosted Glass Card, Subcard, Modal & Semantic State Surfaces */
 .bge-surface-card {
   background-image: var(--bge-card-bg);
+  background-color: transparent;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-surface-sub {
   background-image: var(--bge-subcard-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.12);
+  background-color: transparent;
+  backdrop-filter: var(--bge-glass-blur-sm);
+  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.bge-glass-modal {
+  background-image: var(--bge-modal-bg);
+  background-color: transparent;
+  backdrop-filter: var(--bge-glass-blur-lg);
+  -webkit-backdrop-filter: var(--bge-glass-blur-lg);
+  box-shadow: var(--bge-depth-md);
 }
 
 .bge-tone-failed {
   background-image: var(--bge-tone-failed-bg) !important;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-completed {
   background-image: var(--bge-tone-completed-bg) !important;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-joker {
   background-image: var(--bge-tone-joker-bg) !important;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-exam {
   background-image: var(--bge-tone-exam-bg) !important;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-tone-pending {
   background-image: var(--bge-tone-pending-bg) !important;
+  backdrop-filter: var(--bge-glass-blur);
+  -webkit-backdrop-filter: var(--bge-glass-blur);
   box-shadow: var(--bge-depth-sm);
+}
+
+/* Universal Frosted Glass Buttons across the entire app */
+button:not([data-no-glass="true"]):not([data-no-glass="ghost"]):not([data-nav-pill="true"]) {
+  backdrop-filter: var(--bge-glass-blur-sm);
+  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+/* Frosted Glass Inputs & Selects */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  backdrop-filter: var(--bge-glass-blur-sm);
+  -webkit-backdrop-filter: var(--bge-glass-blur-sm);
 }
 
 .font-mono,
@@ -155,24 +201,23 @@ html[data-bge-theme="oled"] body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp elevated solid header (zero backdrop blur) */
+/* Frosted Glass Sticky Header */
 .bge-dashboard-header {
   background-image: var(--bge-card-bg) !important;
-  background-color: var(--bge-surface) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background-color: transparent !important;
+  backdrop-filter: var(--bge-glass-blur-lg) !important;
+  -webkit-backdrop-filter: var(--bge-glass-blur-lg) !important;
   border-bottom: 1px solid var(--bge-border) !important;
-  box-shadow: 0 1px 3px rgba(18, 20, 23, 0.05), 0 6px 16px rgba(18, 20, 23, 0.04) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 6px 20px rgba(15, 23, 42, 0.08) !important;
 }
 
 html[data-bge-theme="dark"] .bge-dashboard-header {
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.42) !important;
 }
 
 html[data-bge-theme="oled"] .bge-dashboard-header {
-  background-image: none !important;
-  background-color: #000000 !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.95) !important;
+  background-image: linear-gradient(180deg, rgba(12, 14, 20, 0.72) 0%, rgba(6, 8, 12, 0.64) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px rgba(0, 0, 0, 0.92) !important;
 }
 
 /* Tactile Depth Cards with smooth elevation hover */

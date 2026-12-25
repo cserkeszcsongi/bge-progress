@@ -9866,12 +9866,8 @@ export default function App() {
      rel="noopener noreferrer"
      title="Tervezd meg az órarended a NEXUS felületén"
      aria-label="Tervezd meg az órarended a NEXUS felületén"
-     className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center justify-between gap-2.5 transition cursor-pointer ${
-      isOledMode
-       ? 'bg-black hover:bg-violet-950/50 text-violet-200 border-violet-500/45 shadow-[0_6px_20px_rgba(139,92,246,0.16)]'
-       : darkMode
-        ? 'bg-slate-900/80 hover:bg-violet-950/60 text-violet-200 border-violet-400/35 shadow-[0_6px_20px_rgba(15,23,42,0.3)]'
-        : 'bg-white/85 hover:bg-violet-50/95 text-slate-900 border-violet-300/85 shadow-[0_4px_16px_rgba(139,92,246,0.1)]'
+     className={`w-full px-3.5 py-2.5 rounded-2xl border text-xs font-extrabold flex items-center justify-between gap-2.5 transition cursor-pointer ${bgCard} !border-violet-500/45 ${
+      darkMode ? 'text-violet-200' : 'text-slate-900'
      }`}
     >
      <span className="whitespace-normal break-words ">Tervezd meg az órarended:</span>
@@ -11977,17 +11973,15 @@ export default function App() {
  st.canUndoExamCourseRewrite
  );
 
- let rowBorderBg = '';
+ let rowBorderBg = bgCard;
  if (isRewrittenExamAttempt) {
- rowBorderBg = darkMode ? 'border-rose-500/55 bg-rose-950/35' : 'border-rose-300 bg-rose-50/85';
+ rowBorderBg = `${bgCard} !border-rose-500/60`;
  } else if (isDimmed) {
- rowBorderBg = darkMode ? 'border-slate-800/80 bg-slate-900/40' : 'border-slate-200 bg-slate-100/80';
+ rowBorderBg = `${bgSubCard} opacity-80`;
  } else if (item.isJokerRewritten) {
- rowBorderBg = darkMode ? 'border-violet-500/60 bg-violet-950/25' : 'border-violet-300 bg-violet-50/40';
+ rowBorderBg = `${bgCard} !border-violet-500/60`;
  } else if (!hasScore) {
- rowBorderBg = darkMode ? 'border-dashed border-amber-500/40 bg-amber-500/5' : 'border-dashed border-amber-300 bg-amber-50/40';
- } else {
- rowBorderBg = darkMode ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200 bg-white';
+ rowBorderBg = `${bgCard} border-dashed !border-amber-400/60`;
  }
 
  return (
@@ -13012,11 +13006,7 @@ export default function App() {
 
  <div
  data-assessment-row-id={`auto_exam_${activeSubject.id}`}
- className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
- darkMode
- ? 'bg-slate-900/85 border-amber-600/60'
- : 'bg-white/95 border-amber-600/60'
- }`}>
+ className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${bgCard} !border-amber-500/65`}>
  <div>
  <div className="flex items-center gap-2 flex-wrap">
  <p className={`text-sm font-extrabold ${textStrong}`}>
@@ -13796,7 +13786,7 @@ export default function App() {
  ? darkMode ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-emerald-200 bg-emerald-50/70'
  : sess.status === 'absent'
  ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
- : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
+ : bgCard
  }`}
  >
  <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
@@ -13982,7 +13972,7 @@ export default function App() {
  ? darkMode ? 'border-sky-500/40 bg-sky-500/10' : 'border-sky-200 bg-sky-50/70'
  : sess.status === 'absent'
  ? darkMode ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-200 bg-rose-50/70'
- : darkMode ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200 bg-white'
+ : bgCard
  }`}
  >
  <div className="flex items-center gap-2 min-w-0 flex-wrap sm:flex-nowrap">
@@ -16714,10 +16704,20 @@ export default function App() {
    >
     <Calendar className="w-3.5 h-3.5" />
     <span>Ma esedékes</span>
-    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-     effectiveActionTab === 'today' ? 'bg-slate-950/15 text-slate-950' : darkMode ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'
+    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black inline-flex items-center justify-center ${
+     strictlyTodayDueItems.length > 0 && todayCompletedCount === strictlyTodayDueItems.length
+      ? effectiveActionTab === 'today'
+       ? 'bg-emerald-600 text-white'
+       : 'bg-emerald-500/20 text-emerald-500'
+      : effectiveActionTab === 'today'
+       ? 'bg-slate-950/15 text-slate-950'
+       : darkMode ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'
     }`}>
-     {strictlyTodayDueItems.length}
+     {strictlyTodayDueItems.length > 0 && todayCompletedCount === strictlyTodayDueItems.length ? (
+      <Check className="w-3 h-3 stroke-[3]" />
+     ) : (
+      strictlyTodayDueItems.length
+     )}
     </span>
    </button>
    <button
@@ -16753,12 +16753,12 @@ export default function App() {
  {/* MA ESEDÉKES TEENDŐK ABLAK */}
  {(!hasAnyTodayOrAwaiting || effectiveActionTab === 'today') && (
  <section className="min-w-0">
-  <div className={`rounded-2xl border shadow-sm overflow-hidden transition-all ${
+  <div className={`rounded-2xl border overflow-hidden transition-all ${bgCard} ${
    strictlyTodayDueItems.length > 0
-    ? darkMode
-     ? 'bg-slate-900/88 border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_10px_26px_rgba(0,0,0,0.36)]'
-     : 'bg-white/92 border-amber-400/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_8px_24px_rgba(15,23,42,0.06)]'
-    : bgCard
+    ? todayCompletedCount === strictlyTodayDueItems.length
+     ? '!border-emerald-500/50'
+     : '!border-amber-400/55'
+    : ''
   }`}>
    <button
     data-no-glass="ghost"
@@ -16879,18 +16879,43 @@ export default function App() {
 
        if (item.kind === 'attendance_practice' || item.kind === 'attendance_lecture') {
         const isLec = item.kind === 'attendance_lecture';
+        if (item.isCompleted) {
+         const isPres = item.status === 'present';
+         return (
+          <div
+           key={item.key}
+           onClick={() => openSubjectPage(item.subjectId, 'attendance', isLec ? 'lecture' : 'practice', `${isLec ? 'att_lec' : 'att_prac'}_${item.subjectId}_${item.sessionIdx}`)}
+           className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition ${bgSubCard} ${
+            isPres
+             ? isLec ? '!border-sky-500/45' : '!border-emerald-500/45'
+             : '!border-rose-500/45'
+           }`}
+          >
+           <div className="flex items-center gap-2 min-w-0">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase border shrink-0 ${toneClasses}`}>
+             {item.badgeLabel}
+            </span>
+            <p className={`text-xs font-bold truncate ${textStrong}`}>
+             {item.subjectName} <span className={`font-medium ${textMuted}`}>• {item.title}</span>
+            </p>
+           </div>
+           <span className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0 ${
+            isPres
+             ? isLec
+              ? 'bg-sky-500/15 text-sky-400 border border-sky-500/35'
+              : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+             : 'bg-rose-500/15 text-rose-400 border border-rose-500/35'
+           }`}>
+            {isPres ? <Check className="w-3 h-3 stroke-[2.8]" /> : <X className="w-3 h-3 stroke-[2.8]" />}
+            {isPres ? 'Ott voltam' : 'Hiányzás'}
+           </span>
+          </div>
+         );
+        }
         return (
          <div
           key={item.key}
-          className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
-           item.status === 'present'
-            ? isLec
-             ? darkMode ? 'bg-sky-500/10 border-sky-500/35' : 'bg-sky-50/80 border-sky-300'
-             : darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/80 border-emerald-300'
-            : item.status === 'absent'
-             ? darkMode ? 'bg-rose-500/10 border-rose-500/35' : 'bg-rose-50/80 border-rose-300'
-             : bgSubCard
-          }`}
+          className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${bgSubCard}`}
          >
           <button
            data-no-glass="true"
@@ -16924,13 +16949,9 @@ export default function App() {
             onClick={() => handleTodayAttendanceToggle(item.subjectId, item.kind, item.sessionIdx, 'present')}
             title="Ott voltam (Jelen)"
             className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer disabled:opacity-60 ${
-             item.status === 'present'
-              ? isLec
-               ? 'bg-sky-500 text-white shadow-sm'
-               : 'bg-emerald-500 text-white shadow-sm'
-              : darkMode
-               ? 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-white/10'
-               : 'bg-white/90 text-slate-700 hover:bg-slate-100 border border-slate-200'
+             darkMode
+              ? 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-white/10'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
             }`}
            >
             <Check className="w-3.5 h-3.5" /> Ott voltam
@@ -16941,11 +16962,9 @@ export default function App() {
             onClick={() => handleTodayAttendanceToggle(item.subjectId, item.kind, item.sessionIdx, 'absent')}
             title="Nem voltam ott (Hiányzás)"
             className={`flex-1 sm:flex-initial justify-center px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer disabled:opacity-60 ${
-             item.status === 'absent'
-              ? 'bg-rose-500 text-white shadow-sm'
-              : darkMode
-               ? 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-white/10'
-               : 'bg-white/90 text-slate-700 hover:bg-slate-100 border border-slate-200'
+             darkMode
+              ? 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-white/10'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
             }`}
            >
             <X className="w-3.5 h-3.5" /> Hiányzás
@@ -16956,19 +16975,47 @@ export default function App() {
        }
 
        // Assessment row (ZH / Joker ZH / Vizsga / Pluszpont / Egyéb)
+       if (item.hasValue) {
+        return (
+         <div
+          key={item.key}
+          onClick={() => {
+           if (item.kind === 'joker_zh') {
+            handleOpenJokerModal();
+           } else {
+            openSubjectPage(item.subjectId, 'points');
+           }
+          }}
+          className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition ${bgSubCard} !border-emerald-500/45 ${
+           item.isGroupedUnderAttendance ? 'ml-3 sm:ml-5 border-l-2 border-l-emerald-500/70' : ''
+          }`}
+         >
+          <div className="flex items-center gap-2 min-w-0">
+           <span className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase border shrink-0 ${toneClasses}`}>
+            {item.badgeLabel}
+           </span>
+           <p className={`text-xs font-bold truncate ${textStrong}`}>
+            {item.subjectName} <span className={`font-medium ${textMuted}`}>• {item.title}</span>
+           </p>
+          </div>
+          <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold tabular-nums inline-flex items-center gap-1 shrink-0 bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
+           <Check className="w-3 h-3 stroke-[2.8]" />
+           {formatHu(item.achieved)}{item.max !== null ? ` / ${formatHu(item.max)}` : ''} p
+          </span>
+         </div>
+        );
+       }
        return (
         <div
          key={item.key}
-         className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${
+         className={`p-2.5 sm:p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${bgSubCard} ${
           item.isGroupedUnderAttendance ? 'ml-3 sm:ml-5 border-l-2 border-l-emerald-500/70' : ''
          } ${
-          item.hasValue
-           ? darkMode ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-emerald-50/75 border-emerald-300'
-           : item.isAwaitingGrading
-            ? darkMode ? 'bg-orange-500/10 border-orange-500/40' : 'bg-orange-50/80 border-orange-300'
-            : item.kind === 'joker_zh'
-             ? darkMode ? 'bg-violet-500/10 border-violet-500/40' : 'bg-violet-50/80 border-violet-300'
-             : bgSubCard
+          item.isAwaitingGrading
+           ? '!border-orange-500/50'
+           : item.kind === 'joker_zh'
+            ? '!border-violet-500/50'
+            : ''
          }`}
         >
          <button

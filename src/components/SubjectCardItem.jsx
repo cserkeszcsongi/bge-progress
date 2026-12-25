@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { Check } from 'lucide-react';
 import { JokerIcon } from './Icons';
 import { formatHu } from '../utils/formatters';
+import { getGradeFromScore, getEffectiveThreshold } from '../utils/grading';
 
 export const SubjectCardItem = memo(function SubjectCardItem({
  subj,
@@ -18,7 +19,7 @@ export const SubjectCardItem = memo(function SubjectCardItem({
  const subjCourseType = subj.courseType || 'mandatory';
  const isElective = subjCourseType === 'elective';
  const isMandatoryElective = subjCourseType === 'mandatory_elective';
- const alairasMin = Number(subj.alairasMin) || 0;
+ const alairasMin = getEffectiveThreshold(subj.alairasMin);
  const megajanlottMin = st.megajanlottMin;
  const megajanlottMinZH = st.megajanlottMinZH;
 
@@ -98,13 +99,27 @@ export const SubjectCardItem = memo(function SubjectCardItem({
    : 'bg-rose-50/80 border-2 border-rose-500 text-rose-700'
  };
 
+ const tentativeGrade = (!st.isFailed && !st.isGradeOnlyCard && !st.projectedGrade && st.megajanlottPontOk)
+  ? getGradeFromScore(st.regularOsszElert)
+  : null;
+ const displayGrade = st.projectedGrade ?? tentativeGrade;
+ const hasPendingRequirement = Boolean(
+  (!st.isExamCourse && !st.disablePointCalc && !st.allZhsFilled) ||
+  st.hasPendingJokerForSubject ||
+  (st.needsAutoExam && !st.hasAutoExamScore) ||
+  (st.isExamCourse && !st.hasExamScore) ||
+  !st.megajanlottTeljesul
+ );
  const isGradeBadgeFilled = Boolean(
-  st.isSubjectCompleted || (!st.isFailed && st.hasManualGrade && st.projectedGrade && st.projectedGrade >= 2)
+  !st.isFailed && (
+   (st.isSubjectCompleted && !hasPendingRequirement) ||
+   (st.hasManualGrade && st.projectedGrade && st.projectedGrade >= 2)
+  )
  );
 
  const ms = st.nextOfferedMilestone;
  const gradeLabelPrefix = (st.isExamCourse || st.needsAutoExam) ? 'Vizsgajegy' : 'Megajánlott';
- const showLargeBadge = st.isFailed || st.isGradeOnlyCard || st.progressStage === 'offered';
+ const showLargeBadge = st.isFailed || st.isGradeOnlyCard || st.progressStage === 'offered' || Boolean(displayGrade);
  const needsMoreZhPointsAfterTotalMet = Boolean(
   !st.isFailed &&
   !st.isGradeOnlyCard &&
@@ -173,34 +188,24 @@ export const SubjectCardItem = memo(function SubjectCardItem({
   }
   return (
    <div
-    className={`${compact ? 'min-w-[44px] px-2.5 py-1.5 rounded-xl' : 'min-w-[52px] px-3 py-2 rounded-2xl'} flex flex-col items-center justify-center shrink-0 select-none ${
+    className={`${compact ? 'min-w-[42px] h-[42px] px-2 rounded-xl' : 'min-w-[48px] h-[48px] px-2.5 rounded-2xl'} flex items-center justify-center shrink-0 select-none ${
      st.isFailed
       ? gradeColors[1]
-      : st.projectedGrade
+      : displayGrade
        ? isGradeBadgeFilled
-        ? (gradeColors[st.projectedGrade] || 'bg-emerald-500 text-white shadow-sm')
-        : (gradeOutlineColors[st.projectedGrade] || gradeOutlineColors[5])
+        ? (gradeColors[displayGrade] || 'bg-emerald-500 text-white shadow-sm')
+        : (gradeOutlineColors[displayGrade] || gradeOutlineColors[5])
        : darkMode
         ? 'bg-slate-800 text-slate-400 border border-slate-700'
         : 'bg-slate-100 text-slate-500 border border-slate-200'
     }`}
    >
     {st.isFailed ? (
-     <>
-      <span className={`${compact ? 'text-lg' : 'text-xl'} font-black leading-none`}>X</span>
-      <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-95 leading-none mt-0.5">
-       Bukott
-      </span>
-     </>
+     <span className={`${compact ? 'text-xl' : 'text-2xl'} font-black leading-none`}>✕</span>
     ) : (
-     <>
-      <span className="text-[8px] font-extrabold uppercase tracking-wider opacity-85 leading-none mb-0.5">
-       {st.isSimulatedGrade ? 'Szim.' : (st.isExamCourse || st.needsAutoExam ? 'Vizsga' : (st.hasManualGrade ? 'Jegy' : 'Megaj.'))}
-      </span>
-      <span className={`${compact ? 'text-lg' : 'text-2xl'} font-black leading-none tracking-tight`}>
-       {st.projectedGrade ?? '—'}
-      </span>
-     </>
+     <span className={`${compact ? 'text-xl' : 'text-2xl'} font-black leading-none tracking-tight`}>
+      {displayGrade ?? '—'}
+     </span>
     )}
    </div>
   );

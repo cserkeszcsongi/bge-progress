@@ -16695,11 +16695,20 @@ export default function App() {
   <div className={`inline-flex p-1 rounded-xl border gap-1 ${bgCard}`}>
    <button
     type="button"
-    data-no-glass="true"
+    data-no-glass="ghost"
     onClick={() => { setTodayActionTab('today'); setIsTodayBoxCollapsed(false); }}
+    style={
+     effectiveActionTab === 'today'
+      ? {
+         background: 'linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%)',
+         color: '#0F172A',
+         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 3px 10px rgba(245,158,11,0.35)'
+        }
+      : undefined
+    }
     className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
      effectiveActionTab === 'today'
-      ? 'bg-amber-400 text-slate-950 shadow-2xs'
+      ? ''
       : darkMode ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
     }`}
    >
@@ -16713,11 +16722,20 @@ export default function App() {
    </button>
    <button
     type="button"
-    data-no-glass="true"
+    data-no-glass="ghost"
     onClick={() => { setTodayActionTab('awaiting'); setIsAwaitingBoxCollapsed(false); }}
+    style={
+     effectiveActionTab === 'awaiting'
+      ? {
+         background: 'linear-gradient(180deg, #FB923C 0%, #EA580C 100%)',
+         color: '#FFFFFF',
+         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 3px 10px rgba(234,88,12,0.35)'
+        }
+      : undefined
+    }
     className={`px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
      effectiveActionTab === 'awaiting'
-      ? 'bg-orange-500 text-white shadow-2xs'
+      ? ''
       : darkMode ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'
     }`}
    >

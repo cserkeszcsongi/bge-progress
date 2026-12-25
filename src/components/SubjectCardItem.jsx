@@ -63,12 +63,14 @@ export const SubjectCardItem = memo(function SubjectCardItem({
  }
 
  const cardSurfaceClass = st.isFailed
-  ? darkMode
-   ? 'bg-rose-950/30 border-rose-500/45 hover:border-rose-400'
-   : 'bg-rose-50/90 border-rose-300 hover:border-rose-400'
+  ? `${bgCard} bge-tone-failed !border-rose-500/65 hover:!border-rose-400`
   : st.isSubjectCompleted
-   ? `${bgCard} !border-emerald-500/80 ring-1 ring-emerald-500/20 hover:!border-emerald-400`
-   : `${bgCard} hover:border-amber-400/65`;
+   ? `${bgCard} bge-tone-completed !border-emerald-500/70 ring-1 ring-emerald-500/20 hover:!border-emerald-400`
+   : st.needsAutoExam
+    ? `${bgCard} bge-tone-exam !border-amber-500/65 hover:!border-amber-400`
+    : st.hasPendingJokerForSubject
+     ? `${bgCard} bge-tone-joker !border-violet-500/60 hover:!border-violet-400`
+     : `${bgCard} hover:border-amber-400/65`;
 
  const gradeColors = {
   5: 'bg-emerald-500 text-white shadow-sm',

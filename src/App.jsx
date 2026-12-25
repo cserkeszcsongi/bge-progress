@@ -6040,6 +6040,94 @@ export default function App() {
  return [...nextZhs, ...nonZhs];
  };
 
+ const applyCourseKindTransitionToEditingSubject = (prev, nextKind) => {
+  if (!prev) return prev;
+  const creditsNum = Number(String(prev.credits ?? '').trim());
+  const expectedZhCount = creditsNum === 3 ? 2 : creditsNum === 6 ? 3 : 0;
+  const existing = Array.isArray(prev.assessments) ? prev.assessments : [];
+  const now = Date.now();
+  const rand = () => Math.random().toString(36).slice(2, 6);
+
+  if (nextKind === 'exam') {
+   const nonZh = existing.filter(a => a && a.category !== 'ZH' && !a.isAutoCreditZh);
+   const existingExamZh = existing.filter(a => a && a.category === 'ZH' && !a.isAutoCreditZh);
+   const examItem = existingExamZh[0] || {
+    id: `exam_${now}_${rand()}`,
+    category: 'ZH',
+    title: 'Vizsga',
+    date: '',
+    time: '',
+    max: 100,
+    achieved: null,
+    bonusPoints: null
+   };
+   return {
+    ...prev,
+    courseKind: 'exam',
+    isIntensive: false,
+    customBuckets: [],
+    assessments: [{ ...examItem, category: 'ZH', title: examItem.title || 'Vizsga', max: 100 }, ...nonZh]
+   };
+  }
+
+  if (nextKind === 'intensive') {
+   const nonZh = existing.filter(a => a && a.category !== 'ZH' && !a.isAutoCreditZh);
+   const existingZh = existing.filter(a => a && a.category === 'ZH' && !a.isAutoCreditZh);
+   const intensiveExam = existingZh[0] || {
+    id: `intensive_exam_${now}_${rand()}`,
+    category: 'ZH',
+    title: 'Gyakorlati vizsga',
+    date: '',
+    time: '',
+    max: 100,
+    achieved: null,
+    bonusPoints: null
+   };
+   return {
+    ...prev,
+    courseKind: 'intensive',
+    isIntensive: true,
+    disablePointCalc: false,
+    hasPractice: false,
+    hasLectures: false,
+    totalClasses: 0,
+    totalLectures: 0,
+    megajanlottMin: 60,
+    megajanlottMinZH: 0,
+    minAttendanceMegajanlott: 0,
+    minAttendanceMegajanlottPct: 0,
+    manualGrade: prev.manualGrade || '',
+    assessments: [{ ...intensiveExam, category: 'ZH', title: intensiveExam.title || 'Gyakorlati vizsga', max: 100 }, ...nonZh]
+   };
+  }
+
+  // Kollokvium ('regular')
+  const nonZh = existing.filter(a => a && a.category !== 'ZH' && !a.isAutoCreditZh);
+  const realZhs = existing.filter(a => a && a.category === 'ZH' && !a.isAutoCreditZh && !/^vizsga$/i.test(String(a.title || '').trim()) && !/gyakorlati vizsga/i.test(String(a.title || '').trim()));
+  let nextZhs = realZhs;
+  if (expectedZhCount > 0 && realZhs.length < expectedZhCount) {
+   const added = Array.from({ length: expectedZhCount - realZhs.length }, (_, idx) => ({
+    id: `auto_zh_${now}_${realZhs.length + idx + 1}_${rand()}`,
+    category: 'ZH',
+    title: `${realZhs.length + idx + 1}. ZH`,
+    date: '',
+    time: '',
+    max: null,
+    achieved: null,
+    bonusPoints: null,
+    isAutoCreditZh: true
+   }));
+   nextZhs = [...realZhs, ...added];
+  }
+  return {
+   ...prev,
+   courseKind: 'regular',
+   isIntensive: false,
+   disablePointCalc: false,
+   assessments: [...nextZhs, ...nonZh]
+  };
+ };
+
  const handleSubjectCreditsChange = (rawCredits) => {
  setEditingSubject(prev => {
  if (!prev) return prev;
@@ -24130,7 +24218,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular', isIntensive: false })}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'regular'))}
  className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  (editingSubject.courseKind || 'regular') === 'regular' && !editingSubject.isIntensive
  ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
@@ -24143,7 +24231,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject(prev => ({ ...prev, courseKind: 'exam', isIntensive: false, assessments: (prev.assessments || []).filter(a => a && !a.isAutoCreditZh) }))}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'exam'))}
  className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
@@ -24156,20 +24244,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({
- ...editingSubject,
- courseKind: 'intensive',
- isIntensive: true,
- disablePointCalc: false,
- hasPractice: false,
- hasLectures: false,
- totalClasses: 0,
- totalLectures: 0,
- megajanlottMin: 59.5,
- megajanlottMinZH: 0,
- minAttendanceMegajanlott: 0,
- minAttendanceMegajanlottPct: 0
- })}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'intensive'))}
  className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'intensive' || editingSubject.isIntensive
  ? 'bg-teal-600 text-white border-teal-500 shadow-xs'
@@ -24889,7 +24964,7 @@ export default function App() {
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'regular', isIntensive: false })}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'regular'))}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  (editingSubject.courseKind || 'regular') === 'regular' && !editingSubject.isIntensive
  ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-xs'
@@ -24902,7 +24977,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject(prev => ({ ...prev, courseKind: 'exam', isIntensive: false, assessments: (prev.assessments || []).filter(a => a && !a.isAutoCreditZh) }))}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'exam'))}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
@@ -24915,20 +24990,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({
- ...editingSubject,
- courseKind: 'intensive',
- isIntensive: true,
- disablePointCalc: false,
- hasPractice: false,
- hasLectures: false,
- totalClasses: 0,
- totalLectures: 0,
- megajanlottMin: 59.5,
- megajanlottMinZH: 0,
- minAttendanceMegajanlott: 0,
- minAttendanceMegajanlottPct: 0
- })}
+ onClick={() => setEditingSubject(prev => applyCourseKindTransitionToEditingSubject(prev, 'intensive'))}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'intensive' || editingSubject.isIntensive
  ? 'bg-teal-600 text-white border-teal-500 shadow-xs'

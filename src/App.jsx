@@ -17772,9 +17772,11 @@ export default function App() {
  <div data-home-plus-menu="true" className="fixed bottom-[90px] right-4 sm:bottom-[94px] sm:right-7 z-30 flex flex-col items-end gap-3">
  {(isHomePlusMenuOpen || isHomePlusMenuClosing) && (
  <div className={`bge-liquid-glass-panel ${isHomePlusMenuClosing ? 'bge-liquid-glass-closing' : 'bge-liquid-glass-open'} w-72 sm:w-80 rounded-3xl border p-2.5 sm:p-3 shadow-2xl flex flex-col items-stretch gap-2 ${
- darkMode
- ? 'bg-slate-900/52 border-white/20 ring-1 ring-amber-400/35 text-slate-100 shadow-black/75'
- : 'bg-white/50 border-white/80 ring-1 ring-amber-400/40 text-slate-900 shadow-slate-900/18'
+ isOledMode
+ ? 'bg-black border-white/20 ring-1 ring-amber-400/45 text-white shadow-black/90'
+ : darkMode
+ ? 'bg-slate-900 border-white/18 ring-1 ring-amber-400/40 text-slate-100 shadow-black/80'
+ : 'bg-white border-slate-200 ring-1 ring-amber-400/45 text-slate-900 shadow-slate-900/20'
  }`}>
  <button
  type="button"
@@ -20742,7 +20744,10 @@ export default function App() {
  <strong>Tanulmányi adatok és személyes statisztika:</strong> A rögzített féléveidet, tantárgyaidat (kreditek, besorolás, gyakorlati és előadás jelenlétek, ZH- és vizsgapontszámok, JOKER ZH-k, egyéni tárgyrend és küszöbértékek), valamint az ezekből számolt személyes tanulmányi statisztikákat a rendszer kizárólag a saját, UID-alapú elszigetelt adatbázis-területeden tárolja és számolja — más felhasználók nem férnek hozzá.
  </li>
  <li>
- <strong>Helyi böngészőtárhely (<code>localStorage</code>):</strong> A gyorsabb betöltés és kényelmes használat érdekében a böngésződ helyi tárhelyében mentjük a megjelenítési beállításokat (sötét mód, monokróm paletta, egyszerű/részletes kártyanézet, rendezési mód), a tárgysablonok és faliújság-közlemények átmeneti gyorsítótárát, a függőben lévő JOKER ZH kijelölést, a PWA telepítési állapotot, valamint a karbantartási minijáték rekordpontszámát.
+ <strong>Helyi böngészőtárhely (<code>localStorage</code>) és offline gyorsítótár:</strong> A gyorsabb betöltés és az offline mód érdekében a böngésződ helyi tárhelyében mentjük a megjelenítési beállításokat (világos, sötét és OLED mód, monokróm paletta, egyszerű/részletes kártyanézet, animációcsökkentés, rendezési mód), a tárgysablonok, verziók és faliújság-közlemények átmeneti gyorsítótárát, a naptár-szinkronizálási és értesítési beállításokat, a függőben lévő JOKER ZH kijelölést, a PWA telepítési állapotot, valamint a karbantartási minijáték rekordpontszámát.
+ </li>
+ <li>
+ <strong>Értesítések, naptár-szinkronizálás és kérdőívek:</strong> Ha engedélyezed a push értesítéseket, a rendszer a napi emlékeztetők ütemezéséhez és a háttér-kézbesítéshez (FCM token) szükséges technikai adatokat tárolja; a külső naptár (.ics / Google Naptár) export helyben történik. Az admin által indított kérdőívek válaszai kizárólag az alkalmazás fejlesztéséhez és minőségjavításához kerülnek felhasználásra.
  </li>
  </ul>
  </div>

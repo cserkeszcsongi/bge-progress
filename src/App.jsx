@@ -21034,15 +21034,12 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsThresholdModalOpen(false)}
- className="fixed inset-0 bg-black/55 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter"
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full max-h-[85dvh] rounded-t-3xl md:rounded-3xl border-t md:border md:max-w-xl flex flex-col overflow-hidden shadow-2xl ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-  <span className={`w-10 h-1 rounded-full ${darkMode ? 'bg-white/20' : 'bg-slate-300'}`} />
- </div>
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
@@ -22598,15 +22595,12 @@ export default function App() {
  <div
  data-top-modal={!isItemUnsavedWarningOpen ? 'true' : undefined}
  onClick={() => requestCloseItemModal()}
- className="fixed inset-0 bg-black/55 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter"
+ className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full max-h-[88dvh] rounded-t-3xl md:rounded-3xl border-t md:border md:max-w-xl flex flex-col overflow-hidden shadow-2xl ${modalCard}`}
+ className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
  >
- <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-  <span className={`w-10 h-1 rounded-full ${darkMode ? 'bg-white/20' : 'bg-slate-300'}`} />
- </div>
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">
  {itemModal.isAutoExam

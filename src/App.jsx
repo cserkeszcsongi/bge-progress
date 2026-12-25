@@ -1157,6 +1157,24 @@ export default function App() {
 
  const [itemModal, setItemModal] = useState(null);
  const [isItemUnsavedWarningOpen, setIsItemUnsavedWarningOpen] = useState(false);
+ const [globalUnsavedConfirm, setGlobalUnsavedConfirm] = useState(null);
+ const activeModalDirtyRef = useRef(false);
+
+ const guardModalClose = (closeFn) => {
+  if (activeModalDirtyRef.current) {
+   setGlobalUnsavedConfirm({
+    onConfirm: () => {
+     activeModalDirtyRef.current = false;
+     setGlobalUnsavedConfirm(null);
+     closeFn();
+    }
+   });
+   return false;
+  }
+  activeModalDirtyRef.current = false;
+  closeFn();
+  return true;
+ };
  const itemModalInitialRef = useRef(null);
  const [bucketModal, setBucketModal] = useState(null);
  const [rewriteExamModal, setRewriteExamModal] = useState(null);
@@ -6027,13 +6045,14 @@ export default function App() {
  if (!prev) return prev;
  const trimmed = String(rawCredits).trim();
  const num = Number(trimmed);
- const autoZhCount = trimmed !== '' && num === 3 ? 2 : trimmed !== '' && num === 6 ? 3 : 0;
+ const isRegularCourse = !prev.isIntensive && (prev.courseKind || 'regular') === 'regular';
+ const autoZhCount = isRegularCourse && trimmed !== '' && num === 3 ? 2 : isRegularCourse && trimmed !== '' && num === 6 ? 3 : 0;
  const existingList = Array.isArray(prev.assessments) ? prev.assessments : [];
- const hasManualItems = existingList.some(a => a && !a.isAutoCreditZh);
+ const nonAutoList = existingList.filter(a => a && !a.isAutoCreditZh);
  const nextAssessments = !prev.id
   ? (autoZhCount > 0
    ? buildAutoZhAssessmentsForCredits(autoZhCount, existingList)
-   : (hasManualItems ? existingList : []))
+   : nonAutoList)
   : existingList;
 
  if (prev.id || prev.hasPractice === false) {
@@ -6354,6 +6373,8 @@ export default function App() {
   if (autoZhCount > 0 && finalAssessments.filter(a => a && a.category === 'ZH').length === 0) {
    finalAssessments = buildAutoZhAssessmentsForCredits(autoZhCount, finalAssessments);
   }
+ } else if (!editingSubject.id && (isExam || isIntensive)) {
+  finalAssessments = finalAssessments.filter(a => a && !a.isAutoCreditZh);
  }
  finalAssessments = finalAssessments.map(({ isAutoCreditZh, ...rest }) => rest);
 
@@ -6544,13 +6565,14 @@ export default function App() {
 
  if (e.key === 'Escape') {
  e.preventDefault();
+ if (globalUnsavedConfirm) { setGlobalUnsavedConfirm(null); return; }
  if (mustAcceptGdpr || mustSelectMajor || isPastSemestersPromptOpen) return;
  if (infoTooltipModal) { setInfoTooltipModal(null); return; }
  if (!isAnyModalOpen && activeView === 'menu' && isEditingNickname) {
  setIsEditingNickname(false);
  return;
  }
- if (isMajorSelectModalOpen && !isSavingMajor) { setIsMajorSelectModalOpen(false); return; }
+ if (isMajorSelectModalOpen && !isSavingMajor) { guardModalClose(() => setIsMajorSelectModalOpen(false)); return; }
  if (activeNoticePopup) { handleMarkNoticeAsRead(activeNoticePopup.id); return; }
  if (isNoticeUnsavedWarningOpen) { setIsNoticeUnsavedWarningOpen(false); setPendingNoticeCloseAction(null); return; }
  if (isNoticeboardOpen) { requestNoticeCloseOrAction('close_board'); return; }
@@ -6566,13 +6588,10 @@ export default function App() {
  if (itemCustomSortModal) { setItemCustomSortModal(null); return; }
  if (isItemUnsavedWarningOpen) { setIsItemUnsavedWarningOpen(false); return; }
  if (itemModal) { requestCloseItemModal(); return; }
- if (rewriteExamModal && !isSavingRewriteExam) { setRewriteExamModal(null); return; }
- if (bucketModal) { setBucketModal(null); return; }
+ if (rewriteExamModal && !isSavingRewriteExam) { guardModalClose(() => setRewriteExamModal(null)); return; }
+ if (bucketModal) { guardModalClose(() => setBucketModal(null)); return; }
  if (isSubjectModalOpen) {
- setIsSubjectModalOpen(false);
- setSelectedSubjectMajorId(null);
- setSubjectWizardStep(1);
- setSubjectModalMode('choice');
+ guardModalClose(() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); });
  return;
  }
  if (isJokerUnsavedWarningOpen) { setIsJokerUnsavedWarningOpen(false); return; }
@@ -6581,25 +6600,25 @@ export default function App() {
  if (isAvgCalcOpen) { setIsAvgCalcOpen(false); return; }
  if (isSemesterCompletedModalOpen) { setIsSemesterCompletedModalOpen(false); return; }
  if (isSemesterStatsOpen) { setIsSemesterStatsOpen(false); return; }
- if (isDegreeCreditsModalOpen) { setIsDegreeCreditsModalOpen(false); return; }
- if (isThresholdModalOpen) { setIsThresholdModalOpen(false); return; }
+ if (isDegreeCreditsModalOpen) { guardModalClose(() => setIsDegreeCreditsModalOpen(false)); return; }
+ if (isThresholdModalOpen) { guardModalClose(() => setIsThresholdModalOpen(false)); return; }
  if (isCalendarSyncModalOpen) { setIsCalendarSyncModalOpen(false); return; }
- if (isCountdownModalOpen && !isSavingCountdown) { setIsCountdownModalOpen(false); return; }
- if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { setIsNotifSettingsModalOpen(false); return; }
+ if (isCountdownModalOpen && !isSavingCountdown) { guardModalClose(() => setIsCountdownModalOpen(false)); return; }
+ if (isNotifSettingsModalOpen && !isSavingNotifPrefs) { guardModalClose(() => setIsNotifSettingsModalOpen(false)); return; }
  if (isPastSemestersWizardOpen && !isSavingPastSemesters) {
  if (isPastSemestersWizardMandatory) return;
- setIsPastSemestersWizardOpen(false);
+ guardModalClose(() => setIsPastSemestersWizardOpen(false));
  return;
  }
- if (isSemesterModalOpen) { setIsSemesterModalOpen(false); return; }
- if (editingSemesterOldName && !isUpdatingSemester) { setEditingSemesterOldName(null); return; }
+ if (isSemesterModalOpen) { guardModalClose(() => setIsSemesterModalOpen(false)); return; }
+ if (editingSemesterOldName && !isUpdatingSemester) { guardModalClose(() => setEditingSemesterOldName(null)); return; }
  if (semesterToDelete && !isDeletingSemester) { setSemesterToDelete(null); return; }
  if (isInstallGuideOpen) { setIsInstallGuideOpen(false); return; }
  if (surveyModalMode) { if (surveyModalMode === 'fill') setSurveyDismissedSession(true); setSurveyModalMode(null); return; }
  if (isAdminDashboardOpen) { setIsAdminDashboardOpen(false); return; }
  if (isStatsModalOpen) { setIsStatsModalOpen(false); return; }
- if (isFeedbackOpen) { setIsFeedbackOpen(false); return; }
- if (isChangelogOpen) { handleCloseChangelog(); return; }
+ if (isFeedbackOpen) { guardModalClose(() => setIsFeedbackOpen(false)); return; }
+ if (isChangelogOpen) { guardModalClose(handleCloseChangelog); return; }
  if (isTutorialOpen) { handleCloseTutorial(); return; }
  if (isWelcomeOpen) { handleCloseWelcome(); return; }
  if (isGazdinfoOnboardingOpen && !isApplyingGazdinfoSetup) {
@@ -6978,6 +6997,49 @@ export default function App() {
  setIsItemUnsavedWarningOpen(false);
  setItemModal(modalState);
  };
+
+ useEffect(() => {
+  if (!isAnyModalOpen) {
+   activeModalDirtyRef.current = false;
+   setGlobalUnsavedConfirm(null);
+   return;
+  }
+  activeModalDirtyRef.current = false;
+
+  const isTargetInsideTopModal = (target) => {
+   if (!target || typeof target.closest !== 'function') return false;
+   const modalEl = target.closest('[data-top-modal="true"]');
+   if (!modalEl) return false;
+   if (target.dataset?.ignoreDirty === 'true') return false;
+   return true;
+  };
+
+  const handleFieldDirty = (e) => {
+   const target = e.target;
+   if (!target) return;
+   const tag = (target.tagName || '').toLowerCase();
+   if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') return;
+   if (target.type === 'search') return;
+   if (isTargetInsideTopModal(target)) {
+    activeModalDirtyRef.current = true;
+   }
+  };
+
+  const handleFormSubmitClean = (e) => {
+   if (isTargetInsideTopModal(e.target)) {
+    activeModalDirtyRef.current = false;
+   }
+  };
+
+  document.addEventListener('input', handleFieldDirty, true);
+  document.addEventListener('change', handleFieldDirty, true);
+  document.addEventListener('submit', handleFormSubmitClean, true);
+  return () => {
+   document.removeEventListener('input', handleFieldDirty, true);
+   document.removeEventListener('change', handleFieldDirty, true);
+   document.removeEventListener('submit', handleFormSubmitClean, true);
+  };
+ }, [isAnyModalOpen]);
 
  useEffect(() => {
   const isLocked = Boolean(isAnyModalOpen || infoTooltipModal);
@@ -17748,7 +17810,7 @@ export default function App() {
  return (
  <div
  data-top-modal={!excelImportTargetSemCode ? 'true' : undefined}
- onClick={() => !isSavingPastSemesters && !isPastSemestersWizardMandatory && setIsPastSemestersWizardOpen(false)}
+ onClick={() => !isSavingPastSemesters && !isPastSemestersWizardMandatory && guardModalClose(() => setIsPastSemestersWizardOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -20713,7 +20775,7 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => {
- if (!mustSelectMajor && !isSavingMajor) setIsMajorSelectModalOpen(false);
+ if (!mustSelectMajor && !isSavingMajor) guardModalClose(() => setIsMajorSelectModalOpen(false));
  }}
  className={`fixed inset-0 ${modalBackdrop} z-[79] flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
@@ -20970,7 +21032,7 @@ export default function App() {
  return (
  <div
  data-top-modal="true"
- onClick={() => setIsDegreeCreditsModalOpen(false)}
+ onClick={() => guardModalClose(() => setIsDegreeCreditsModalOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -21104,7 +21166,7 @@ export default function App() {
  {isThresholdModalOpen && (
  <div
  data-top-modal="true"
- onClick={() => setIsThresholdModalOpen(false)}
+ onClick={() => guardModalClose(() => setIsThresholdModalOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -21325,7 +21387,7 @@ export default function App() {
  return (
  <div
  data-top-modal="true"
- onClick={() => setIsFeedbackOpen(false)}
+ onClick={() => guardModalClose(() => setIsFeedbackOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -21629,7 +21691,7 @@ export default function App() {
  {isChangelogOpen && (
  <div
  data-top-modal="true"
- onClick={handleCloseChangelog}
+ onClick={() => guardModalClose(handleCloseChangelog)}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -22611,7 +22673,7 @@ export default function App() {
  {bucketModal && (
  <div
  data-top-modal="true"
- onClick={() => setBucketModal(null)}
+ onClick={() => guardModalClose(() => setBucketModal(null))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -22873,7 +22935,50 @@ export default function App() {
 
  {/* NEM MENTETT MÓDOSÍTÁSOK FIGYELMEZTETŐ ABLAK (TÉTELSZERKESZTÉS) */}
  <AnimatedPresence show={Boolean(itemModal && isItemUnsavedWarningOpen)} variant="modal" duration={200}>
- {itemModal && isItemUnsavedWarningOpen && (
+ {globalUnsavedConfirm && (
+ <div
+  data-top-modal="true"
+  onClick={() => setGlobalUnsavedConfirm(null)}
+  className={`fixed inset-0 ${modalBackdrop} z-[95] flex items-center justify-center p-4 sm:p-6 overflow-hidden bge-step-enter`}
+ >
+  <div
+   onClick={(e) => e.stopPropagation()}
+   className={`w-full max-w-sm rounded-3xl border shadow-2xl overflow-hidden ${modalCard}`}
+  >
+   <div className={`px-5 py-4 flex items-center gap-2.5 ${modalHeader}`}>
+    <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
+    <h3 className="font-bold text-sm sm:text-base">Nem mentett módosítások</h3>
+   </div>
+   <div className="p-5 space-y-4">
+    <p className={`text-xs sm:text-sm leading-relaxed ${textMuted}`}>
+     Még nem mentetted el a módosításaidat. Biztosan kilépsz mentés nélkül?
+    </p>
+    <div className="flex items-center justify-end gap-2 pt-1">
+     <button
+      type="button"
+      onClick={() => setGlobalUnsavedConfirm(null)}
+      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+       darkMode
+        ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/15'
+        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
+      }`}
+     >
+      Maradok
+     </button>
+     <button
+      type="button"
+      onClick={() => globalUnsavedConfirm.onConfirm()}
+      className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition cursor-pointer"
+     >
+      Kilépés mentés nélkül
+     </button>
+    </div>
+   </div>
+  </div>
+ </div>
+)}
+
+{itemModal && isItemUnsavedWarningOpen && (
  <div
  data-top-modal="true"
  onClick={() => setIsItemUnsavedWarningOpen(false)}
@@ -23089,7 +23194,7 @@ export default function App() {
  {isSemesterModalOpen && (
  <div
  data-top-modal="true"
- onClick={() => setIsSemesterModalOpen(false)}
+ onClick={() => guardModalClose(() => setIsSemesterModalOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -23198,7 +23303,7 @@ export default function App() {
  {editingSemesterOldName && (
  <div
  data-top-modal="true"
- onClick={() => !isUpdatingSemester && setEditingSemesterOldName(null)}
+ onClick={() => !isUpdatingSemester && guardModalClose(() => setEditingSemesterOldName(null))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -23326,7 +23431,7 @@ export default function App() {
  {isSubjectModalOpen && editingSubject && (
  <div
  data-top-modal="true"
- onClick={() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); }}
+ onClick={() => guardModalClose(() => { setIsSubjectModalOpen(false); setSelectedSubjectMajorId(null); setSubjectWizardStep(1); setSubjectModalMode('choice'); })}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -24038,7 +24143,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam', isIntensive: false })}
+ onClick={() => setEditingSubject(prev => ({ ...prev, courseKind: 'exam', isIntensive: false, assessments: (prev.assessments || []).filter(a => a && !a.isAutoCreditZh) }))}
  className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
@@ -24797,7 +24902,7 @@ export default function App() {
  </button>
  <button
  type="button"
- onClick={() => setEditingSubject({ ...editingSubject, courseKind: 'exam', isIntensive: false })}
+ onClick={() => setEditingSubject(prev => ({ ...prev, courseKind: 'exam', isIntensive: false, assessments: (prev.assessments || []).filter(a => a && !a.isAutoCreditZh) }))}
  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
  editingSubject.courseKind === 'exam' && !editingSubject.isIntensive
  ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
@@ -25819,7 +25924,7 @@ export default function App() {
  {isNotifSettingsModalOpen && (
  <div
  data-top-modal="true"
- onClick={() => !isSavingNotifPrefs && setIsNotifSettingsModalOpen(false)}
+ onClick={() => !isSavingNotifPrefs && guardModalClose(() => setIsNotifSettingsModalOpen(false))}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -26414,7 +26519,7 @@ export default function App() {
  {isAdmin && isCountdownModalOpen && (
  <div
  data-top-modal="true"
- onClick={() => { if (!isSavingCountdown && !acknowledgingCountdownId) setIsCountdownModalOpen(false); }}
+ onClick={() => { if (!isSavingCountdown && !acknowledgingCountdownId) guardModalClose(() => setIsCountdownModalOpen(false)); }}
  className={`fixed inset-0 ${modalBackdrop} z-[70] flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div
@@ -27232,7 +27337,7 @@ export default function App() {
  {rewriteExamModal && (
  <div
  data-top-modal="true"
- onClick={() => { if (!isSavingRewriteExam) setRewriteExamModal(null); }}
+ onClick={() => { if (!isSavingRewriteExam) guardModalClose(() => setRewriteExamModal(null)); }}
  className={`fixed inset-0 ${modalBackdrop} z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
  >
  <div

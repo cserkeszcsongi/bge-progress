@@ -9816,15 +9816,15 @@ export default function App() {
  ? 'bg-transparent text-[#F4F5F7]'
  : 'bg-transparent text-[#121417]';
  const bgCard = isOledMode
- ? 'bg-[#0A0A0C] border-[#22242C] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_4px_14px_rgba(0,0,0,0.85)]'
+ ? 'bge-surface-card bg-[#0A0A0C] border-[#242733]'
  : darkMode
- ? 'bg-[#15171C] border-[#262A34] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_6px_rgba(0,0,0,0.35),0_8px_18px_rgba(0,0,0,0.28)]'
- : 'bg-white border-[#E5E1D6] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_3px_rgba(18,20,23,0.05),0_6px_16px_rgba(18,20,23,0.04)]';
+ ? 'bge-surface-card bg-[#151822] border-[#293040]'
+ : 'bge-surface-card bg-white border-[#E4E0D4]';
  const bgSubCard = isOledMode
- ? 'bg-[#121216] border-[#22242C] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+ ? 'bge-surface-sub bg-[#12141B] border-[#242733]'
  : darkMode
- ? 'bg-[#1C1F26] border-[#2B303B] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
- : 'bg-[#F2F0E9] border-[#E5E1D6] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]';
+ ? 'bge-surface-sub bg-[#1B202C] border-[#2C3344]'
+ : 'bge-surface-sub bg-[#F4F3EE] border-[#E3DFD3]';
  const modalBackdrop = isOledMode
  ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
@@ -11973,15 +11973,23 @@ export default function App() {
  st.canUndoExamCourseRewrite
  );
 
+ const itemTotalPts = hasScore ? (Number(effVal) + bonusPts) : null;
+ const itemFailedState = Boolean(
+  isRewrittenExamAttempt ||
+  (hasScore && st.isExamCourse && itemTotalPts < 59.5) ||
+  (hasScore && !st.isExamCourse && item.category === 'ZH' && item.max && Number(item.max) > 0 && (itemTotalPts / Number(item.max)) < 0.5)
+ );
  let rowBorderBg = bgCard;
- if (isRewrittenExamAttempt) {
- rowBorderBg = `${bgCard} !border-rose-500/60`;
+ if (itemFailedState) {
+ rowBorderBg = `${bgCard} bge-tone-failed !border-rose-500/65`;
  } else if (isDimmed) {
  rowBorderBg = `${bgSubCard} opacity-80`;
  } else if (item.isJokerRewritten) {
- rowBorderBg = `${bgCard} !border-violet-500/60`;
+ rowBorderBg = `${bgCard} bge-tone-joker !border-violet-500/60`;
  } else if (!hasScore) {
- rowBorderBg = `${bgCard} border-dashed !border-amber-400/60`;
+ rowBorderBg = `${bgCard} bge-tone-pending border-dashed !border-amber-400/60`;
+ } else if (hasScore && st.isExamCourse && itemTotalPts >= 59.5) {
+ rowBorderBg = `${bgCard} bge-tone-completed !border-emerald-500/60`;
  }
 
  return (
@@ -13006,7 +13014,13 @@ export default function App() {
 
  <div
  data-assessment-row-id={`auto_exam_${activeSubject.id}`}
- className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${bgCard} !border-amber-500/65`}>
+ className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${bgCard} ${
+  st.hasAutoExamScore
+   ? st.osszElert >= 59.5
+    ? 'bge-tone-completed !border-emerald-500/65'
+    : 'bge-tone-failed !border-rose-500/65'
+   : 'bge-tone-exam !border-amber-500/65'
+ }`}>
  <div>
  <div className="flex items-center gap-2 flex-wrap">
  <p className={`text-sm font-extrabold ${textStrong}`}>

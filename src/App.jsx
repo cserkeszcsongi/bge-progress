@@ -1253,6 +1253,32 @@ export default function App() {
  }, [viewSlideDir, activeView]);
 
  useEffect(() => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const detectWeakGpu = () => {
+   try {
+    if (window.matchMedia?.('(prefers-reduced-transparency: reduce)')?.matches) return true;
+    const mem = Number(navigator.deviceMemory || 0);
+    const cores = Number(navigator.hardwareConcurrency || 0);
+    if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return true;
+
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) return true;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) {
+     const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+     const weakGpuRegex = /(mali-g5[0-9]|mali-g6[0-8]|mali-g3[0-9]|mali-t|mali-4|powervr|adreno\s*\(tm\)\s*[345]\d\d|adreno\s*\(tm\)\s*6[0123]\d|swiftshader|llvmpipe|software|angle\s*\(.*swiftshader)/i;
+     if (weakGpuRegex.test(renderer)) return true;
+    }
+   } catch {
+    return false;
+   }
+   return false;
+  };
+  document.documentElement.dataset.bgeLiteGpu = detectWeakGpu() ? 'true' : 'false';
+ }, []);
+
+ useEffect(() => {
  localStorage.setItem('bge_theme', themeMode);
  if (typeof document !== 'undefined') {
  document.documentElement.dataset.bgeTheme = themeMode;

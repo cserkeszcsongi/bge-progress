@@ -136,12 +136,18 @@ html[data-bge-theme="oled"] body::before {
 .bge-surface-card {
   background-image: var(--bge-card-bg);
   background-color: transparent;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-clip: padding-box;
   box-shadow: var(--bge-depth-sm);
 }
 
 .bge-surface-sub {
   background-image: var(--bge-subcard-bg);
   background-color: transparent;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-clip: padding-box;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
@@ -255,4 +261,131 @@ html[data-reduce-animations="true"] .bge-card-cv,
 html[data-reduce-animations="true"] .bge-nav-sliding-pill {
   animation: none !important;
   transition: none !important;
+}
+
+/* ============================================================================
+   AUTOMATIC LITE-GPU MODE (Weak / Budget / Software GPU & Low-RAM Devices)
+   Zero backdrop-filter, zero fixed mesh compositing, solid crisp surfaces
+   ============================================================================ */
+html[data-bge-lite-gpu="true"] body::before {
+  display: none !important;
+}
+
+html[data-bge-lite-gpu="true"] .bge-dashboard-header,
+html[data-bge-lite-gpu="true"] .bge-glass-modal,
+html[data-bge-lite-gpu="true"] .bge-frosted-dropdown,
+html[data-bge-lite-gpu="true"] [data-bottom-nav-root="true"] > div {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Light theme Lite-GPU solid surfaces */
+html[data-bge-lite-gpu="true"] .bge-dashboard-header,
+html[data-bge-lite-gpu="true"] .bge-surface-card,
+html[data-bge-lite-gpu="true"] .bge-glass-modal,
+html[data-bge-lite-gpu="true"] [data-bottom-nav-root="true"] > div {
+  background-image: none !important;
+  background-color: #FFFFFF !important;
+  border-color: #E4E0D4 !important;
+}
+
+html[data-bge-lite-gpu="true"] .bge-surface-sub {
+  background-image: none !important;
+  background-color: #F4F3EE !important;
+  border-color: #E3DFD3 !important;
+}
+
+html[data-bge-lite-gpu="true"] .bge-tone-failed {
+  background-image: none !important;
+  background-color: #FFF1F3 !important;
+}
+html[data-bge-lite-gpu="true"] .bge-tone-completed {
+  background-image: none !important;
+  background-color: #ECFDF5 !important;
+}
+html[data-bge-lite-gpu="true"] .bge-tone-joker {
+  background-image: none !important;
+  background-color: #F5F3FF !important;
+}
+html[data-bge-lite-gpu="true"] .bge-tone-exam {
+  background-image: none !important;
+  background-color: #FFFBEB !important;
+}
+html[data-bge-lite-gpu="true"] .bge-tone-pending {
+  background-image: none !important;
+  background-color: #FEFCE8 !important;
+}
+
+/* Dark theme Lite-GPU solid surfaces */
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-dashboard-header,
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-surface-card,
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-glass-modal,
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] [data-bottom-nav-root="true"] > div {
+  background-image: none !important;
+  background-color: #161922 !important;
+  border-color: #2A3040 !important;
+}
+
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-surface-sub {
+  background-image: none !important;
+  background-color: #1E222E !important;
+  border-color: #2E3546 !important;
+}
+
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-tone-failed {
+  background-image: none !important;
+  background-color: #2A161D !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-tone-completed {
+  background-image: none !important;
+  background-color: #122620 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-tone-joker {
+  background-image: none !important;
+  background-color: #221936 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-tone-exam {
+  background-image: none !important;
+  background-color: #2A2013 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="dark"] .bge-tone-pending {
+  background-image: none !important;
+  background-color: #231F16 !important;
+}
+
+/* OLED theme Lite-GPU solid surfaces */
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-dashboard-header,
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-surface-card,
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-glass-modal,
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] [data-bottom-nav-root="true"] > div {
+  background-image: none !important;
+  background-color: #0B0C10 !important;
+  border-color: #232630 !important;
+}
+
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-surface-sub {
+  background-image: none !important;
+  background-color: #12141B !important;
+  border-color: #232630 !important;
+}
+
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-tone-failed {
+  background-image: none !important;
+  background-color: #1D0D12 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-tone-completed {
+  background-image: none !important;
+  background-color: #0A1B16 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-tone-joker {
+  background-image: none !important;
+  background-color: #171026 !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-tone-exam {
+  background-image: none !important;
+  background-color: #1E160B !important;
+}
+html[data-bge-lite-gpu="true"][data-bge-theme="oled"] .bge-tone-pending {
+  background-image: none !important;
+  background-color: #18140D !important;
 }

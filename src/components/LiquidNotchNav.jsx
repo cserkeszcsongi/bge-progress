@@ -75,23 +75,26 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // Crisp Tactile Depth Dock (zero blur, layered elevation shadows)
+  // Brand-tinted Floating Gradient Dock (matches bge-surface-card + Tactile Depth)
   const dockStyle = isOledMode
     ? {
+        backgroundImage: 'linear-gradient(145deg, #0D0F14 0%, #07080B 60%, #090C12 100%)',
         backgroundColor: '#0A0A0C',
-        border: '1px solid #24262E',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 34px rgba(0,0,0,0.95), 0 4px 10px rgba(0,0,0,0.8)'
+        border: '1px solid #242733',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.09), 0 14px 34px rgba(0,0,0,0.95), 0 4px 10px rgba(0,0,0,0.82)'
       }
     : darkMode
     ? {
-        backgroundColor: '#16181E',
-        border: '1px solid #2A2E39',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.09), 0 14px 32px rgba(0,0,0,0.55), 0 4px 10px rgba(0,0,0,0.35)'
+        backgroundImage: 'linear-gradient(145deg, #1A1D26 0%, #151822 52%, #131B29 100%)',
+        backgroundColor: '#151822',
+        border: '1px solid #293040',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 14px 34px rgba(0,0,0,0.58), 0 4px 10px rgba(0,0,0,0.38)'
       }
     : {
+        backgroundImage: 'linear-gradient(145deg, #FFFFFF 0%, #FFFDF8 58%, #F4F8FF 100%)',
         backgroundColor: '#FFFFFF',
-        border: '1px solid #E4E0D5',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,1), 0 14px 32px rgba(18,20,23,0.10), 0 3px 8px rgba(18,20,23,0.06)'
+        border: '1px solid #E4E0D4',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,1), 0 14px 32px rgba(18,20,23,0.11), 0 3px 8px rgba(18,20,23,0.06)'
       };
 
   // Sliding Brand Amber Pill

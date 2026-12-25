@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { JokerIcon } from './Icons';
 import { formatHu } from '../utils/formatters';
 import { getGradeFromScore, getEffectiveThreshold } from '../utils/grading';
@@ -201,7 +201,7 @@ export const SubjectCardItem = memo(function SubjectCardItem({
     }`}
    >
     {st.isFailed ? (
-     <span className={`${compact ? 'text-xl' : 'text-2xl'} font-black leading-none`}>✕</span>
+     <X className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} stroke-[3] block`} aria-label="Nem teljesítve" />
     ) : (
      <span className={`${compact ? 'text-xl' : 'text-2xl'} font-black leading-none tracking-tight`}>
       {displayGrade ?? '—'}

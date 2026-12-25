@@ -75,26 +75,29 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // Brand-tinted Floating Gradient Dock (matches bge-surface-card + Tactile Depth)
+  // Translucent Frosted Glass Dock
   const dockStyle = isOledMode
     ? {
-        backgroundImage: 'linear-gradient(145deg, #0D0F14 0%, #07080B 60%, #090C12 100%)',
-        backgroundColor: '#0A0A0C',
-        border: '1px solid #242733',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.09), 0 14px 34px rgba(0,0,0,0.95), 0 4px 10px rgba(0,0,0,0.82)'
+        backgroundImage: 'linear-gradient(145deg, rgba(18, 21, 28, 0.66) 0%, rgba(8, 10, 14, 0.58) 60%, rgba(14, 18, 26, 0.64) 100%)',
+        backdropFilter: 'blur(22px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 14px 34px rgba(0,0,0,0.92), 0 4px 10px rgba(0,0,0,0.75)'
       }
     : darkMode
     ? {
-        backgroundImage: 'linear-gradient(145deg, #1A1D26 0%, #151822 52%, #131B29 100%)',
-        backgroundColor: '#151822',
-        border: '1px solid #293040',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 14px 34px rgba(0,0,0,0.58), 0 4px 10px rgba(0,0,0,0.38)'
+        backgroundImage: 'linear-gradient(145deg, rgba(28, 33, 46, 0.62) 0%, rgba(19, 24, 36, 0.52) 52%, rgba(17, 27, 44, 0.58) 100%)',
+        backdropFilter: 'blur(22px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+        border: '1px solid rgba(255, 255, 255, 0.16)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16), 0 14px 34px rgba(0,0,0,0.52), 0 4px 10px rgba(0,0,0,0.34)'
       }
     : {
-        backgroundImage: 'linear-gradient(145deg, #FFFFFF 0%, #FFFDF8 58%, #F4F8FF 100%)',
-        backgroundColor: '#FFFFFF',
-        border: '1px solid #E4E0D4',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,1), 0 14px 32px rgba(18,20,23,0.11), 0 3px 8px rgba(18,20,23,0.06)'
+        backgroundImage: 'linear-gradient(145deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 253, 248, 0.60) 58%, rgba(240, 247, 255, 0.66) 100%)',
+        backdropFilter: 'blur(22px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+        border: '1px solid rgba(255, 255, 255, 0.80)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 32px rgba(18,20,23,0.12), 0 3px 8px rgba(18,20,23,0.06)'
       };
 
   // Sliding Brand Amber Pill

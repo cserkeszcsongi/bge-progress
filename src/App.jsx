@@ -15278,25 +15278,25 @@ export default function App() {
  .bge-view-slide-right {
  animation: bgeSlideFromLeft 180ms cubic-bezier(0.22, 1, 0.36, 1);
  }
- /* === TACTILE LAYERED DEPTH RENDSZER (0% backdrop-blur, könnyű GPU-kímélő mélység) === */
+ /* === FROSTED GLASS RENDSZER (áttetsző, blurözött fejléc, gombok és legördülők) === */
  .bge-fluid-app header,
  .bge-fluid-app header.bge-dashboard-header {
- backdrop-filter: none !important;
- -webkit-backdrop-filter: none !important;
+ backdrop-filter: blur(24px) saturate(180%) !important;
+ -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
  }
  .bge-fluid-app footer {
  background-color: transparent !important;
  }
  .bge-fluid-app .bge-frosted-dropdown {
- backdrop-filter: none !important;
- -webkit-backdrop-filter: none !important;
- box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 16px 36px rgba(15, 23, 42, 0.22), 0 4px 10px rgba(15, 23, 42, 0.10) !important;
+ backdrop-filter: blur(20px) saturate(170%) !important;
+ -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
+ box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 36px rgba(15, 23, 42, 0.28), 0 4px 10px rgba(15, 23, 42, 0.14) !important;
  }
  .bge-fluid-app button:not([data-no-glass="true"]):not([data-no-glass="ghost"]):not([data-nav-pill="true"]),
  .bge-fluid-app a[href]:not([data-no-glass="true"]):not([data-no-glass="ghost"]) {
- backdrop-filter: none !important;
- -webkit-backdrop-filter: none !important;
- box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(15, 23, 42, 0.08);
+ backdrop-filter: blur(12px) saturate(150%) !important;
+ -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
+ box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 2px 8px rgba(15, 23, 42, 0.14);
  }
  .bge-fluid-app button[data-no-glass="true"],
  .bge-fluid-app a[href][data-no-glass="true"] {

@@ -2,13 +2,25 @@ export const APP_RELEASES = [
   {
     version: 'v4.0.0',
     date: '2026. 12. 25.',
+    time: '11:50',
+    changes: [
+      'Tablet GPU-kompatibilitás és automatikus Lite-GPU mód: gyengébb GPU-jú vagy kevesebb RAM-mal rendelkező eszközökön automatikusan kikapcsol a soronkénti backdrop-blur és a fix háttér-mesh, kártyaszintű no-repeat/background-clip védelemmel',
+      'Lebegő, lekerekített pop-up ablakok minden nézeten: a modálok mobilon és tableten sem teljes képernyősek, megmarad a blurös háttér és a scroll lock, minden szerkeszthető ablakban nem mentett módosítás figyelmeztetéssel',
+      'Új tárgy alapértelmezett küszöbök (40 / 60 pont) felfelé kerekített számolással (39,5 / 59,5), valamint automatikus tartalom-szinkronizálás kollokvium, vizsgakurzus és intenzív heti típusváltáskor',
+      'Letisztult dashboard kártyák és KPI-sáv: felirat nélküli jegyjelvény, outline-olt jelenlegi jegy függőben lévő ZH/vizsga/Joker ZH esetén, középre igazított X ikon, valamint „Korrigált-kreditindex (ösztöndíjhoz)” és „Súlyozott átlag (átsoroláshoz)” feliratok',
+      'Frissített GDPR-tájékoztató (v2026.12.25) és a jelenlegi v4.0.0 felülethez igazított interaktív bemutató'
+    ]
+  },
+  {
+    version: 'v4.0.0',
+    date: '2026. 12. 25.',
     time: '00:12',
     changes: [
       'Teljes v4.0.0 „Editorial Academic Bento” arculat könnyű Tactile Layered Depth mélységhatással: a nehéz Frosted/Liquid Glass (backdrop-blur) effektek kikerültek, helyettük letisztult, többrétegű árnyékos, gyors 120 Hz-es felületek, meleg papírfehér (#F7F6F2) világos mód, mély grafit (#0C0D10) sötét mód, valódi OLED mód és Plus Jakarta Sans + JetBrains Mono tipográfia',
       'Újratervezett Editorial tantárgykártyák felső 3px-es státuszcsíkkal: egységes, hangsúlyos pontszám-kijelzés finom bontással, egyetlen fókuszált következő mérföldkő-sor, letisztult jegyjelvények és kompakt jelenlét-lábléc',
       'Féléves dashboard átalakítása: egyesített „Ma esedékes / Eredményre vár” kétfüles teendőkártya, kattintható kompakt KPI-szalag (Aláírások, Teljesítve, KKI, Súlyozott átlag), 1-kattintásos Szimulátor kapcsoló a fejlécben, valamint közvetlen gyors-eszköztár (+ Új tárgy, Átlagszámoló, Joker ZH) a kártyák felett a lebegő takaró gomb helyett',
       'Új, mélységhatású alsó navigációs dokk az arculathoz illeszkedő, nagy kontrasztú borostyán (#F59E0B / #FBBF24) aktív gombbal (világos, sötét és OLED módban is tökéletesen látható), mobil 7 napos napválasztó naptárszalag és egymás alatti kompakt visszaszámláló lista',
-      'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, mobil Bottom Sheet tételszerkesztővel és átsorolási küszöb ablakkal',
+      'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, valamint többszínű szegmentált képzési kreditsáv és kompaktabb főoldal',
       'Közvetlen jelenlét-jelölés (Ott voltam / Hiányzás) és balra-jobbra húzható (swipe) napváltás a mobil Naptárban, „Mire fókuszáljak?” prioritás-nézet a Félév statisztikáiban, valamint élő Offline mód jelző (Firestore helyi cache szinkronizálással)'
     ]
   },

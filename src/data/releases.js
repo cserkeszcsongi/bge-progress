@@ -1,6 +1,6 @@
 export const APP_RELEASES = [
   {
-    version: 'v4.0.0',
+    version: 'v4.1.0',
     date: '2026. 12. 25.',
     time: '11:50',
     changes: [

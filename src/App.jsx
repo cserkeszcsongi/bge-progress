@@ -700,6 +700,23 @@ export default function App() {
  });
  const [calendarTypeFilter, setCalendarTypeFilter] = useState('all');
  const [mobileCalendarDayIso, setMobileCalendarDayIso] = useState(() => getTodayIsoLocal());
+ const calendarSwipeStartXRef = useRef(null);
+ const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
+
+ useEffect(() => {
+  if (typeof window === 'undefined') return;
+  const goOffline = () => setIsOffline(true);
+  const goOnline = () => {
+   setIsOffline(false);
+   showToast('Újra online vagy — a helyi módosításaid szinkronizálva!');
+  };
+  window.addEventListener('offline', goOffline);
+  window.addEventListener('online', goOnline);
+  return () => {
+   window.removeEventListener('offline', goOffline);
+   window.removeEventListener('online', goOnline);
+  };
+ }, []);
  const [todayActionTab, setTodayActionTab] = useState('today');
  const [isCalendarSyncModalOpen, setIsCalendarSyncModalOpen] = useState(false);
  const [calendarSyncPlatform, setCalendarSyncPlatform] = useState(() => (mobilePlatform.isIOS ? 'ios' : 'google'));
@@ -10115,6 +10132,7 @@ export default function App() {
        title: `${sess.index || idx + 1}. gyakorlat`,
        targetTab: 'attendance',
        targetSubTab: 'practice',
+       sessionIdx: idx,
        targetAnchorId: `att_prac_${subj.id}_${idx}`,
        attendanceStatus: sess.status || null,
        isCompleted: sess.status === 'present' || sess.status === 'absent',
@@ -10137,6 +10155,7 @@ export default function App() {
         title: `${sess.index || idx + 1}. előadás`,
         targetTab: 'attendance',
         targetSubTab: 'lecture',
+        sessionIdx: idx,
         targetAnchorId: `att_lec_${subj.id}_${idx}`,
         attendanceStatus: sess.status || null,
         isCompleted: sess.status === 'present' || sess.status === 'absent',
@@ -10946,7 +10965,40 @@ export default function App() {
         </div>
 
         {activeDayObj && (
-         <div className={`rounded-2xl border overflow-hidden ${bgCard}`}>
+         <div
+          onTouchStart={(e) => {
+           if (e.touches && e.touches.length === 1) {
+            calendarSwipeStartXRef.current = e.touches[0].clientX;
+           }
+          }}
+          onTouchEnd={(e) => {
+           const startX = calendarSwipeStartXRef.current;
+           calendarSwipeStartXRef.current = null;
+           if (startX === null || !e.changedTouches || e.changedTouches.length === 0) return;
+           const dx = e.changedTouches[0].clientX - startX;
+           if (Math.abs(dx) < 55) return;
+           const curIdx = weeklyCalendarData.days.findIndex(d => d.iso === activeDayObj.iso);
+           if (curIdx === -1) return;
+           if (dx < 0) {
+            if (curIdx < 6) {
+             setMobileCalendarDayIso(weeklyCalendarData.days[curIdx + 1].iso);
+            } else {
+             const nextIso = addDaysToIso(activeDayObj.iso, 1);
+             shiftCalendarWeek(1);
+             if (nextIso) setMobileCalendarDayIso(nextIso);
+            }
+           } else {
+            if (curIdx > 0) {
+             setMobileCalendarDayIso(weeklyCalendarData.days[curIdx - 1].iso);
+            } else {
+             const prevIso = addDaysToIso(activeDayObj.iso, -1);
+             shiftCalendarWeek(-1);
+             if (prevIso) setMobileCalendarDayIso(prevIso);
+            }
+           }
+          }}
+          className={`rounded-2xl border overflow-hidden ${bgCard}`}
+         >
           <div className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
            activeDayObj.isToday
             ? darkMode ? 'bg-amber-400/15 border-amber-400/35' : 'bg-amber-50 border-amber-200'
@@ -10980,48 +11032,88 @@ export default function App() {
            ) : (
             activeMobileEvents.map((ev) => {
              const meta = CALENDAR_TYPE_META[ev.typeKey] || CALENDAR_TYPE_META.other;
+             const isAttEv = (ev.typeKey === 'practice' || ev.typeKey === 'lecture') && ev.subjectId && typeof ev.sessionIdx === 'number';
+             const attKind = ev.typeKey === 'lecture' ? 'attendance_lecture' : 'attendance_practice';
+             const isSavingEv = savingTodayItemKey === `${ev.typeKey === 'lecture' ? 'lec' : 'prac'}_${ev.subjectId}_${ev.sessionIdx}`;
              return (
-              <button
+              <div
                key={`mob_ev_${ev.id}`}
-               type="button"
-               data-no-glass="true"
-               onClick={() => {
-                if (ev.targetTab === 'countdown') {
-                 navigateWithSlide('home');
-                } else if (ev.targetTab === 'joker') {
-                 handleOpenJokerModal();
-                } else {
-                 openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab, ev.targetAnchorId || null);
-                }
-               }}
-               className={`relative w-full text-left rounded-xl border p-3 pl-3.5 transition cursor-pointer overflow-hidden ${
+               className={`relative w-full text-left rounded-xl border p-3 pl-3.5 transition overflow-hidden space-y-2.5 ${
                 darkMode ? meta.cardDark : meta.cardLight
                }`}
               >
                <span aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${meta.accentBar}`} />
-               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
-                 darkMode ? meta.pillDark : meta.pillLight
-                }`}>
-                 {ev.typeLabel}
-                </span>
-                {ev.time && (
-                 <span className={`text-xs font-mono font-extrabold inline-flex items-center gap-1 ${textStrong}`}>
-                  <Clock className="w-3 h-3 text-amber-500" />
-                  {ev.time}
+               <button
+                type="button"
+                data-no-glass="true"
+                onClick={() => {
+                 if (ev.targetTab === 'countdown') {
+                  navigateWithSlide('home');
+                 } else if (ev.targetTab === 'joker') {
+                  handleOpenJokerModal();
+                 } else {
+                  openSubjectPage(ev.subjectId, ev.targetTab, ev.targetSubTab, ev.targetAnchorId || null);
+                 }
+                }}
+                className="w-full text-left cursor-pointer block"
+               >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                 <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
+                  darkMode ? meta.pillDark : meta.pillLight
+                 }`}>
+                  {ev.typeLabel}
                  </span>
+                 {ev.time && (
+                  <span className={`text-xs font-mono font-extrabold inline-flex items-center gap-1 ${textStrong}`}>
+                   <Clock className="w-3 h-3 text-amber-500" />
+                   {ev.time}
+                  </span>
+                 )}
+                </div>
+                <p className={`text-sm font-extrabold leading-snug ${textStrong}`}>{ev.subjectName}</p>
+                <p className={`text-xs font-semibold mt-0.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>{ev.title}</p>
+                {ev.scoreText && !isAttEv && (
+                 <p className={`text-[11px] font-bold mt-1 ${ev.isCompleted ? 'text-emerald-500' : textMuted}`}>
+                  {ev.scoreText}
+                 </p>
                 )}
-               </div>
-               <p className={`text-sm font-extrabold leading-snug ${textStrong}`}>{ev.subjectName}</p>
-               <p className={`text-xs font-semibold mt-0.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>{ev.title}</p>
-               {ev.scoreText && (
-                <p className={`text-[11px] font-bold mt-1 ${
-                 ev.attendanceStatus === 'absent' ? 'text-rose-500' : ev.isCompleted ? 'text-emerald-500' : textMuted
-                }`}>
-                 {ev.scoreText}
-                </p>
+               </button>
+
+               {isAttEv && (
+                <div className="flex items-center gap-1.5 pt-1">
+                 <button
+                  type="button"
+                  disabled={isSavingEv}
+                  onClick={() => handleTodayAttendanceToggle(ev.subjectId, attKind, ev.sessionIdx, 'present')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-60 ${
+                   ev.attendanceStatus === 'present'
+                    ? ev.typeKey === 'lecture'
+                     ? 'bg-sky-500 text-white shadow-xs'
+                     : 'bg-emerald-500 text-white shadow-xs'
+                    : darkMode
+                     ? 'bg-slate-800/90 text-slate-200 border border-white/10'
+                     : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                 >
+                  <Check className="w-3.5 h-3.5" /> Ott voltam
+                 </button>
+                 <button
+                  type="button"
+                  disabled={isSavingEv}
+                  onClick={() => handleTodayAttendanceToggle(ev.subjectId, attKind, ev.sessionIdx, 'absent')}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer disabled:opacity-60 ${
+                   ev.attendanceStatus === 'absent'
+                    ? 'bg-rose-500 text-white shadow-xs'
+                    : darkMode
+                     ? 'bg-slate-800/90 text-slate-200 border border-white/10'
+                     : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
+                 >
+                  <X className="w-3.5 h-3.5" /> Hiányzás
+                 </button>
+                </div>
                )}
-              </button>
+              </div>
              );
             })
            )}
@@ -15499,6 +15591,12 @@ export default function App() {
  </AnimatedPresence>
 
  <AnimatedPresence show={Boolean(templateToast)} variant="toast" duration={220}>
+ {isOffline && (
+ <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg flex items-center gap-2 max-w-[92vw]">
+  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+  <span className="truncate">Offline mód • Helyben ment, nettel szinkronizál</span>
+ </div>
+ )}
  {templateToast && (
  <div className="fixed bottom-24 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-24 z-[60] bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-xs sm:text-sm font-semibold">
  <Check className="w-4 h-4 shrink-0" />
@@ -18894,6 +18992,107 @@ export default function App() {
  </div>
 
  <div className="p-4 sm:p-6 pb-8 overflow-y-auto overscroll-contain space-y-5 flex-1 min-h-0">
+ {/* 0. MIRE FÓKUSZÁLJAK? — PRIORITÁS-NÉZET */}
+ {(() => {
+  const focusList = [];
+  semesterSubjects.forEach((subj) => {
+   const st = subjectStatsMap[subj.id];
+   if (!st || st.isFailed || st.isSubjectCompleted || st.isGradeOnlyCard) return;
+   const cred = Number(subj.credits) || 0;
+   const remainingAbsences = st.totalClasses > 0 && st.minAttAlairas > 0
+    ? Math.max(0, (st.totalClasses - st.minAttAlairas) - st.absentCount)
+    : null;
+
+   // Case 1: Attendance danger (0 or 1 absence left)
+   if (remainingAbsences !== null && remainingAbsences <= 1 && st.presentCount < st.minAttAlairas) {
+    focusList.push({
+     id: `${subj.id}_att`,
+     subjectId: subj.id,
+     subjectName: subj.name,
+     credits: cred,
+     score: 100 + cred * 3 - remainingAbsences * 10,
+     tone: 'rose',
+     badge: remainingAbsences === 0 ? 'Nincs több hiányzás!' : '1 hiányzás maradt',
+     reason: `Gyakorlat: ${st.presentCount}/${st.totalClasses} (min. ${st.minAttAlairas} kell az aláíráshoz)`
+    });
+    return;
+   }
+
+   // Case 2: Close to signature
+   if (!st.isExamCourse && !st.needsAutoExam && !st.alairasTeljesul && st.alairasHianyzik > 0) {
+    focusList.push({
+     id: `${subj.id}_sig`,
+     subjectId: subj.id,
+     subjectName: subj.name,
+     credits: cred,
+     score: 80 + cred * 3 - Math.min(40, st.alairasHianyzik),
+     tone: 'amber',
+     badge: `Aláíráshoz +${formatHu(st.alairasHianyzik)} p`,
+     reason: `${cred} kredites tárgy • Jelenleg ${formatHu(st.regularOsszElert)} p`
+    });
+    return;
+   }
+
+   // Case 3: Close to next offered/exam grade
+   const ms = st.nextOfferedMilestone;
+   if (ms && !ms.allMaxed && ms.needed > 0 && ms.needed <= 15) {
+    const unit = (st.isExamCourse || st.needsAutoExam) ? '%' : ' p';
+    focusList.push({
+     id: `${subj.id}_grade`,
+     subjectId: subj.id,
+     subjectName: subj.name,
+     credits: cred,
+     score: 60 + cred * 4 - ms.needed * 2,
+     tone: 'emerald',
+     badge: `${ms.targetGrade}-eshez +${formatHu(ms.needed)}${unit}`,
+     reason: `${cred} kredites tárgy • Nagy tét az átlagban`
+    });
+   }
+  });
+
+  const topFocus = focusList.sort((a, b) => b.score - a.score).slice(0, 3);
+  if (topFocus.length === 0) return null;
+
+  return (
+   <section className={`rounded-2xl border p-4 space-y-3 ${bgSubCard}`}>
+    <div className="flex items-center gap-2">
+     <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+     <h3 className={`text-xs sm:text-sm font-extrabold uppercase tracking-wider ${textStrong}`}>
+      Mire fókuszáljak most?
+     </h3>
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+     {topFocus.map((f) => (
+      <button
+       key={f.id}
+       type="button"
+       onClick={() => {
+        setIsSemesterStatsOpen(false);
+        openSubjectPage(f.subjectId, f.tone === 'rose' ? 'attendance' : 'points');
+       }}
+       className={`p-3 rounded-xl border text-left transition hover:border-amber-400 cursor-pointer flex flex-col justify-between gap-1.5 ${bgCard}`}
+      >
+       <div className="flex items-center justify-between gap-1.5">
+        <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+         f.tone === 'rose'
+          ? 'bg-rose-500/15 text-rose-500'
+          : f.tone === 'amber'
+           ? 'bg-amber-400/20 text-amber-500'
+           : 'bg-emerald-500/15 text-emerald-500'
+        }`}>
+         {f.badge}
+        </span>
+        <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${textMuted}`} />
+       </div>
+       <p className={`text-xs sm:text-sm font-extrabold leading-snug ${textStrong}`}>{f.subjectName}</p>
+       <p className={`text-[11px] leading-snug ${textMuted}`}>{f.reason}</p>
+      </button>
+     ))}
+    </div>
+   </section>
+  );
+ })()}
+
  {/* 1. FÉLÉVES ÖSSZESÍTŐ (6 STATISZTIKAI CSEMPE) */}
  <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
  <div className={`p-3.5 sm:p-4 rounded-xl border shadow-sm ${bgSubCard}`}>
@@ -20835,12 +21034,15 @@ export default function App() {
  <div
  data-top-modal="true"
  onClick={() => setIsThresholdModalOpen(false)}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+ className="fixed inset-0 bg-black/55 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter"
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full max-h-[85dvh] rounded-t-3xl md:rounded-3xl border-t md:border md:max-w-xl flex flex-col overflow-hidden shadow-2xl ${modalCard}`}
  >
+ <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+  <span className={`w-10 h-1 rounded-full ${darkMode ? 'bg-white/20' : 'bg-slate-300'}`} />
+ </div>
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <div className="flex items-center gap-2.5 min-w-0">
  <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
@@ -22396,12 +22598,15 @@ export default function App() {
  <div
  data-top-modal={!isItemUnsavedWarningOpen ? 'true' : undefined}
  onClick={() => requestCloseItemModal()}
- className={`fixed inset-0 ${modalBackdrop} z-50 flex flex-col md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter`}
+ className="fixed inset-0 bg-black/55 z-50 flex flex-col justify-end md:items-center md:justify-center md:p-6 lg:p-8 overflow-hidden bge-step-enter"
  >
  <div
  onClick={(e) => e.stopPropagation()}
- className={`w-full h-[100dvh] md:h-auto md:max-h-[90dvh] md:max-w-xl md:rounded-3xl md:border flex flex-col overflow-hidden ${modalCard}`}
+ className={`w-full max-h-[88dvh] rounded-t-3xl md:rounded-3xl border-t md:border md:max-w-xl flex flex-col overflow-hidden shadow-2xl ${modalCard}`}
  >
+ <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0">
+  <span className={`w-10 h-1 rounded-full ${darkMode ? 'bg-white/20' : 'bg-slate-300'}`} />
+ </div>
  <div className={`px-4 sm:px-6 py-3.5 sm:py-4 flex justify-between items-center shrink-0 ${modalHeader}`}>
  <h2 className="font-bold text-sm sm:text-base">
  {itemModal.isAutoExam

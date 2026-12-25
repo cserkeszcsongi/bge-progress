@@ -5973,8 +5973,8 @@ export default function App() {
  isFailed: false,
  name: '',
  credits: '',
- alairasMin: 39.5,
- megajanlottMin: 59.5,
+ alairasMin: 40,
+ megajanlottMin: 60,
  megajanlottMinZH: 50,
  hasPractice: true,
  totalClasses: '',
@@ -6417,9 +6417,9 @@ export default function App() {
  credits: Number(editingSubject.credits) || 0,
  alairasMin: isExam ? 0 : (Number(editingSubject.alairasMin) || 0),
  megajanlottMin: (isExam || isIntensive)
- ? 59.5
+ ? 60
  : (editingSubject.megajanlottMin === '' || editingSubject.megajanlottMin === undefined
- ? 59.5
+ ? 60
  : Number(editingSubject.megajanlottMin)),
  megajanlottMinZH: (isExam || isIntensive) ? 0 : (Number(editingSubject.megajanlottMinZH) || 0),
  totalClasses,

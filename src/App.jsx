@@ -47,7 +47,7 @@ import {
   STATS_CACHE_TTL_MS,
   SEEN_NOTICES_STORAGE_KEY,
   UPDATE_CHECK_THROTTLE_MS,
-  GDPR_POLICY_VERSION,
+  GDPR_POLICY_VERSION as BASE_GDPR_POLICY_VERSION,
   NOTIF_PREFS_STORAGE_KEY,
   FIRED_NOTIFS_STORAGE_KEY,
   COUNTDOWN_COLLAPSED_STORAGE_KEY,
@@ -350,6 +350,8 @@ export default function App() {
  const initialActiveSurveyIdsLoadedRef = useRef(false);
  const knownActiveSurveyIdsRef = useRef(new Set());
  const firedNotifTagsRef = useRef(new Set());
+
+ const GDPR_POLICY_VERSION = `${BASE_GDPR_POLICY_VERSION}_v4_0_0`;
 
  const isAdmin = useMemo(
  () => Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())),

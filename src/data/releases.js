@@ -8,7 +8,8 @@ export const APP_RELEASES = [
       'Újratervezett Editorial tantárgykártyák felső 3px-es státuszcsíkkal: egységes, hangsúlyos pontszám-kijelzés finom bontással, egyetlen fókuszált következő mérföldkő-sor, letisztult jegyjelvények és kompakt jelenlét-lábléc',
       'Féléves dashboard átalakítása: egyesített „Ma esedékes / Eredményre vár” kétfüles teendőkártya, kattintható kompakt KPI-szalag (Aláírások, Teljesítve, KKI, Súlyozott átlag), 1-kattintásos Szimulátor kapcsoló a fejlécben, valamint közvetlen gyors-eszköztár (+ Új tárgy, Átlagszámoló, Joker ZH) a kártyák felett a lebegő takaró gomb helyett',
       'Új, mélységhatású alsó navigációs dokk az arculathoz illeszkedő, nagy kontrasztú borostyán (#F59E0B / #FBBF24) aktív gombbal (világos, sötét és OLED módban is tökéletesen látható), mobil 7 napos napválasztó naptárszalag és egymás alatti kompakt visszaszámláló lista',
-      'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, valamint többszínű szegmentált képzési kreditsáv és kompaktabb főoldal'
+      'Tantárgy adatlap ragadós (sticky) összefoglaló sávval görgetés közben is, mobil Bottom Sheet tételszerkesztővel és átsorolási küszöb ablakkal',
+      'Közvetlen jelenlét-jelölés (Ott voltam / Hiányzás) és balra-jobbra húzható (swipe) napváltás a mobil Naptárban, „Mire fókuszáljak?” prioritás-nézet a Félév statisztikáiban, valamint élő Offline mód jelző (Firestore helyi cache szinkronizálással)'
     ]
   },
   {

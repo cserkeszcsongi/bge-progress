@@ -17428,11 +17428,11 @@ export default function App() {
     </span>
    </div>
    <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
-    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>KKI (Ösztöndíj)</span>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Korrigált-kreditindex (ösztöndíjhoz)</span>
     <span className={`text-sm sm:text-base font-black tabular-nums ${textStrong}`}>{kpis.kki}</span>
    </div>
    <div className={`px-3 py-2 rounded-xl border ${bgSubCard}`}>
-    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Súlyozott átlag</span>
+    <span className={`text-[10px] font-bold uppercase tracking-wider block ${textMuted}`}>Súlyozott átlag (átsoroláshoz)</span>
     <span className={`text-sm sm:text-base font-black tabular-nums ${kpis.atlagNum >= reclassificationThreshold ? 'text-emerald-500' : 'text-amber-500'}`}>
      {kpis.atlag}
     </span>

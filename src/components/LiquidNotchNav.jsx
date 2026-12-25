@@ -75,7 +75,7 @@ function LiquidNotchNavInner({
     }
   ];
 
-  // Crisp Tactile Depth Dock (zero blur, layered elevation shadows + subtle top highlight)
+  // Crisp Tactile Depth Dock (zero blur, layered elevation shadows)
   const dockStyle = isOledMode
     ? {
         backgroundColor: '#0A0A0C',
@@ -94,16 +94,16 @@ function LiquidNotchNavInner({
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,1), 0 14px 32px rgba(18,20,23,0.10), 0 3px 8px rgba(18,20,23,0.06)'
       };
 
-  // Brand Amber active pill with high-contrast deep ink text/icon across Light, Dark, and OLED
-  const activeBtnStyle = {
-    background: 'linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%)',
-    color: '#0F172A',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 12px rgba(245,158,11,0.35), 0 1px 2px rgba(15,23,42,0.18)'
+  // Sliding Brand Amber Pill
+  const slidingPillStyle = {
+    width: '25%',
+    transform: `translate3d(${visualIndex * 100}%, 0, 0)`,
+    transition: 'transform 300ms cubic-bezier(0.34, 1.26, 0.64, 1)'
   };
 
-  const inactiveBtnStyle = {
-    backgroundColor: 'transparent',
-    color: isOledMode || darkMode ? '#94A3B8' : '#575D66'
+  const slidingPillInnerStyle = {
+    background: 'linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 12px rgba(245,158,11,0.38), 0 1px 2px rgba(15,23,42,0.18)'
   };
 
   return (
@@ -119,7 +119,16 @@ function LiquidNotchNavInner({
         className="pointer-events-auto relative w-full h-[60px] rounded-2xl p-1.5 select-none"
         style={dockStyle}
       >
-        <div className="relative w-full h-full grid grid-cols-4 gap-1.5 items-stretch">
+        <div className="relative w-full h-full grid grid-cols-4 items-stretch">
+          {/* Animated sliding amber highlight pill */}
+          <div
+            aria-hidden="true"
+            className="bge-nav-sliding-pill pointer-events-none absolute top-0 bottom-0 left-0 z-0 px-0.5"
+            style={slidingPillStyle}
+          >
+            <div className="w-full h-full rounded-xl" style={slidingPillInnerStyle} />
+          </div>
+
           {items.map((item, idx) => {
             const isActive = idx === visualIndex;
             const ItemIcon = item.Icon;
@@ -141,8 +150,11 @@ function LiquidNotchNavInner({
                 aria-current={item.ariaCurrent}
                 aria-label={item.label}
                 title={item.title}
-                style={isActive ? activeBtnStyle : inactiveBtnStyle}
-                className="relative z-10 h-full rounded-xl flex flex-col items-center justify-center gap-0.5 min-w-0 outline-none cursor-pointer touch-manipulation select-none transition-all duration-150 px-1"
+                style={{
+                  backgroundColor: 'transparent',
+                  color: isActive ? '#0F172A' : (isOledMode || darkMode ? '#94A3B8' : '#575D66')
+                }}
+                className="relative z-10 h-full rounded-xl flex flex-col items-center justify-center gap-0.5 min-w-0 outline-none cursor-pointer touch-manipulation select-none transition-colors duration-200 px-1"
               >
                 <ItemIcon
                   className="w-[18px] h-[18px] shrink-0"

@@ -9796,8 +9796,8 @@ export default function App() {
  const bgPage = isOledMode
  ? 'bg-black text-[#F8FAFC] bge-oled-mode'
  : darkMode
- ? 'bg-[#0C0D10] text-[#F4F5F7]'
- : 'bg-[#F7F6F2] text-[#121417]';
+ ? 'bg-transparent text-[#F4F5F7]'
+ : 'bg-transparent text-[#121417]';
  const bgCard = isOledMode
  ? 'bg-[#0A0A0C] border-[#22242C] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_4px_14px_rgba(0,0,0,0.85)]'
  : darkMode
@@ -10903,14 +10903,23 @@ export default function App() {
            <button
             key={`mob_strip_${day.iso}`}
             type="button"
-            data-no-glass="true"
+            data-no-glass="ghost"
             onClick={() => setMobileCalendarDayIso(day.iso)}
+            style={
+             isSelected
+              ? {
+                 background: 'linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%)',
+                 color: '#0F172A',
+                 boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 10px rgba(245,158,11,0.35)'
+                }
+              : undefined
+            }
             className={`py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
              isSelected
-              ? 'bg-amber-400 text-slate-950 shadow-sm'
+              ? 'font-black'
               : day.isToday
                ? darkMode
-                ? 'bg-amber-400/15 text-amber-300 border border-amber-400/40'
+                ? 'bg-amber-400/15 text-amber-300 border border-amber-400/45'
                 : 'bg-amber-50 text-amber-800 border border-amber-300'
                : darkMode
                 ? 'text-slate-300 hover:bg-slate-800/80'

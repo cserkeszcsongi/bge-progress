@@ -51,6 +51,35 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+/* Stronger, richer Brand Amber + Blue ambient background gradient (Light mode) */
+body {
+  background-color: #F7F6F2;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 8% -5%, rgba(251, 191, 36, 0.34) 0%, rgba(245, 158, 11, 0.10) 45%, transparent 72%),
+    radial-gradient(ellipse 80% 55% at 95% 10%, rgba(59, 130, 246, 0.26) 0%, rgba(37, 99, 235, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 75% 50% at 50% 105%, rgba(251, 191, 36, 0.20) 0%, rgba(59, 130, 246, 0.14) 55%, transparent 80%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* Stronger, richer Brand Amber + Blue ambient background gradient (Dark mode) */
+html[data-bge-theme="dark"] body {
+  background-color: #0C0D10;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 10% -6%, rgba(245, 158, 11, 0.26) 0%, rgba(217, 119, 6, 0.09) 46%, transparent 72%),
+    radial-gradient(ellipse 80% 58% at 94% 12%, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.10) 48%, transparent 74%),
+    radial-gradient(ellipse 75% 52% at 50% 104%, rgba(37, 99, 235, 0.20) 0%, rgba(245, 158, 11, 0.12) 52%, transparent 78%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* Pure OLED black — ZERO background gradient for maximum contrast */
+html[data-bge-theme="oled"],
+html[data-bge-theme="oled"] body {
+  background-color: #000000 !important;
+  background-image: none !important;
+}
+
 .font-mono,
 .tabular-nums {
   font-family: var(--font-mono);
@@ -117,7 +146,8 @@ html[data-bge-theme="oled"] .bge-dashboard-header {
 
 html[data-reduce-animations="true"] .bge-view-slide-left,
 html[data-reduce-animations="true"] .bge-view-slide-right,
-html[data-reduce-animations="true"] .bge-card-cv {
+html[data-reduce-animations="true"] .bge-card-cv,
+html[data-reduce-animations="true"] .bge-nav-sliding-pill {
   animation: none !important;
   transition: none !important;
 }

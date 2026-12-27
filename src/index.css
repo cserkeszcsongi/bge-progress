@@ -265,26 +265,36 @@ html[data-reduce-animations="true"] .bge-nav-sliding-pill {
 
 
 /* Frosted Glass Floating Pill Button (e.g. Countdown stack +N / Kevesebb) */
+.bge-frosted-pill-btn {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+
+html[data-bge-theme="dark"] .bge-frosted-pill-btn {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+}
+
+html[data-bge-theme="oled"] .bge-frosted-pill-btn {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.92);
+}
+
 .bge-frosted-pill {
-  background-color: rgba(255, 255, 255, 0.58) !important;
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 253, 248, 0.24) 55%, rgba(240, 247, 255, 0.36) 100%) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 14px rgba(15, 23, 42, 0.14) !important;
-  transform: translate3d(0, 0, 0);
-  isolation: isolate;
+  background-color: rgba(255, 255, 255, 0.62);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 253, 248, 0.28) 55%, rgba(240, 247, 255, 0.42) 100%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 html[data-bge-theme="dark"] .bge-frosted-pill {
-  background-color: rgba(15, 23, 42, 0.54) !important;
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(56, 189, 248, 0.08) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(0, 0, 0, 0.52) !important;
+  background-color: rgba(15, 23, 42, 0.58);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(56, 189, 248, 0.08) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 html[data-bge-theme="oled"] .bge-frosted-pill {
-  background-color: rgba(10, 12, 18, 0.62) !important;
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0.06) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.92) !important;
+  background-color: rgba(10, 12, 18, 0.66);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0.06) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* ============================================================================

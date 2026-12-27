@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect } from 'react';
+import React, { memo, useState, useEffect, useMemo } from 'react';
 import { BellRing, Clock, Info, Check, ChevronDown } from 'lucide-react';
 import { formatCountdownRemaining, useIsolatedNowMs } from '../utils/time';
 
@@ -52,8 +52,20 @@ export const CountdownBanner = memo(function CountdownBanner({
  onOpenNotes,
  extraMarginClass = 'mb-4 sm:mb-5'
 }) {
- const hasItems = Array.isArray(visibleCountdowns) && visibleCountdowns.length > 0;
- const itemCount = hasItems ? visibleCountdowns.length : 0;
+ const sortedCountdowns = useMemo(() => {
+  if (!Array.isArray(visibleCountdowns) || visibleCountdowns.length === 0) return [];
+  return [...visibleCountdowns].sort((a, b) => {
+   const aIsDuration = a?.mode === 'duration';
+   const bIsDuration = b?.mode === 'duration';
+   if (aIsDuration !== bIsDuration) {
+    return aIsDuration ? 1 : -1;
+   }
+   return (Number(a?.targetAtMs) || 0) - (Number(b?.targetAtMs) || 0);
+  });
+ }, [visibleCountdowns]);
+
+ const hasItems = sortedCountdowns.length > 0;
+ const itemCount = sortedCountdowns.length;
  const hasMultiple = itemCount > 1;
  const [isMobileStackExpanded, setIsMobileStackExpanded] = useState(false);
 
@@ -231,8 +243,8 @@ export const CountdownBanner = memo(function CountdownBanner({
   );
  };
 
- const primaryCountdown = visibleCountdowns[0];
- const secondaryCountdowns = visibleCountdowns.slice(1);
+ const primaryCountdown = sortedCountdowns[0];
+ const secondaryCountdowns = sortedCountdowns.slice(1);
  const secondCardTone = secondaryCountdowns[0] ? getTimingData(secondaryCountdowns[0]) : null;
  const thirdCardTone = secondaryCountdowns[1] ? getTimingData(secondaryCountdowns[1]) : null;
 
@@ -336,7 +348,7 @@ export const CountdownBanner = memo(function CountdownBanner({
 
    {/* TABLET / ASZTALI NÉZET (md+): Változatlan 2 oszlopos rács */}
    <div className="hidden md:grid md:grid-cols-2 gap-2 sm:gap-2.5 items-stretch">
-    {visibleCountdowns.map((cfg) => renderCountdownCard(cfg))}
+    {sortedCountdowns.map((cfg) => renderCountdownCard(cfg))}
    </div>
   </section>
  );

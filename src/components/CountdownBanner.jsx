@@ -240,7 +240,7 @@ export const CountdownBanner = memo(function CountdownBanner({
   ? 'text-slate-100 border-white/20'
   : darkMode
    ? 'text-slate-100 border-white/20'
-   : 'text-slate-800 border-white/85';
+   : 'text-slate-800 border-slate-300/80';
 
  return (
   <section className={extraMarginClass}>
@@ -321,18 +321,14 @@ export const CountdownBanner = memo(function CountdownBanner({
          ? 'Visszaszámlálók összecsukása'
          : `További ${remainingCount} visszaszámláló megjelenítése`
        }
-       className={`bge-frosted-pill-btn absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold overflow-hidden bg-transparent cursor-pointer select-none ${pillTextBorderClasses}`}
+       className={`bge-frosted-pill absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold cursor-pointer select-none ${pillTextBorderClasses}`}
       >
-       <span
-        aria-hidden="true"
-        className="bge-frosted-pill pointer-events-none absolute inset-0 rounded-full"
-       />
        <ChevronDown
-        className={`relative z-10 w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
          isExpanded ? 'rotate-180' : 'rotate-0'
         }`}
        />
-       <span className="relative z-10">{isExpanded ? 'Kevesebb' : `+${remainingCount}`}</span>
+       <span>{isExpanded ? 'Kevesebb' : `+${remainingCount}`}</span>
       </button>
      </div>
     )}

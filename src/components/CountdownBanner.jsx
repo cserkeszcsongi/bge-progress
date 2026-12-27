@@ -237,10 +237,10 @@ export const CountdownBanner = memo(function CountdownBanner({
  const thirdCardTone = secondaryCountdowns[1] ? getTimingData(secondaryCountdowns[1]) : null;
 
  const pillClasses = isOledMode
-  ? 'bg-zinc-950/95 text-slate-100 border-white/20 shadow-[0_6px_16px_rgba(0,0,0,0.9)]'
+  ? 'bge-frosted-pill text-slate-100 border-white/20'
   : darkMode
-   ? 'bg-slate-800/95 text-slate-100 border-slate-600/75 shadow-[0_6px_16px_rgba(0,0,0,0.45)]'
-   : 'bg-white/95 text-slate-800 border-slate-300/90 shadow-[0_4px_12px_rgba(15,23,42,0.14)]';
+   ? 'bge-frosted-pill text-slate-100 border-white/20'
+   : 'bge-frosted-pill text-slate-800 border-white/80';
 
  return (
   <section className={extraMarginClass}>
@@ -321,7 +321,7 @@ export const CountdownBanner = memo(function CountdownBanner({
          ? 'Visszaszámlálók összecsukása'
          : `További ${remainingCount} visszaszámláló megjelenítése`
        }
-       className={`absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer select-none ${pillClasses}`}
+       className={`absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold transition-all duration-200 active:scale-95 cursor-pointer select-none ${pillClasses}`}
       >
        <ChevronDown
         className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${

@@ -1,5 +1,14 @@
 export const APP_RELEASES = [
   {
+    version: 'v4.1.1',
+    date: '2026. 12. 27.',
+    time: '13:58',
+    changes: [
+      'Telefonos nézetben összecsukható pakli-mechanizmus a visszaszámlálókhoz: ha egynél több aktív visszaszámláló van, alapértelmezésben csak a legfelső látszik teljes méretben, alatta pedig a következő kártyák színkódolt, enyhén kilátszó rétegei jelennek meg',
+      'Lebegő „+N” / „Kevesebb” gomb a visszaszámláló-pakli jobb alsó sarkában sima lenyitás és visszacsukás animációval (világos, sötét és OLED tématámogatással), amely 1 aktív visszaszámláló esetén automatikusan elrejtőzik'
+    ]
+  },
+  {
     version: 'v4.1.0',
     date: '2026. 12. 25.',
     time: '11:50',

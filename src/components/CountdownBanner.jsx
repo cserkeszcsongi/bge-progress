@@ -248,11 +248,41 @@ export const CountdownBanner = memo(function CountdownBanner({
  const secondCardTone = secondaryCountdowns[0] ? getTimingData(secondaryCountdowns[0]) : null;
  const thirdCardTone = secondaryCountdowns[1] ? getTimingData(secondaryCountdowns[1]) : null;
 
- const pillTextBorderClasses = isOledMode
-  ? 'text-slate-100 border-white/20'
+ const pillTextClasses = isOledMode || darkMode ? 'text-slate-100' : 'text-slate-900';
+
+ // Inline Frosted Glass + Tactile Layered Depth (ugyanúgy, mint a LiquidNotchNav-ban; Lite-GPU módban a .bge-frosted-pill !important szabálya felülírja)
+ const pillGlassStyle = isOledMode
+  ? {
+     backgroundColor: 'rgba(12, 14, 20, 0.72)',
+     backgroundImage: 'linear-gradient(145deg, rgba(36, 40, 54, 0.72) 0%, rgba(10, 12, 16, 0.64) 58%, rgba(18, 22, 34, 0.70) 100%)',
+     backdropFilter: 'blur(22px) saturate(180%)',
+     WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+     border: '1px solid rgba(255, 255, 255, 0.22)',
+     boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1.5px 0 rgba(0, 0, 0, 0.85), 0 3px 10px rgba(0, 0, 0, 0.85), 0 10px 24px rgba(0, 0, 0, 0.94)',
+     WebkitAppearance: 'none',
+     appearance: 'none'
+    }
   : darkMode
-   ? 'text-slate-100 border-white/20'
-   : 'text-slate-800 border-slate-300/80';
+   ? {
+      backgroundColor: 'rgba(20, 26, 40, 0.68)',
+      backgroundImage: 'linear-gradient(145deg, rgba(46, 56, 82, 0.70) 0%, rgba(19, 25, 38, 0.56) 52%, rgba(22, 34, 56, 0.64) 100%)',
+      backdropFilter: 'blur(22px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+      border: '1px solid rgba(255, 255, 255, 0.22)',
+      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.42), 0 10px 22px rgba(0, 0, 0, 0.54)',
+      WebkitAppearance: 'none',
+      appearance: 'none'
+     }
+   : {
+      backgroundColor: 'rgba(255, 255, 255, 0.70)',
+      backgroundImage: 'linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 253, 248, 0.58) 52%, rgba(240, 247, 255, 0.68) 100%)',
+      backdropFilter: 'blur(22px) saturate(180%)',
+      WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+      border: '1px solid rgba(255, 255, 255, 0.90)',
+      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.98), inset 0 -1.5px 0 rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.12), 0 8px 20px rgba(15, 23, 42, 0.14)',
+      WebkitAppearance: 'none',
+      appearance: 'none'
+     };
 
  return (
   <section className={extraMarginClass}>
@@ -326,6 +356,7 @@ export const CountdownBanner = memo(function CountdownBanner({
       <button
        type="button"
        data-no-glass="true"
+       style={pillGlassStyle}
        onClick={() => setIsMobileStackExpanded((prev) => !prev)}
        aria-expanded={isExpanded}
        aria-label={
@@ -333,7 +364,7 @@ export const CountdownBanner = memo(function CountdownBanner({
          ? 'Visszaszámlálók összecsukása'
          : `További ${remainingCount} visszaszámláló megjelenítése`
        }
-       className={`bge-frosted-pill absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold cursor-pointer select-none ${pillTextBorderClasses}`}
+       className={`bge-frosted-pill absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-extrabold cursor-pointer select-none active:scale-95 ${pillTextClasses}`}
       >
        <ChevronDown
         className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${

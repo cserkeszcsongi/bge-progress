@@ -321,7 +321,7 @@ export const CountdownBanner = memo(function CountdownBanner({
          ? 'Visszaszámlálók összecsukása'
          : `További ${remainingCount} visszaszámláló megjelenítése`
        }
-       className={`absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold transition-all duration-200 active:scale-95 cursor-pointer select-none ${pillClasses}`}
+       className={`absolute right-2.5 -bottom-3.5 z-30 inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-extrabold transition-transform duration-200 active:scale-95 cursor-pointer select-none ${pillClasses}`}
       >
        <ChevronDown
         className={`w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
